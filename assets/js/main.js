@@ -477,7 +477,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['TradingView', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
-  calendario: ['Calendario económico', 'Las noticias de importancia alta de la semana'],
+  calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
 };
@@ -3937,9 +3937,9 @@ initVipCard();
 initMemberNav();
 const PAGE = document.body.dataset.page;
 /* Calendario económico (/socios/calendario/): el widget de Investing.com en
-   español, hora de Madrid y solo importancia alta (3 toros). Se crea desde
+   español, hora de Madrid, solo Estados Unidos e importancia alta (3 toros). Se crea desde
    aquí para que sin depósito no se cargue. En el móvil, menos columnas. */
-const ECAL_COUNTRIES = [5, 72, 17, 4, 35, 37, 26, 22, 12, 6, 25]; // EE. UU., eurozona, Alemania, R. Unido, Japón, China, España, Francia, Suiza, Canadá, Australia
+const ECAL_COUNTRIES = [5]; // Solo Estados Unidos
 function calendarUrl(narrow) {
   const columns = narrow ? ['exc_currency', 'exc_importance', 'exc_actual', 'exc_forecast'] : ['exc_flags', 'exc_currency', 'exc_importance', 'exc_actual', 'exc_forecast', 'exc_previous'];
   const params = new URLSearchParams({
