@@ -1,0 +1,12 @@
+# GitHub Pages publica la raíz de main (como xztraders.com). Solo se sirve la
+# web (index.html, assets/ y CNAME); el código de la API se queda fuera.
+exclude:
+  - README.md
+  - package.json
+  - package-lock.json
+  - node_modules
+  - netlify.toml
+  - netlify
+  - src
+  - scripts
+  - test

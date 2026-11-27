@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Administración del torneo: solo con la clave de TORNEO_ADMIN_KEY (assets/js/admin.js). Sin scripts ni estilos en línea. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Administración del torneo · XZ TRADERS</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261128j" />
+    <script src="/assets/js/admin.js?v=20261128j" defer></script>
+  </head>
+
+  <body class="admin" data-page="admin">
+    <main class="dash" id="top">
+      <section class="dash-hero">
+        <div class="container">
+          <div class="dash-hero__text offers-hero">
+            <p class="eyebrow">Administración</p>
+            <h1 class="title title--xl">Pagos y <span class="shine">torneo.</span></h1>
+            <p class="lead">Lo que hay que pagar (volumen, torneo y racha), el estado de las actualizaciones y las imágenes para redes. No compartas esta página.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Acceso con la clave -->
+      <section class="dash-sec" data-adm-login>
+        <div class="container">
+          <form class="login adm-login" data-adm-form novalidate>
+            <label class="login__label" for="adm-key">Clave de administración</label>
+            <div class="login__row">
+              <input class="login__input adm-key" id="adm-key" name="key" type="password" autocomplete="current-password" required />
+              <button class="btn login__submit" type="submit"><span class="login__spinner" aria-hidden="true"></span><span>Entrar</span></button>
+            </div>
+            <p class="login__hint">Es la variable <code>TORNEO_ADMIN_KEY</code> de Netlify. Se guarda solo en esta pestaña.</p>
+          </form>
+          <p class="adm-msg" data-adm-error hidden></p>
+        </div>
+      </section>
+
+      <div data-adm-content hidden>
+        <!-- Secciones: arriba lo que falta por pagar; luego un apartado por tipo de pago -->
+        <nav class="adm-nav" aria-label="Secciones de la administración">
+          <div class="container">
+            <a href="#pendiente">Pendiente</a>
+            <a href="#pagos-volumen">Volumen</a>
+            <a href="#pagos-torneo">Torneo</a>
+            <a href="#pagos-racha">Racha 7 días</a>
+            <a href="#estado">Estado</a>
+            <a href="#imagenes">Imágenes</a>
+          </div>
+        </nav>
+
+        <!-- Resumen: lo que falta por pagar de cada tipo -->
+        <section class="dash-sec" id="pendiente">
+          <div class="container">
+            <div class="dash-head">
+              <h2 class="dash-title">Pendiente de pagar</h2>
+              <p class="dash-sub">Con el UID completo en cada apartado. Marca cada pago al hacerlo y desaparece de aquí.</p>
+            </div>
+            <div class="adm-sum" data-adm-sum></div>
+          </div>
+        </section>
+
+        <!-- 1. Premio por volumen (premio por operar de cada mes) -->
+        <section class="dash-sec" id="pagos-volumen">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Pagos por volumen</h2>
+              <span class="chip" data-adm-vol-chip></span>
+            </div>
+            <p class="dash-sub">Premio por operar: el hito más alto de cada socio en el mes (5M → 100 USDT … 100M → 2.500 USDT). Se calcula al terminar el mes y se paga a principios del siguiente.</p>
+            <div class="adm-actions">
+              <label class="adm-select">Mes <select data-adm-vol-select></select></label>
+            </div>
+            <div data-adm-vol></div>
+          </div>
+        </section>
+
+        <!-- 2. Torneo semanal -->
+        <section class="dash-sec" id="pagos-torneo">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Pagos del torneo</h2>
+              <span class="chip" data-adm-tour-chip></span>
+            </div>
+            <p class="dash-sub">Los premiados de cada semana (lunes a domingo). La semana se cierra el lunes a las 9:00 y se paga ese día. Desplegando, toda la clasificación con UID completos.</p>
+            <div class="adm-actions">
+              <label class="adm-select">Semana <select data-adm-tour-select></select></label>
+            </div>
+            <div data-adm-tour></div>
+          </div>
+        </section>
+
+        <!-- 3. Racha «7 días operando» (src/reto.js) -->
+        <section class="dash-sec" id="pagos-racha">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Pagos por racha de 7 días</h2>
+              <span class="chip" data-adm-racha-chip></span>
+            </div>
+            <p class="dash-sub">Quien opera los 7 días de la semana con 20.000 USDT o más. Cobran 10 USDT los 20 con más volumen; se calcula con el cierre del lunes a las 9:00.</p>
+            <div class="adm-actions">
+              <label class="adm-select">Semana <select data-adm-racha-select></select></label>
+            </div>
+            <div data-adm-racha></div>
+          </div>
+        </section>
+
+        <!-- Estado de las actualizaciones -->
+        <section class="dash-sec" id="estado">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Estado</h2>
+              <span class="chip" data-adm-result></span>
+            </div>
+            <div class="adm-card">
+              <p data-adm-last></p>
+              <ul class="adm-log" data-adm-log></ul>
+              <p class="adm-note">Automático: cada día tras las 19:00 UTC (20:00 en España en invierno, 21:00 en verano) actualiza la semana en curso; el lunes a las 09:00 de España cierra la semana anterior (torneo y racha). Si LBANK aún no tiene los datos, lo reintenta cada hora.</p>
+              <div class="adm-actions">
+                <button class="btn" type="button" data-adm-run="update">Actualizar ahora</button>
+                <button class="btn btn--line" type="button" data-adm-run="close">Cerrar la semana anterior</button>
+                <label class="adm-force"><input type="checkbox" data-adm-force /> Forzar (publica aunque el volumen baje o falte el domingo)</label>
+              </div>
+              <p class="adm-msg" data-adm-run-msg hidden></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Imágenes para redes -->
+        <section class="dash-sec" id="imagenes">
+          <div class="container">
+            <div class="dash-head">
+              <h2 class="dash-title">Imágenes para redes</h2>
+              <p class="dash-sub">Historia (1080 × 1920) y post (1080 × 1350) de la semana elegida.</p>
+            </div>
+            <div class="adm-actions">
+              <label class="adm-select">Semana <select data-adm-week></select></label>
+            </div>
+            <div class="adm-images">
+              <figure>
+                <canvas data-adm-canvas="historia" width="1080" height="1920"></canvas>
+                <button class="btn btn--line" type="button" data-adm-download="historia">Descargar historia</button>
+              </figure>
+              <figure>
+                <canvas data-adm-canvas="post" width="1080" height="1350"></canvas>
+                <button class="btn btn--line" type="button" data-adm-download="post">Descargar post</button>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <div class="container">
+          <p class="dash-more"><button class="link adm-logout" type="button" data-adm-logout>Salir de la administración</button></p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

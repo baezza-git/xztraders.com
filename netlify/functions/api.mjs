@@ -1,0 +1,40 @@
+// Función de Netlify: /api/login, /api/me, /api/torneo, /api/mercado/mapa, /api/mercado/scalping, /api/academia y /api/admin/torneo
+// (la lógica está en src/handler.js).
+import { blobStore, tournamentStore } from '../../src/blobs.js';
+import { handleApi } from '../../src/handler.js';
+import { jobKey } from '../../src/torneo/job.js';
+
+// Historial de volumen de cada socio (caché: si falla, se vuelve a pedir a LBANK).
+function volumeStore() {
+  const store = blobStore('socios-volumen');
+  if (!store) return null;
+  return {
+    get: (key) => store.get(key).catch(() => null),
+    set: (key, value) => store.set(key, value).catch(() => {}),
+  };
+}
+
+export default (request, context) =>
+  handleApi(request, process.env, {
+    ip: context.ip,
+    store: volumeStore(),
+    // Límites contra el abuso y resultados recientes por UID (src/limits.js).
+    // Consistencia fuerte: todas las instancias ven la misma cuenta.
+    limitStore: blobStore('socios-limites', { consistency: 'strong' }),
+    // Torneo semanal (src/torneo/): semanas publicadas y estado.
+    tournamentStore: tournamentStore(),
+    // Botones de la página de administración: lanza la función de fondo del torneo.
+    triggerJob: ({ action, force }) =>
+      fetch(`${context.site?.url || process.env.URL}/api/torneo-job`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-torneo-key': jobKey(process.env) },
+        body: JSON.stringify({ action, force }),
+      }),
+  });
+
+export const config = {
+  path: ['/api/login', '/api/me', '/api/torneo', '/api/mercado/mapa', '/api/mercado/scalping', '/api/academia', '/api/admin/torneo'],
+  // Primera barrera, en el CDN de Netlify antes de ejecutar la función:
+  // como mucho 30 peticiones por minuto desde la misma IP.
+  rateLimit: { action: 'rate_limit', aggregateBy: ['ip', 'domain'], windowSize: 60, windowLimit: 30 },
+};

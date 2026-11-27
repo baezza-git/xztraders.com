@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import { handleApi, resetState } from '../src/handler.js';
+import { createSession } from '../src/session.js';
+import { TOURNAMENT_CONFIG } from '../src/torneo/config.js';
+import { buildWeek, finalResultsAt, maskUids, rankTraders, volumeDropError, weekBounds, weekIdOf, weekRules } from '../src/torneo/lib.js';
+import { KEYS, readAdmin, readTournament, runJob } from '../src/torneo/job.js';
+
+const H8 = 8 * 3_600_000;
+const day = (y, m, d) => Date.UTC(y, m - 1, d) - H8; // inicio del día de LBANK (UTC+8)
+const ENV = { LBANK_API_KEY: 'k', LBANK_API_SECRET: 's', SESSION_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://socios.xztraders.com' };
+
+function memoryStore() {
+  const map = new Map();
+  return { map, get: async (k) => (map.has(k) ? structuredClone(map.get(k)) : null), set: async (k, v) => map.set(k, structuredClone(v)) };
+}
+
+// Sin las semanas ya publicadas (para probar la actualización desde cero).
+function emptyStore() {
+  const store = memoryStore();
+  store.map.set(KEYS.index, []);
+  return store;
+}
+
+// LBANK simulado: equipo y volumen por día de cada miembro.
+function fakeLBank(team, days, calls = []) {
+  return async (url) => {
+    const u = new URL(url);
+    const p = Object.fromEntries(u.searchParams);
+    calls.push(u.pathname);
+    let data;
+    if (u.pathname.endsWith('/invite/user/team/list')) data = Number(p.start) === 0 ? team : [];
+    else {
+      data = Object.entries(days[p.openId] || {})
+        .filter(([d]) => Number(d) >= Number(p.startTime) && Number(d) <= Number(p.endTime))
+        .map(([d, v]) => ({ statsDate: Number(d), tradeAmt: String(v) }));
+    }
+    return Response.json({ result: 'true', error_code: 0, data });
+  };
+}
+
+const TEAM = [
+  { openId: 'LBA0000001', directInvitation: true, transaction: true },
+  { openId: 'LBA0000002', directInvitation: true, transaction: true },
+  { openId: 'LBA9990002', directInvitation: true, transaction: true }, // mismo final que el anterior
+  { openId: 'LBA0000004', directInvitation: true, transaction: false }, // nunca ha operado
+  { openId: 'LBA0000005', directInvitation: false, transaction: true }, // de otro del equipo
+];
+
+describe('torneo: clasificación y UID', () => {
+  it('ordena por volumen, sin volumen no hay puesto y los premios van por puesto', () => {
+    const r = rankTraders([{ uid: 'a', volumen: 5 }, { uid: 'b', volumen: 0 }, { uid: 'c', volumen: 9 }, { uid: 'd', volumen: 5 }], [100, 70]);
+    assert.deepEqual(r.map((t) => [t.uid, t.puesto, t.premio]), [['c', 1, 100], ['a', 2, 70], ['d', 3, 0]]);
+  });
+
+  it('oculta los UID y enseña un carácter más solo a los que coinciden', () => {
+    assert.deepEqual(maskUids(['LBA0H14090', 'LBA1112577', 'LBA9992577']), ['LBA***4090', 'LBA***12577', 'LBA***92577']);
+  });
+
+  it('semanas de lunes a domingo en UTC+8 y resultados el lunes a las 09:00 de Madrid', () => {
+    assert.equal(weekIdOf(Date.UTC(2026, 9, 28, 12)), '2026-S44');
+    assert.equal(weekIdOf(Date.UTC(2026, 10, 1, 15, 59)), '2026-S44'); // domingo 23:59 en UTC+8
+    assert.equal(weekIdOf(Date.UTC(2026, 10, 1, 16, 0)), '2026-S45');
+    assert.deepEqual(weekBounds('2026-S44'), { from: day(2026, 10, 26), to: day(2026, 11, 2) - 1 });
+    assert.equal(finalResultsAt('2026-S44', TOURNAMENT_CONFIG), Date.UTC(2026, 10, 2, 8)); // 09:00 CET
+    assert.equal(finalResultsAt('2026-S30', TOURNAMENT_CONFIG), Date.UTC(2026, 6, 27, 7)); // 09:00 CEST
+  });
+
+  it('una semana publicada: UID ocultos para los socios y completos aparte para pagar', () => {
+    const { week, full } = buildWeek([{ uid: 'LBA0000001', volumen: 10 }, { uid: 'LBA0000002', volumen: 0 }], { id: '2026-S44', config: TOURNAMENT_CONFIG, provisional: false, now: 0 });
+    assert.equal(week.estado, 'finalizada');
+    assert.deepEqual(week.participantes.map((p) => [p.puesto, p.uid, p.premio]), [[1, 'LBA***0001', 100], [null, 'LBA***0002', 0]]);
+    assert.deepEqual(full, [{ puesto: 1, uid: 'LBA0000001', uidOculto: 'LBA***0001', volumen: 10, premio: 100 }]);
+    assert.ok(!JSON.stringify(week).includes('LBA0000001'));
+  });
+
+  it('premios de cada semana: S46 especiales, antes los anteriores y desde la S47 los nuevos con mínimo', () => {
+    assert.deepEqual(weekRules(TOURNAMENT_CONFIG, '2026-S45'), { premios: [100, 70, 50, 20, 10], minimo: 0, especiales: false });
+    assert.deepEqual(weekRules(TOURNAMENT_CONFIG, '2026-S46'), { premios: [160, 110, 80, 30, 20], minimo: 0, especiales: true });
+    assert.deepEqual(weekRules(TOURNAMENT_CONFIG, '2026-S47'), { premios: [180, 100, 60, 40, 20], minimo: 100_000, especiales: false });
+    assert.deepEqual(weekRules(TOURNAMENT_CONFIG, '2027-S01').premios, [180, 100, 60, 40, 20]);
+  });
+
+  it('desde la S47, quien no llega a 100.000 USDT no cobra aunque quede entre los 5 primeros', () => {
+    const traders = [{ uid: 'LBA0000001', volumen: 250_000 }, { uid: 'LBA0000002', volumen: 100_000 }, { uid: 'LBA0000003', volumen: 99_999 }, { uid: 'LBA0000004', volumen: 5_000 }];
+    const { week, full } = buildWeek(traders, { id: '2026-S47', config: TOURNAMENT_CONFIG, provisional: true, now: 0 });
+    assert.deepEqual(week.participantes.map((p) => [p.puesto, p.premio]), [[1, 180], [2, 100], [3, 0], [4, 0]]);
+    assert.equal(week.volumen_minimo_premio, 100_000);
+    assert.deepEqual(full.map((p) => p.premio), [180, 100, 0, 0]);
+    // La S46 (especial) no tiene mínimo.
+    const s46 = buildWeek(traders, { id: '2026-S46', config: TOURNAMENT_CONFIG, provisional: true, now: 0 }).week;
+    assert.deepEqual(s46.participantes.map((p) => p.premio), [160, 110, 80, 30]);
+    assert.equal(s46.premios_especiales, true);
+  });
+
+  it('no publica si el volumen total baja más de un 10 %', () => {
+    assert.match(volumeDropError([{ volumen: 80 }], { volumen_total: 100 }), /ha bajado/);
+    assert.equal(volumeDropError([{ volumen: 95 }], { volumen_total: 100 }), null);
+  });
+});
+
+describe('torneo: actualización diaria y cierre', () => {
+  const sleep = async () => {};
+  const wed = Date.UTC(2026, 9, 28, 20); // miércoles, tras las 19:00 UTC
+  const days = {
+    LBA0000001: { [day(2026, 10, 26)]: 1000, [day(2026, 10, 27)]: 500 },
+    LBA0000002: { [day(2026, 10, 27)]: 2000, [day(2026, 10, 28)]: 1000 },
+    LBA9990002: { [day(2026, 10, 26)]: 200 },
+    LBA0000005: { [day(2026, 10, 27)]: 9e6 },
+  };
+
+  it('recupera de LBANK los UID completos de las semanas cerradas que no los tenían, sin tocar lo publicado', async () => {
+    const store = memoryStore(); // con las semanas de la web antigua (solo UID ocultos)
+    const before = structuredClone((await readTournament(store)).semanas.find((w) => w.id === '2026-S43'));
+    const withS43 = { ...days, LBA0000002: { ...days.LBA0000002, [day(2026, 10, 20)]: 700 }, LBA0000001: { ...days.LBA0000001, [day(2026, 10, 25)]: 300 } };
+    const r = await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, withS43), now: wed, action: 'update', sleep });
+    assert.ok(r.log.some((l) => l.startsWith('2026-S43: UID completos recuperados')), r.log.join(' '));
+    assert.deepEqual((await store.get(KEYS.full('2026-S43'))).map((p) => [p.puesto, p.uid, p.volumen, p.premio]), [
+      [1, 'LBA0000002', 700, 100],
+      [2, 'LBA0000001', 300, 70],
+    ]);
+    assert.deepEqual((await readTournament(store)).semanas.find((w) => w.id === '2026-S43'), before);
+    const admin = (await readAdmin(store)).weeks.find((w) => w.id === '2026-S43');
+    assert.equal(admin.clasificacion[0].uid, 'LBA0000002');
+    assert.ok(!JSON.stringify(await readTournament(store)).includes('LBA0000002')); // la web sigue sin UID completos
+  });
+
+  it('la primera vez copia las semanas que ya estaban publicadas', async () => {
+    const store = memoryStore();
+    const data = await readTournament(store);
+    assert.deepEqual(data.semanas.map((w) => w.id), ['2026-S44', '2026-S43', '2026-S42', '2026-S41', '2026-S40']);
+  });
+
+  it('actualiza la semana en curso una vez al día, solo con los invitados directos', async () => {
+    const store = emptyStore();
+    const calls = [];
+    const r = await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days, calls), now: wed, sleep });
+    assert.equal(r.ok, true, r.log?.join(' '));
+    const week = await store.get(KEYS.week('2026-S44'));
+    assert.equal(week.estado, 'en_curso');
+    assert.deepEqual(week.participantes.map((p) => [p.puesto, p.uid, p.volumen, p.premio]), [
+      [1, 'LBA***00002', 3000, 100],
+      [2, 'LBA***0001', 1500, 70],
+      [3, 'LBA***90002', 200, 50],
+      [null, 'LBA***0004', 0, 0],
+    ]);
+    assert.equal(calls.filter((c) => c.endsWith('/trade/user')).length, 3); // ni el que no opera ni el indirecto
+    assert.equal((await store.get(KEYS.full('2026-S44')))[0].uid, 'LBA0000002');
+    assert.equal((await readTournament(store)).semanas[0].volumen_total, 4700);
+    // Una hora después ya no toca.
+    assert.deepEqual(await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: wed + 3_600_000, sleep }), { skipped: 'nothing-due' });
+  });
+
+  it('si LBANK aún no tiene el último día, lo reintenta (como mucho 2 veces)', async () => {
+    const store = emptyStore();
+    const early = { LBA0000001: { [day(2026, 10, 26)]: 1000 } };
+    await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, early), now: wed, sleep });
+    assert.equal((await store.get(KEYS.state)).dailyRetries, 1);
+    const r = await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: wed + 3_600_000, sleep });
+    assert.equal(r.ok, true);
+    assert.equal((await store.get(KEYS.state)).dailyRetries, 0);
+  });
+
+  it('el lunes a las 09:00 de Madrid cierra la semana anterior con sus ganadores', async () => {
+    const store = emptyStore();
+    const monday = Date.UTC(2026, 10, 2, 8, 7);
+    const withSunday = { ...days, LBA0000001: { ...days.LBA0000001, [day(2026, 11, 1)]: 50 } };
+    const r = await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, withSunday), now: monday, sleep });
+    assert.equal(r.ok, true, r.log?.join(' '));
+    const closed = await store.get(KEYS.week('2026-S44'));
+    assert.equal(closed.estado, 'finalizada');
+    assert.equal(closed.participantes[1].volumen, 1550);
+    assert.equal((await store.get(KEYS.week('2026-S45'))).estado, 'en_curso');
+  });
+
+  it('sin datos del domingo no cierra todavía (salvo forzando)', async () => {
+    const store = emptyStore();
+    const monday = Date.UTC(2026, 10, 2, 8, 7);
+    await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: monday, sleep });
+    assert.equal((await store.get(KEYS.week('2026-S44'))).estado, 'en_curso');
+    await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: monday + 3_600_000, sleep, action: 'close', force: true });
+    assert.equal((await store.get(KEYS.week('2026-S44'))).estado, 'finalizada');
+  });
+
+  it('no publica si LBANK devuelve el equipo vacío o el volumen baja mucho', async () => {
+    const store = memoryStore();
+    const empty = await runJob({ env: ENV, store, fetchImpl: fakeLBank([], days), now: wed, sleep });
+    assert.equal(empty.ok, false);
+    assert.equal((await store.get(KEYS.state)).lastResult, 'error');
+    const seeded = (await store.get(KEYS.week('2026-S44'))).volumen_total;
+    const low = await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, { LBA0000001: { [day(2026, 10, 27)]: 10 } }), now: wed + 60_000, sleep, action: 'update' });
+    assert.match(low.log.join(' '), /ha bajado/);
+    assert.equal((await store.get(KEYS.week('2026-S44'))).volumen_total, seeded);
+  });
+
+  it('no arranca dos veces a la vez', async () => {
+    const store = emptyStore();
+    await store.set(KEYS.state, { running: wed - 60_000 });
+    assert.deepEqual(await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: wed, sleep }), { skipped: 'running' });
+  });
+});
+
+describe('torneo: API', () => {
+  beforeEach(() => resetState());
+  const req = (path, { method = 'GET', token, key, body } = {}) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (key) headers['X-Admin-Key'] = key;
+    return new Request(`https://xztraders-socios.netlify.app${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  };
+  const call = async (r, env = ENV, opts = {}) => {
+    const res = await handleApi(r, env, { now: Date.UTC(2026, 9, 28), ...opts });
+    return { status: res.status, body: await res.json() };
+  };
+  const ADMIN = { ...ENV, TORNEO_ADMIN_KEY: 'clave-de-prueba-larga' };
+
+  it('/api/torneo solo con sesión', async () => {
+    assert.equal((await call(req('/api/torneo'))).body.code, 'no_session');
+    const token = createSession({ uid: 'LBA1', stats: {} }, ENV.SESSION_SECRET, Date.UTC(2026, 9, 28));
+    const { body } = await call(req('/api/torneo', { token }), ENV, { tournamentStore: memoryStore() });
+    assert.equal(body.ok, true);
+    assert.equal(body.torneo.semanas[0].id, '2026-S44');
+    assert.deepEqual(body.torneo.config.premios, [180, 100, 60, 40, 20]);
+    assert.equal(body.torneo.config.volumen_minimo_premio, 100_000);
+  });
+
+  it('administración: sin clave configurada, con clave mala (y bloqueo) y con la buena', async () => {
+    assert.equal((await call(req('/api/admin/torneo', { key: 'x' }))).body.code, 'admin_not_configured');
+    const limitStore = memoryStore();
+    for (let i = 0; i < 5; i++) assert.equal((await call(req('/api/admin/torneo', { key: 'mala' }), ADMIN, { limitStore, ip: '9.9.9.9' })).status, 401);
+    assert.equal((await call(req('/api/admin/torneo', { key: ADMIN.TORNEO_ADMIN_KEY }), ADMIN, { limitStore, ip: '9.9.9.9' })).status, 429);
+    const ok = await call(req('/api/admin/torneo', { key: ADMIN.TORNEO_ADMIN_KEY }), ADMIN, { limitStore, ip: '1.1.1.1', tournamentStore: memoryStore() });
+    assert.equal(ok.body.ok, true);
+    const s43 = ok.body.weeks.find((w) => w.id === '2026-S43');
+    assert.equal(s43.ganadores.length, 5);
+    assert.equal(s43.ganadores[0].premio, 100);
+  });
+
+  it('administración: los botones lanzan la actualización', async () => {
+    const started = [];
+    const triggerJob = async (a) => started.push(a);
+    const r = await call(req('/api/admin/torneo', { method: 'POST', key: ADMIN.TORNEO_ADMIN_KEY, body: { action: 'close', force: true } }), ADMIN, { triggerJob });
+    assert.equal(r.status, 202);
+    assert.deepEqual(started, [{ action: 'close', force: true }]);
+    assert.equal((await call(req('/api/admin/torneo', { method: 'POST', key: ADMIN.TORNEO_ADMIN_KEY, body: { action: 'borrar' } }), ADMIN, { triggerJob })).status, 400);
+  });
+});

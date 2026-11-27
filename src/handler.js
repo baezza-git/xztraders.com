@@ -1,0 +1,385 @@
+/* ==========================================================================
+   API del área de socios. La función de Netlify (netlify/functions/api.mjs)
+   solo llama aquí. La web está en GitHub Pages (otro dominio), así que
+   responde con CORS a los orígenes de ALLOWED_ORIGINS.
+     POST /api/login   { uid } → comprueba en LBANK y da el token y el panel
+     GET  /api/me      → panel del token (Authorization: Bearer <token>)
+     GET  /api/torneo  → clasificación del torneo semanal, solo con sesión (src/torneo/)
+     GET  /api/admin/torneo  → administración del torneo (X-Admin-Key = TORNEO_ADMIN_KEY)
+     POST /api/admin/torneo  { action: 'update' | 'close', force } → lanza la actualización
+   ========================================================================== */
+
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { LBankError } from './lbank.js';
+import { checkMember, parseUid, readConfig } from './member.js';
+import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession } from './session.js';
+import { adminFailure, adminLocked, checkLbankBudget, checkLoginLimits, resetLimits } from './limits.js';
+import { buildProfile, depositLocked } from './tiers.js';
+import { markPaid, readAdmin, readTournament } from './torneo/job.js';
+import { DEMO_UID, demoStats, isDemoUid } from './demo.js';
+import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heatmap.js';
+import { academiaForMembers } from './academia.js';
+import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } from './bingx.js';
+import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
+
+// Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
+// en Blobs (todas las instancias) y en memoria (por si Blobs falla).
+// Con el historial a medio cargar (primera entrada), poco tiempo: la web lo
+// vuelve a pedir al minuto para completarlo.
+const CACHE_OK_MS = 10 * 60_000;
+const CACHE_FAIL_MS = 30_000;
+const CACHE_PARTIAL_MS = 30_000;
+
+const resultByUid = new Map();
+
+// Mapa de calor de liquidaciones: el mismo para todos, en memoria un minuto.
+const HEATMAP_CACHE_MS = 60_000;
+const heatmapCache = new Map(); // 'BTC:24h' → { data, at }
+
+// Clasificación del torneo en memoria unos minutos (se actualiza una vez al día).
+const TOURNAMENT_CACHE_MS = 2 * 60_000;
+let tournamentCache = null; // { data, at }
+
+export function resetState() {
+  resultByUid.clear();
+  resetLimits();
+  tournamentCache = null;
+  heatmapCache.clear();
+  scalpingCache.clear();
+}
+
+async function cachedResult(uid, now, store) {
+  let entry = resultByUid.get(uid);
+  if (!entry && store) {
+    try {
+      entry = await store.get(`res/${uid}`);
+    } catch {
+      entry = null;
+    }
+  }
+  return entry && entry.expires > now ? entry.result : null;
+}
+
+async function storeResult(uid, result, now, store) {
+  const ttl = !result.ok ? CACHE_FAIL_MS : result.stats?.complete === false ? CACHE_PARTIAL_MS : CACHE_OK_MS;
+  const entry = { result, expires: now + ttl };
+  if (resultByUid.size > 5000) resultByUid.clear();
+  resultByUid.set(uid, entry);
+  if (store) {
+    try {
+      await store.set(`res/${uid}`, entry);
+    } catch {}
+  }
+}
+
+function json(body, status, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      ...extraHeaders,
+    },
+  });
+}
+
+// La web (xztraders.com, con /socios/ para el área de socios) siempre está
+// permitida; ALLOWED_ORIGINS añade otras (por ejemplo, pruebas en local).
+export const SITE_ORIGINS = ['https://xztraders.com', 'https://www.xztraders.com'];
+
+function allowedOrigins(env) {
+  const extra = String(env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  return [...SITE_ORIGINS, ...extra];
+}
+
+// Origen permitido: la propia API o uno de ALLOWED_ORIGINS (la web).
+function originAllowed(request, env) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  if (allowedOrigins(env).includes(origin)) return true;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
+}
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin');
+  if (!origin || !allowedOrigins(env).includes(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+function sessionHours(env) {
+  const hours = Number(env.SESSION_HOURS);
+  return Number.isFinite(hours) && hours > 0 ? hours : DEFAULT_SESSION_HOURS;
+}
+
+function hasSecret(env) {
+  return String(env.SESSION_SECRET || '').length >= 32;
+}
+
+// Contraseña de socios (LOGIN_PASSWORD; sin ella, basta el UID). Las
+// actualizaciones en segundo plano de la web llevan la sesión abierta del mismo
+// UID y no la necesitan. Los intentos fallidos cuentan en los límites de arriba.
+function passwordOk(env, password, refresh) {
+  const expected = String(env.LOGIN_PASSWORD || '');
+  if (!expected || refresh) return true;
+  const given = typeof password === 'string' ? password.trim() : '';
+  return given.length > 0 && given.length <= 128 && timingSafeEqual(digest(given), digest(expected));
+}
+
+const LIMIT_CODES = { ip: 'rate_limited', uid: 'rate_limited', uids: 'too_many_uids' };
+
+async function login(request, env, { fetchImpl, now, ip, store, limitStore }) {
+  const config = readConfig(env);
+  if (!config.apiKey || !config.secretKey || !hasSecret(env)) {
+    console.error('Faltan secretos: LBANK_API_KEY, LBANK_API_SECRET o SESSION_SECRET (32+ caracteres)');
+    return json({ ok: false, code: 'unavailable' }, 503);
+  }
+
+  let payload = null;
+  try {
+    const text = await request.text();
+    if (text.length <= 1024) payload = JSON.parse(text);
+  } catch {}
+  // Acceso con BingX (src/bingx.js). Sin sus claves en Netlify, en espera.
+  if (payload?.exchange === 'bingx') {
+    if (!hasBingx(env)) return json({ ok: false, code: 'bingx_pending' }, 200);
+    return loginBingx(request, env, payload, { fetchImpl, now, ip, store, limitStore });
+  }
+  const demo = isDemoUid(payload?.uid);
+  const id = parseUid(payload?.uid);
+  const uid = demo ? DEMO_UID : id ? id.openId || id.numOpenId : null;
+
+  // Límites antes de nada (también cuentan los intentos con UID no válido).
+  const blocked = await checkLoginLimits({ ip, uid, secret: env.SESSION_SECRET, now, store: limitStore });
+  if (blocked) {
+    console.warn(`Login bloqueado por límite: ${blocked}`);
+    return json({ ok: false, code: LIMIT_CODES[blocked] }, 429, { 'Retry-After': blocked === 'uids' ? '3600' : '600' });
+  }
+  if (demo) {
+    const session = { uid: DEMO_UID, at: now, stats: demoStats(now), demo: true };
+    return json({ ok: true, token: createSession(session, env.SESSION_SECRET, now, sessionHours(env)), profile: buildProfile(session, env) }, 200);
+  }
+  if (!id) return json({ ok: false, code: 'invalid_uid' }, 400);
+  // Con la sesión abierta del mismo UID: actualización en segundo plano del panel.
+  const refresh = readSession(readBearer(request), env.SESSION_SECRET, now)?.uid === uid;
+  if (!passwordOk(env, payload?.password, refresh)) return json({ ok: false, code: 'bad_password' }, 401);
+
+  let result = await cachedResult(uid, now, limitStore);
+  if (!result) {
+    if (await checkLbankBudget({ now, store: limitStore, refresh })) {
+      console.warn('Login en espera: cupo de LBANK del minuto agotado');
+      return json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' });
+    }
+    try {
+      result = { ...(await checkMember(id, config, fetchImpl, now, store)), checkedAt: now };
+    } catch (err) {
+      if (!(err instanceof LBankError)) throw err;
+      console.error(`LBANK: ${err.message} (code=${err.code}, status=${err.status})`);
+      return json({ ok: false, code: 'unavailable' }, 502);
+    }
+    await storeResult(uid, result, now, limitStore);
+  }
+
+  if (!result.ok) return json({ ok: false, code: result.code }, 200);
+
+  const session = { uid, at: result.checkedAt, stats: result.stats };
+  const token = createSession(session, env.SESSION_SECRET, now, sessionHours(env));
+  return json({ ok: true, token, profile: buildProfile(session, env) }, 200);
+}
+
+// Indicador XZ Scalping (src/scalping.js): velas y señales, solo con sesión y
+// depósito. Las velas de cada moneda y temporalidad se guardan en memoria
+// unos segundos, las mismas para todos.
+const SCALPING_CACHE_MS = { 1: 10_000, 5: 30_000 };
+const scalpingCache = new Map(); // `${coin}:${tf}` → { candles, view, at }
+
+async function scalping(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  const url = new URL(request.url);
+  const coin = String(url.searchParams.get('moneda') || 'BTC').toUpperCase();
+  const tf = String(url.searchParams.get('tf') || '1');
+  if (!SCALPING_COINS.includes(coin) || !SCALPING_TFS[tf]) return json({ ok: false, code: 'bad_request' }, 400);
+  const key = `${coin}:${tf}`;
+  const cached = scalpingCache.get(key);
+  if (!cached || now - cached.at > SCALPING_CACHE_MS[tf]) {
+    try {
+      const candles = await fetchCandles(coin, tf, cached?.candles, fetchImpl);
+      scalpingCache.set(key, { candles, view: scalpingView(coin, tf, candles, now), at: now });
+    } catch (err) {
+      console.error(`XZ Scalping: ${err.message}`);
+      if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, scalping: scalpingCache.get(key).view }, 200);
+}
+
+// Acceso con el UID de BingX: mismos límites y caché que LBANK, con «bx:»
+// delante del UID para no mezclarlo con los UID numéricos de LBANK.
+async function loginBingx(request, env, payload, { fetchImpl, now, ip, store, limitStore }) {
+  const uid = parseBingxUid(payload?.uid);
+  const key = uid ? `bx:${uid}` : null;
+  const blocked = await checkLoginLimits({ ip, uid: key, secret: env.SESSION_SECRET, now, store: limitStore });
+  if (blocked) {
+    console.warn(`Login bloqueado por límite: ${blocked}`);
+    return json({ ok: false, code: LIMIT_CODES[blocked] }, 429, { 'Retry-After': blocked === 'uids' ? '3600' : '600' });
+  }
+  if (!uid) return json({ ok: false, code: 'invalid_uid' }, 400);
+  const refresh = readSession(readBearer(request), env.SESSION_SECRET, now)?.uid === uid;
+  if (!passwordOk(env, payload?.password, refresh)) return json({ ok: false, code: 'bad_password' }, 401);
+
+  let result = await cachedResult(key, now, limitStore);
+  if (!result) {
+    try {
+      result = { ...(await checkBingxMember(uid, bingxConfig(env), fetchImpl, now, store)), checkedAt: now };
+    } catch (err) {
+      if (!(err instanceof BingXError)) throw err;
+      console.error(`BingX: ${err.message} (code=${err.code}, status=${err.status})`);
+      return json({ ok: false, code: 'unavailable' }, 502);
+    }
+    await storeResult(key, result, now, limitStore);
+  }
+  if (!result.ok) return json({ ok: false, code: result.code }, 200);
+
+  const session = { uid, at: result.checkedAt, stats: result.stats };
+  const token = createSession(session, env.SESSION_SECRET, now, sessionHours(env));
+  return json({ ok: true, token, profile: buildProfile(session, env) }, 200);
+}
+
+// Academia (src/academia.js): módulos y clases, solo con sesión de socio.
+function academia(request, env, { now }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  return json({ ok: true, modulos: academiaForMembers() }, 200);
+}
+
+// Mapa de calor de liquidaciones (src/heatmap.js): solo con sesión de socio.
+async function heatmap(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  const url = new URL(request.url);
+  const coin = String(url.searchParams.get('moneda') || 'BTC').toUpperCase();
+  const range = String(url.searchParams.get('rango') || '24h');
+  if (!HEATMAP_COINS.includes(coin) || !HEATMAP_RANGES[range]) return json({ ok: false, code: 'bad_request' }, 400);
+  const key = `${coin}:${range}`;
+  const cached = heatmapCache.get(key);
+  if (!cached || now - cached.at > HEATMAP_CACHE_MS) {
+    try {
+      heatmapCache.set(key, { data: { coin, range, ...buildHeatmap(await fetchMarket(coin, range, fetchImpl)), updated: now }, at: now });
+    } catch (err) {
+      console.error(`Mapa de liquidaciones: ${err.message}`);
+      if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, mapa: heatmapCache.get(key).data }, 200);
+}
+
+// Torneo semanal: solo con sesión de socio.
+async function tournament(request, env, { now, tournamentStore }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (!tournamentCache || now - tournamentCache.at > TOURNAMENT_CACHE_MS) {
+    try {
+      tournamentCache = { data: await readTournament(tournamentStore), at: now };
+    } catch (err) {
+      console.error(`Torneo: ${err.message}`);
+      if (!tournamentCache) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, torneo: tournamentCache.data }, 200);
+}
+
+// Administración del torneo: clave en TORNEO_ADMIN_KEY (12 caracteres o más).
+// Tras 5 claves mal en 15 minutos desde una IP, se bloquea un rato.
+const digest = (value) => createHash('sha256').update(String(value)).digest();
+
+function adminKeyOk(request, env) {
+  const expected = String(env.TORNEO_ADMIN_KEY || '');
+  const given = request.headers.get('X-Admin-Key') || '';
+  return expected.length >= 12 && given.length <= 256 && timingSafeEqual(digest(given), digest(expected));
+}
+
+async function admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob }) {
+  if (String(env.TORNEO_ADMIN_KEY || '').length < 12) return json({ ok: false, code: 'admin_not_configured' }, 503);
+  if (await adminLocked({ ip, secret: env.SESSION_SECRET, now, store: limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
+  if (!adminKeyOk(request, env)) {
+    await adminFailure({ ip, secret: env.SESSION_SECRET, now, store: limitStore });
+    return json({ ok: false, code: 'bad_key' }, 401);
+  }
+  if (request.method === 'GET') return json({ ok: true, ...(await readAdmin(tournamentStore)) }, 200);
+
+  let body = null;
+  try {
+    const text = await request.text();
+    if (text.length <= 512) body = JSON.parse(text);
+  } catch {}
+  const action = body?.action;
+  // Marcar un pago como hecho (o deshacerlo).
+  if (action === 'paid') {
+    const clave = String(body.clave || '');
+    if (!/^(torneo|reto|mes):[\w-]{1,20}:[\w]{3,40}$/.test(clave) || !tournamentStore) return json({ ok: false, code: 'bad_action' }, 400);
+    await markPaid(tournamentStore, clave, body.pagado === true, now);
+    return json({ ok: true }, 200);
+  }
+  if (!['update', 'close'].includes(action)) return json({ ok: false, code: 'bad_action' }, 400);
+  if (!triggerJob) return json({ ok: false, code: 'unavailable' }, 503);
+  await triggerJob({ action, force: body.force === true });
+  return json({ ok: true, started: true }, 202);
+}
+
+function me(request, env, { now }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  return json({ ok: true, profile: buildProfile(session, env) }, 200);
+}
+
+export async function handleApi(request, env, options = {}) {
+  try {
+    return await route(request, env, options);
+  } catch (err) {
+    // Nunca se devuelven detalles del error: solo quedan en el registro.
+    console.error(`Error inesperado: ${err?.message}`);
+    return json({ ok: false, code: 'unavailable' }, 500);
+  }
+}
+
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
+  const cors = corsHeaders(request, env);
+  const path = new URL(request.url).pathname.replace(/\/+$/, '');
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+
+  let response;
+  if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
+  else if (request.method === 'OPTIONS') response = new Response(null, { status: 204 });
+  else if (!allowed.includes(request.method)) response = json({ ok: false, code: 'method_not_allowed' }, 405, { Allow: allowed.join(', ') });
+  else if (!originAllowed(request, env)) response = json({ ok: false, code: 'forbidden' }, 403);
+  else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
+  else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
+  else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
+  else if (path === '/api/academia') response = academia(request, env, { now });
+  else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
+  else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
+  else response = me(request, env, { now });
+
+  for (const [key, value] of Object.entries(cors)) response.headers.set(key, value);
+  return response;
+}

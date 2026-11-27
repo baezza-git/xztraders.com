@@ -1,65 +1,243 @@
 # xztraders.com
 
-Landing estática del grupo VIP de **XZ TRADERS**. HTML, CSS y JavaScript sin dependencias ni paso de compilación.
+Web de **XZ TRADERS**: la portada pública (xztraders.com) y el área de socios (xztraders.com/socios/). Antes estaba en socios.xztraders.com, que ahora solo redirige aquí (repositorio `socios.xztraders.com`).
+
+Área de socios de **XZ TRADERS**. El usuario entra con su UID de LBANK y, según su **volumen de trading mensual en futuros**, desbloquea ventajas: grupo VIP, indicadores, mentoría con Baezza…
+
+Diseño de XZ TRADERS (negro, platino y violeta, tarjeta 3D en el hero) y misma forma de comprobar el UID que indicador.xztraders.com.
+
+Dos piezas:
+
+- **Web**: estática, publicada en **GitHub Pages** con el dominio `xztraders.com`. La portada (pública, de venta) es `index.html`; el área de socios está en `socios/` (Inicio en `socios/index.html` y cada pestaña en `socios/<pestaña>/`, como `socios/premios/`). `assets/` es común.
+- **API** (`netlify/functions/`, `src/`): función de **Netlify** en `https://xztraders-socios.netlify.app`. Llama a la API de afiliados de LBANK, porque su clave no puede estar en la página.
+
+## Niveles y objetivos del mes
+
+Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cuenta).
+
+**1. Nivel de socio.** Por el volumen **acumulado** desde el registro en LBANK: no baja nunca y da las ventajas.
+
+| Nivel       | Volumen acumulado (USDT)     | Desbloquea                             |
+| ----------- | ---------------------------- | -------------------------------------- |
+| XZ SOCIO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS                |
+| XZ BRONCE   | 100.000                      | Indicador JAPONÉS                      |
+| XZ PLATA    | 1.000.000                    | Oscilador XZ TRADERS                   |
+| XZ ORO      | 2.500.000                    | Volume Profile XZ TRADERS              |
+| XZ ESMERALDA | 10.000.000                  | Mapa de liquidaciones (XZ TRADERS Heatmap, TradingView) |
+| XZ PLATINO  | 50.000.000                    | Señales XZ TRADERS                     |
+| XZ DIAMANTE | 100.000.000                   | Mentoría 1 a 1 con Baezza              |
+| XZ ÉLITE    | 250.000.000                   | Grupo Privado                          |
+| XZ MAESTRO  | 500.000.000                   | WhatsApp de Baezza                     |
+| XZ LEYENDA  | 1.000.000.000                  | Viaje con Baezza                       |
+
+**Cuenta de demostración.** El UID `PACOMASTER` entra sin LBANK con datos de ejemplo en el nivel más alto (`src/demo.js`): no sale en el torneo y no recibe los enlaces de las ventajas.
+
+**Reto semanal «7 días operando».** Cada semana del torneo (lunes a domingo, hora de LBANK) es un reto nuevo desde la 2026-S47: lo completa quien opera los 7 días con al menos 20.000 USDT de volumen de futuros cada día, y el lunes, con el cierre del torneo, los 20 con más volumen esa semana cobran 10 USDT (`RETO`, `retoWeek` y `retoWinners` en `src/reto.js`). El progreso de cada socio (día a día: hecho, fallado o pendiente) va en `stats.reto` / `profile.reto` y se ve en Premios. Los ganadores de cada semana se guardan en Blobs (`v1/reto/<semana>`): `/socios/admin/` y «Pagos de la semana» los enseñan con los UID completos; `/api/torneo` con los UID ocultos.
+
+**BingX.** También se puede ser socio con BingX ([enlace de registro](https://bingxdao.com/partner/baezza/), `LINKS.bingx`): la portada tiene su sección y el acceso, un selector LBANK / BingX. Un socio de BingX (`stats.exchange = 'bingx'` en la sesión; `exchangeOf`, `EXCHANGES` en `src/tiers.js`) solo tiene las ventajas de la categoría «indicador» de su nivel, más el gráfico, el mapa y la academia; los premios en USDT, el torneo, el reto, el grupo VIP y el resto de ventajas salen bloqueados (`lbankOnly`, `profile.prizes = false`; en la web, `LBANK_ONLY_PAGES`, `pageLocked` y `[data-lbank-only]`), y los botones de operar y depositar van a BingX. El UID se comprueba con la API de agentes de BingX (`src/bingx.js`, claves `BINGX_API_KEY` y `BINGX_API_SECRET` en Netlify): `inviteRelationCheck` (invitado, invitación directa, saldo), el volumen de futuros día a día de `commissionDataList` (`swapTradingVolume`, tramos de 30 días, hasta un año atrás: el nivel de un socio de BingX cuenta su último año) y, si el saldo no llega a 100 USDT, los depósitos de USDT de `depositDetailList`. Sin esas claves, `/api/login` con `exchange: 'bingx'` responde `bingx_pending` («El acceso con BingX llega muy pronto»).
+
+**Grupo VIP y señales** (`/socios/notificaciones/`). Para entrar al grupo VIP y para recibir las señales son los mismos pasos en el bot [@xztraders_aibot](https://t.me/xztraders_aibot): copiar el UID (botón que lo copia entero; en pantalla sale oculto como en el resto de la web), abrir el bot y enviárselo. El alta la hace el bot; la web solo explica cómo. Todos los botones de «Grupo VIP» llevan aquí (`VIP_PAGE` en `main.js`). En el menú, una sola entrada en Comunidad; sin depósito, bloqueada. A los socios de BingX les avisa de que el grupo VIP es para socios de LBANK.
+
+**Menú.** En escritorio, menú lateral por grupos (`SIDE_GROUPS` en `main.js`). En móvil y tableta, abajo, 5 botones grandes (Inicio, Premios, Operar en el centro, Gráfico y Menú: `MOBILE_BAR`); «Menú» abre un panel desde abajo con todas las secciones en cuadros de tres en tres (`MOBILE_GROUPS`: Ganar, Trading, Tu cuenta) más Comunidad, el UID, el nivel, «Operar en LBANK» y Salir. Si añades una página de socio, ponla en `MEMBER_TABS`, `SIDE_GROUPS` y `MOBILE_GROUPS`.
+
+**TradingView** (`/socios/tradingview/`). Dos modos (`initTradingView` en `main.js`):
+- **XZ Scalping** (el de entrada, siempre en 1 minuto; también 5m): el indicador «XZ TRADERS <スキャ> Scalping 1m/5m» traducido de Pine Script a `src/scalping.js` con sus valores por defecto (banda EMA 9/21, ATR 14; L–V tendencia y S–D reversión en hora de Madrid; TP/SL a ±12 % de ROE con 52x; una operación a la vez). Se calcula en la API (`GET /api/mercado/scalping?moneda=BTC&tf=1`, con sesión y depósito mínimo; velas en memoria 10 s en 1m y 30 s en 5m): la lógica no está en la web, que solo recibe velas, EMAs, cruces, las 5 últimas operaciones y el resumen. Velas de futuros perpetuos de OKX (LBANK no publica las de sus futuros). Se pinta con TradingView Lightweight Charts 5.3.0 (`assets/vendor/`, Apache 2.0, con su logo de atribución: el hash de su `<style>` está en la CSP de la página) y se actualiza cada 15 s (1m) o 30 s (5m) con la pestaña a la vista. `test/scalping.test.js` comprueba con 1.200 velas reales (`test/fixtures/okx-btc-1m.json`) que da las mismas señales que el indicador original en TradingView. Si cambia el indicador, cambia `src/scalping.js` y vuelve a comparar.
+- **TradingView**: el gráfico oficial («Advanced Chart») con los futuros perpetuos de LBANK (`LBANK:BTCUSDT.P`…), en un iframe de `www.tradingview-widget.com` (`frame-src` en la CSP): sin el script de TradingView en la página, que podría leer la sesión del socio. Moneda y temporalidad se guardan en el navegador (`xz_tv`).
+
+**Liquidaciones** (`/socios/liquidaciones/`). Arriba, el mapa de calor de liquidaciones estimadas, como el de Coinglass (`src/heatmap.js`, `GET /api/mercado/mapa?moneda=BTC&rango=24h`, solo con sesión, en memoria un minuto): con las velas y el interés abierto de OKX, cada posición nueva se reparte entre apalancamientos de 10x a 100x y su precio de liquidación queda «caliente» hasta que el precio lo toca; la API da la rejilla tiempo × precio (0–255 en base64), las velas, los niveles clave y el resumen, y la página lo pinta en un canvas. Debajo, las liquidaciones reales en directo, directamente de la API pública de OKX desde el navegador (REST para la última hora y WebSocket en directo).
+
+**Indicadores** (`/socios/indicadores/`). Los indicadores de TradingView (`category: 'indicador'` en `BENEFITS` de `src/tiers.js`): los que el socio ya tiene, con su botón para abrirlos, y los demás bloqueados con el nivel que los desbloquea y el volumen que le falta. Sale de `profile.benefits` de `/api/me`, así que los enlaces solo llegan desbloqueados. Ventajas sigue igual.
+
+**Academia** (`/socios/academia/`). Clases en vídeo de YouTube por módulos. La lista está en `src/academia.js` (`ACADEMIA`: módulos con `id`, `titulo`, `descripcion` y `clases` con `id`, `titulo`, `descripcion`, `youtube` = ID del vídeo y `duracion`) y solo llega a los socios con sesión (`GET /api/academia`), así los enlaces no están en el código público. Los vídeos tienen que estar en YouTube como «Ocultos» (los «Privados» no se pueden insertar); se ven con `youtube-nocookie.com` (`frame-src` en la CSP de `academia/index.html`). Las clases vistas y la última abierta se guardan en el navegador del socio (`xz_academia:<UID>`). Sin clases, la página dice que la academia se está preparando. Al cambiar `ACADEMIA` hay que volver a publicar la API en Netlify.
+
+**Depósito mínimo: 100 USDT.** Sin 100 USDT depositados en LBANK todo sale bloqueado (`MIN_DEPOSIT` y `depositLocked` en `src/tiers.js`): las ventajas (también el grupo VIP) e indicadores, con candado y sin enlaces (la API no los manda); `/api/academia` y `/api/mercado/mapa` responden `no_deposit`; la web pone un candado en el menú y en Premios, Torneo, Liquidaciones y Academia enseña solo el aviso para depositar (`applyDepositGate` en `main.js`, con el estado del token de la sesión). Inicio y Bonos siguen abiertos. LBANK no cuenta igual todos los tipos de depósito (lo recibido por transferencia interna no sale como depósito), así que vale cualquiera de estas señales (`depositStatus` en `src/member.js`): saldo spot + futuros de `user/info` (`currencyTotalFeeAmt` + `contractTotalFeeAmt`) de 100 USDT o más; `totalDeposit` de `/money/net/deposit/total` (USDT desde el registro, sin restar retiradas; se actualiza con retraso) de 100 o más, o los depósitos de USDT completados en los últimos 7 días en `/money/detail/list` (al momento). Operar no basta. Una vez confirmado se guarda en Blobs (`v2/deposit/<UID>`); si no llega, las consultas no se repiten en 10 minutos salvo que `user/info` diga que hoy ha depositado, y si LBANK falla no se bloquea a nadie por el fallo.
+
+**Tareas de Inicio** (`profile.tasks`, `buildTasks` en `src/tiers.js`; `renderTasks` en `main.js`): de una en una, la de ahora destacada con su botón y las siguientes con candado: depositar 100 USDT (con lo que lleva y la [guía de LBANK](https://www.lbank.com/es/support/articles/34194005185305)), primera operación de futuros, XZ BRONCE, XZ PLATA y el primer premio del mes (5M). Con todas hechas, la sección desaparece.
+
+**2. Objetivos del mes.** Por el volumen del mes natural (calendario de LBANK, UTC+8). El premio se paga en USDT en la cuenta de LBANK del socio, en los primeros días del mes siguiente. Solo se paga el objetivo más alto alcanzado (no se suman) y el día 1 se empieza de cero. El panel y Recompensas enseñan el siguiente premio y lo que falta.
+
+| Volumen del mes (USDT) | Premio     |
+| ---------------------- | ---------- |
+| 5.000.000              | 100 USDT   |
+| 15.000.000             | 300 USDT   |
+| 30.000.000             | 600 USDT   |
+| 50.000.000             | 1.500 USDT |
+| 100.000.000            | 2.500 USDT |
+
+La web no paga nada sola: el pago se hace a mano. Para saber a quién pagar, entra en el panel con su UID (o mira el volumen del mes en el panel de afiliado de LBANK).
+
+Ejemplo que se usa en toda la web: 100 USDT a 52x = posición de 5.200 USDT; al abrir y cerrar, 10.400 USDT de volumen (`EXAMPLE_TRADE`).
+
+Para cambiarlos:
+
+- Niveles, ventajas, objetivos y ejemplo: `src/tiers.js` (`TIERS`, `BENEFITS`, `MONTHLY_GOALS`, `EXAMPLE_TRADE`).
+- La portada (`index.html`) repite los niveles en "Niveles" y los premios (hitos del mes, torneo y reto, con `data-goal`, `data-tour-*` y `data-reto-*`), y Ventajas (`ventajas/index.html`) en la pista de niveles. Los tests fallan si los mínimos o los premios no coinciden con `src/tiers.js`, `src/torneo/config.js` y `src/reto.js`. Lo del panel sale de la API; los textos de la portada hay que cambiarlos a mano.
+- Frase de cada nivel en el dashboard: `TIER_LEADS` en `assets/js/main.js`.
+- Medallas de cada nivel: símbolo `#medal` y degradados `metal-<nivel>` en el HTML; colores en `.medal--<nivel>` de `assets/css/styles.css`.
+- Iconos de cada ventaja en el panel: `PERK_ICONS` en `assets/js/main.js`.
 
 ## Estructura
 
 ```
-index.html              Página principal
-assets/css/styles.css   Estilos (tokens de color y tipografía al inicio)
-assets/js/main.js       Enlaces y animaciones (incluida la tarjeta VIP 3D del hero)
-assets/js/beams.js      Fondo animado del hero (three.js; si no hay WebGL se usa el fondo CSS)
-assets/img/             Logo (logo.svg), favicons e imagen para redes (og-cover.jpg)
-assets/fonts/           Fuentes Geist y Geist Mono (licencia OFL)
-assets/vendor/three/    three.js r180 (licencia MIT), copiado de npm y verificado
+index.html                 Portada (pública) de venta: «Te pagamos por operar» y la estrategia exclusiva de scalping japonés (sección #estrategia, imagen assets/img/scalping-japones.webp: el indicador XZ Scalping sobre las velas reales de BTC de test/fixtures, una operación cerrada en TP). Lo primero, registrarse en LBANK con el enlace de XZ TRADERS (LINKS.lbank); cómo empezar en 3 pasos, premios (mes, torneo, reto), herramientas, niveles y FAQ. «Acceso socios» (arriba) y /#entrar abren el acceso con el UID en una ventana. Si el UID no está registrado, el aviso lleva a registrarse en LBANK
+socios/index.html          Inicio (/socios/): lo ganado este mes (premio por operar + torneo semanal), tu siguiente objetivo con calculadora, racha, ventajas y comunidad
+socios/ventajas/index.html Ventajas (/socios/ventajas/): nivel de socio (pista de niveles), las desbloqueadas (con su enlace) y las que faltan por nivel, con el volumen y las operaciones que quedan (calculadora de margen y apalancamiento, la misma que Inicio)
+socios/premios/index.html  Premios (/socios/premios/): los dos premios en USDT, el premio por operar (cada mes, por volumen) y el torneo semanal, con cómo va el socio y las tablas de premios
+socios/admin/index.html    Administración del torneo (/socios/admin/): estado, pagos e imágenes para redes
+socios/torneos/index.html  Torneo (/socios/torneos/, privado): premios y cuenta atrás, tu puesto, clasificación completa por semanas con buscador, ganadores anteriores, tu historial y bases
+socios/beneficios/index.html Bonos (/socios/beneficios/): bonos de LBANK y la tarjeta VISA (#visa). Para añadir un bono, copia un <article class="offer">
+recompensas/, indicadores/, como-funciona/, tarjeta/  Páginas antiguas: redirigen a la nueva (para no romper enlaces)
+assets/css/styles.css      Estilos de xztraders.com + "Área de socios" al final
+assets/js/main.js          Enlaces, formulario del UID, panel del socio y animaciones
+assets/js/session-redirect.js  Con la sesión abierta, la portada lleva directamente al panel
+assets/js/member-guard.js  Sin sesión, las páginas de socio (panel, ventajas, premios, torneos, beneficios) llevan a la portada
+assets/js/beams.js         Fondo animado del hero (three.js; si no hay WebGL se usa el fondo CSS)
+assets/img/, fonts/, vendor/three/   Igual que en xztraders.com
+CNAME                      Dominio de GitHub Pages (xztraders.com)
+_config.yml                Qué NO publica GitHub Pages (el código de la API)
+netlify/functions/api.mjs  Función de Netlify: /api/login, /api/me, /api/torneo y /api/admin/torneo
+netlify/functions/torneo-cron.mjs  Cada hora lanza la actualización del torneo
+netlify/functions/torneo-job.mjs   Función de fondo: actualiza o cierra semanas con datos de LBANK
+netlify/static/            Página mínima de xztraders-socios.netlify.app
+src/
+  handler.js               Petición → respuesta (rutas, límite por IP, caché, sesión)
+  member.js                Registrado con el enlace + volumen (total, mes y mes anterior)
+  history.js               Historial diario de volumen: tramos de 90 días y caché en Netlify Blobs
+  tiers.js                 Niveles, ventajas y panel del socio
+  blobs.js                 Netlify Blobs para las funciones
+  torneo/                  Torneo semanal: config, semanas iniciales, clasificación (lib.js) y actualización (job.js)
+  session.js               Token de sesión firmado (HMAC-SHA256)
+  lbank.js                 Cliente firmado de la API de afiliados (el mismo que el indicador)
+scripts/check-uid.mjs      Prueba la conexión con LBANK desde tu ordenador
+test/                      Tests (npm test)
 ```
 
-## Cambiar los enlaces
+## Cómo funciona
 
-Todos los enlaces están en un solo lugar, al principio de `assets/js/main.js`:
+`POST /api/login` con `{ "uid": "LBA32323", "password": "…" }`:
 
-```js
-const LINKS = {
-  lbank: 'https://www.lbank.com/ref/XZTRADERS',    // enlace de referido de LBANK
-  bingx: 'https://bingxdao.com/partner/baezza/',   // enlace de referido de BingX
-  telegram: 'https://t.me/xztraders_aibot',    // bot de Telegram para enviar el UID
-};
-```
+0. Si está definida `LOGIN_PASSWORD`, la contraseña tiene que coincidir (si no, `401 bad_password`; los intentos fallidos cuentan para los límites por IP). Al refrescar los datos, el navegador manda solo el UID con la sesión abierta de ese UID (`Authorization: Bearer`), que vale en lugar de la contraseña.
 
-Los botones con `data-link="lbank"`, `data-link="bingx"` o `data-link="telegram"` usan esos valores y abren en una pestaña nueva.
+1. `GET /affiliate-api/v2/invite/user/info`: el UID tiene que ser de tu equipo (`inviteResult`) y, por defecto, invitado directamente con tu enlace (`directInvitation`).
+2. `GET /affiliate-api/v2/trade/user` con `tradeType=1` (futuros; ver `LBANK_TRADE_TYPES`), `startTime` y `endTime` (obligatorios; **90 días como máximo** por consulta). LBANK devuelve un registro por día (`statsDate`, `tradeAmt`, `feeAmt`) en hora de China (UTC+8). Se pide desde la fecha de registro (`createTime` de `user/info`) por tramos de 90 días y el historial se guarda en **Netlify Blobs** (store `socios-volumen`): la primera entrada de cada socio descarga hasta 3 tramos (si falta, sigue en la siguiente) y después solo se piden ayer y hoy. Con eso salen el volumen total, el del mes, el del mes anterior y el de cada día del mes. Con la página abierta, la web lo vuelve a pedir cada 15 minutos (`keepFresh` en `assets/js/main.js`; la API guarda cada resultado 10 minutos).
+3. Devuelve un token de sesión (firmado con `SESSION_SECRET`, 12 horas) y el panel: volumen (mes, total, cada día), fecha de alta, nivel de socio y lo que falta para el siguiente, objetivos del mes con su premio y ventajas.
 
-## Diseño "VIP platino"
+El panel muestra el volumen exacto. Entrar solo con el UID no demuestra que la cuenta sea de quien entra: quien conozca un UID ajeno puede ver estos datos.
 
-Esta versión de la web (rama `diseno-vip-platino`) cambia solo el aspecto; enlaces, textos de LBANK/BingX y lógica son los mismos de `main`. Parte de `diseno-vip-dorado`, con identidad propia: negro, platino y el violeta de la marca XZ.
+Al entrar, la web guarda el token en el navegador, lleva al dashboard (`/socios/`) y lo manda en `Authorization: Bearer <token>` a `GET /api/me`, que devuelve el panel sin llamar a LBANK. «Salir» borra el token. El panel guarda los datos del momento de entrar; no hay botón de actualizar: si son de antes de la publicación diaria de LBANK (hacia las 18:00 UTC) o tienen más de 3 horas, la web vuelve a llamar a `/api/login` en segundo plano (`keepFresh` en `assets/js/main.js`, como mucho una vez cada 10 minutos). Si el historial aún se está descargando (primera entrada), lo vuelve a pedir al minuto; la API guarda esos resultados a medias solo 30 segundos. No se usan cookies porque la web y la API están en dominios distintos y los navegadores bloquean las cookies de terceros.
 
-- **Colores:** tokens al principio de `assets/css/styles.css` (`--plat`, `--violet`, `--violet-hi`, `--bg`…).
-- **Tarjeta VIP del hero** (`index.html`, bloque `TARJETA VIP`): tarjeta de titanio con franja holográfica.
-  - Número de miembro: `<span class="vip__digits">0501</span>`.
-  - Fecha de alta: se rellena sola con el mes y año de la visita (`initVipDate` en `main.js`). Para una fecha fija, borra `data-alta` del `<dd>` y escribe la fecha.
-  - Ventajas: los `<span>` dentro de `.vip__perks`.
-  - Cifras a los lados de la tarjeta: bloques `vip__spec`.
-  - Inclinación con el cursor y balanceo: `initVipCard` en `main.js`.
+La API solo responde con CORS a los orígenes de `ALLOWED_ORIGINS` (la web). La dirección de la API está en `API_BASE`, al principio de `assets/js/main.js`, y en `connect-src` de la CSP de `index.html`: si cambia, hay que tocar los dos.
 
-## Ver en local
+Los enlaces de las ventajas solo se envían a quien las tiene desbloqueadas.
+
+Límites: cada entrada hace 2 llamadas a LBANK, hasta 4 la primera de cada socio (máximo 5 cada 10 s), así que cada IP puede entrar 6 veces por minuto. Los resultados se recuerdan 10 minutos si es socio y 30 segundos si no.
+
+### Tipos de volumen (`tradeType`)
+
+La documentación de afiliados de LBANK no es pública. Probado con un socio real (octubre de 2026):
+
+| `tradeType` | Resultado                                                        |
+| ----------- | ---------------------------------------------------------------- |
+| `1`         | Su volumen de futuros (la comisión es el 0,06 % del volumen)     |
+| `0`, `2`    | 0 para ese socio (opera solo futuros)                            |
+| `3`         | Lo mismo que `1`                                                 |
+
+Solo cuenta el volumen de **futuros** (`tradeType` 1). Para sumar otros tipos, ponlos en `LBANK_TRADE_TYPES` separados por comas (ej. `1,2`). Para ver el volumen de un UID:
 
 ```bash
-npx serve .
+npm run check-uid -- LBA4I71538
 ```
 
-Y abrir la dirección que muestra la consola.
+## Variables de entorno
 
-## Publicación
+Se configuran en Netlify, en *Site configuration → Environment variables*. Nunca van en el repositorio.
 
-Se publica con GitHub Pages desde la rama `main` (carpeta raíz). El archivo `CNAME` fija el dominio `xztraders.com`.
+| Variable                | Obligatoria | Qué es                                                                 |
+| ----------------------- | ----------- | ---------------------------------------------------------------------- |
+| `LBANK_API_KEY`         | Sí          | API key de afiliado de LBANK (la misma que usa el indicador sirve)     |
+| `LBANK_API_SECRET`      | Sí          | Secret key de esa API key (firma HmacSHA256)                           |
+| `SESSION_SECRET`        | Sí          | 32 caracteres o más, aleatorios: `openssl rand -base64 48`. Si lo cambias, se cierran todas las sesiones |
+| `ALLOWED_ORIGINS`       | No          | Otras webs que pueden usar la API, separadas por comas (xztraders.com y www.xztraders.com siempre están permitidas: `SITE_ORIGINS` en `src/handler.js`) |
+| `CONTACT_URL`           | No (`https://t.me/baezza`) | Adónde lleva una ventaja desbloqueada que no tiene enlace propio |
+| `URL_GRUPO_VIP`         | No          | Grupo VIP (desde el registro). Sin él, lleva al bot `@xztraders_aibot` |
+| `URL_INDICADOR`         | No          | Indicador JAPONÉS (`https://es.tradingview.com/script/stIGX5O9/`)      |
+| `URL_OSCILADOR`         | No          | Otro enlace para el Oscilador (por defecto, `tradingview.com/script/1eGHEyv3`) |
+| `URL_SENALES`           | No          | Otro enlace para las Señales (por defecto, `tradingview.com/script/v5SOXPAv`)  |
+| `URL_MENTORIA`          | No          | Reserva de la mentoría 1 a 1                                           |
+| `URL_GRUPO_PRIVADO`     | No          | Otro enlace para el Grupo Privado (XZ ÉLITE; por defecto, la invitación de Telegram) |
+| `URL_LINEA_DIRECTA`     | No          | WhatsApp de Baezza (XZ MAESTRO): pon el enlace `https://wa.me/<número>` |
+| `URL_VOLUME_PROFILE`    | No          | Otro enlace para el Volume Profile (por defecto, `tradingview.com/script/I8eiwOqZ`) |
+| `URL_MAPA_LIQUIDACIONES` | No        | Otro enlace para el mapa de liquidaciones (por defecto, `tradingview.com/script/8Cth9WV5`) |
+| `URL_VIAJE`             | No          | Reserva del viaje con Baezza (XZ LEYENDA)                              |
+| `BINGX_API_KEY`         | Para BingX  | Clave de la API de agentes de BingX (acceso de socios de BingX). Márcala como secreta. Sin ella, el acceso con BingX sale como «muy pronto» |
+| `BINGX_API_SECRET`      | Para BingX  | Clave secreta de la misma API. Márcala como secreta |
+| `LOGIN_PASSWORD`        | No          | Contraseña de socios (la misma para todos). Sin ella (ahora), basta el UID; si se activa, hay que volver a poner el campo de contraseña en la portada. Márcala como secreta; si la cambias, las sesiones abiertas siguen valiendo hasta que caduquen (12 h) |
+| `TORNEO_ADMIN_KEY`      | Para `/socios/admin/` | Clave de la página de administración del torneo (12 caracteres o más, larga y aleatoria) |
+| `REQUIRE_DIRECT_INVITE` | No (`true`) | `false` acepta también a los invitados por tus subafiliados            |
+| `SESSION_HOURS`         | No (`12`)   | Horas que dura la sesión                                               |
+| `LBANK_TRADE_TYPES`     | No (`1`)    | Tipos de `tradeType` que se suman para el volumen (1 = futuros)        |
+
+Los enlaces tienen que empezar por `https://`. Los enlaces públicos (LBANK y tu Telegram) y los mensajes de error están al principio de `assets/js/main.js` (`LINKS` y `LOGIN_MESSAGES`).
+
+«Operar en LBANK» en el móvil (`LBANK_APP` e `initTradeLinks` en `assets/js/main.js`): en Android e iPhone intenta abrir la app de LBANK en futuros (`lbank://lbk.app/future/futuresPage`, la ruta que usa la propia web de LBANK). En Android, si no está instalada, el navegador va a `LINKS.trade`; en iPhone, si la página sigue a la vista 2,5 s después, también. En el ordenador abre la web en otra pestaña, como antes.
+
+## Probar en local
+
+```bash
+cp .env.example .env              # rellena tus claves (.env no se sube al repo)
+npm run check-uid -- LBA32323     # llama a LBANK de verdad y muestra la respuesta
+npm run dev                       # web + API en http://localhost:8888 (Netlify CLI)
+npm test                          # tests con LBANK simulado
+```
+
+## Publicar
+
+### API en Netlify
+
+Proyecto `xztraders-socios` (`https://xztraders-socios.netlify.app`), con las variables de entorno de arriba ya configuradas. Para que se despliegue solo con cada push: en Netlify, *Project configuration → Build & deploy → Link repository* y elige este repositorio y la rama `main`.
+
+### Web en GitHub Pages
+
+Igual que xztraders.com:
+
+1. En GitHub, *Settings → Pages → Build and deployment → Source*: **Deploy from a branch**, rama `main`, carpeta `/ (root)`.
+2. Cada push a `main` publica la web en un minuto. `_config.yml` deja fuera el código de la API (`src/`, `netlify/`, `test/`…).
+3. En *Settings → Pages → Custom domain*, `xztraders.com` con *Enforce HTTPS*.
+4. En Openprovider, en la zona DNS de `xztraders.com`, crea un registro **CNAME** `socios` → `baezza-git.github.io`.
 
 ## Seguridad
 
-- La web no carga nada de fuera: fuentes y three.js están en el propio repo. Así no depende de ningún CDN ni envía datos de los visitantes a terceros.
-- `index.html` lleva una política de seguridad (`Content-Security-Policy`) que solo permite recursos de este dominio y bloquea scripts inyectados.
-- El `<script>` y el `<style>` que van dentro del `<head>` están autorizados por su huella SHA-256 en esa política. **Si cambias cualquiera de los dos, hay que actualizar su huella** o el navegador los bloqueará. Para calcularla:
+- Entrar solo con el UID no demuestra que la cuenta sea tuya: quien conozca un UID ajeno ve su nivel, su volumen y sus ventajas. Para las ventajas personales (mentoría), lo recomendable es que el enlace lleve a un sitio donde Baezza confirme a la persona (por ejemplo, su Telegram).
+- La web no carga nada de fuera: fuentes y three.js están en el propio repo.
+- `index.html` lleva una política de seguridad (`Content-Security-Policy`). El `<script>` y el `<style>` del `<head>` están autorizados por su huella SHA-256: **si cambias cualquiera de los dos, actualiza su huella**:
 
 ```bash
 printf '%s' 'CONTENIDO_EXACTO_ENTRE_LAS_ETIQUETAS' | openssl dgst -sha256 -binary | base64
 ```
 
-- Si alguien mete la web dentro de un iframe en otra página, se oculta (protección básica contra clickjacking).
+- La API solo acepta peticiones del navegador desde las webs de `ALLOWED_ORIGINS` (cabecera `Origin`). El token caduca a las 12 horas, va firmado con HMAC-SHA256 y no se puede falsificar sin `SESSION_SECRET`; si mide más de 4 KB ni se lee.
+- **Límites contra el abuso** (`src/limits.js`), guardados en Netlify Blobs (`socios-limites`, consistencia fuerte) para que valgan en todas las instancias de la función; si Blobs falla, se cuenta en memoria:
+  - por IP: 10 intentos de entrar cada 10 minutos (también con UID no válidos) → `rate_limited`;
+  - por red (/24 en IPv4, /64 en IPv6): 25 intentos cada 10 minutos, para quien va cambiando de IP dentro de un bloque (proxys, IPv6) → `rate_limited`;
+  - por IP: 5 UID distintos al día → `too_many_uids` (frena a quien prueba UID ajenos);
+  - por UID: 20 intentos por hora, vengan de la IP que vengan → `rate_limited`;
+  - global: 10 comprobaciones en LBANK por minuto, para no agotar la cuota de la clave (5 peticiones cada 10 s) → `busy`. Las actualizaciones en segundo plano de los paneles abiertos (con la sesión del mismo UID, sin contraseña) solo pueden usar 6: las otras 4 quedan para quien entra (`REFRESH_RESERVE`).
+  Las IP y los UID se guardan como HMAC con `SESSION_SECRET`, nunca en claro. Además, Netlify corta a 30 peticiones por minuto por IP antes de ejecutar la función (`rateLimit` en `netlify/functions/api.mjs`).
+- El resultado de cada UID se guarda 10 minutos en Blobs: volver a entrar no gasta llamadas a LBANK.
+- Los errores nunca devuelven detalles (solo un código); el detalle queda en el registro de Netlify, sin claves. Las respuestas de la API llevan `Cache-Control: no-store`, `nosniff`, `X-Frame-Options: DENY` y CSP.
+- La web (GitHub Pages) no puede enviar cabeceras: la CSP va en `<meta>` y, si alguien la mete en un iframe, la página se oculta (script del `<head>`). `netlify/static/_headers` protege la página de la API en Netlify.
+- Las claves de LBANK y `SESSION_SECRET` solo están en las variables de entorno de Netlify; márcalas como secretas. Si `SESSION_SECRET` cambia, se cierran todas las sesiones.
+
+## Torneo semanal
+
+El torneo es privado: solo lo ven los socios con sesión. `/socios/torneos/` tiene toda la clasificación (premios y cuenta atrás, tu puesto, podio, buscador de UID, Top 20 y todos los participantes, ganadores anteriores, tu historial y bases), y el panel y Premios enseñan el puesto del socio.
+
+Todo el torneo vive en Netlify (antes era el repositorio `torneos-lbank` con lbank.xztraders.com):
+
+- **Datos**: Netlify Blobs, store `socios-torneo` (`src/torneo/job.js`, `KEYS`): cada semana con los UID ocultos, la lista con los UID completos (solo para pagar) y el estado de la última ejecución. La primera vez se copian las semanas que ya estaban publicadas (`src/torneo/seed.js`). La configuración (premios, inicio, cierre…) está en `src/torneo/config.js`. Premios de cada semana (`weekRules` en `src/torneo/lib.js`): los de `premios_especiales` si la semana los tiene (2026-S46: 160/110/80/30/20); antes de `premios_desde` (2026-S47), `premios_anteriores` (100/70/50/20/10) sin mínimo; desde ahí, `premios` (180/100/60/40/20) con `volumen_minimo_premio` (100.000 USDT): quien no llega no cobra aunque quede entre los 5 primeros y ese premio queda desierto. Mientras la semana en juego es anterior a `premios_desde`, Inicio, Premios y Torneo enseñan los premios que valdrán desde esa semana (`renderTourNews` en `assets/js/main.js`).
+- **Actualización**: `netlify/functions/torneo-cron.mjs` se ejecuta cada hora (minuto 7, UTC) y lanza `netlify/functions/torneo-job.mjs` (función de fondo, hasta 15 min), que decide qué toca: la actualización diaria de la semana en curso tras las 19:00 UTC (cuando LBANK ya ha publicado el día; si aún no lo tiene, reintenta 2 veces) y, el lunes desde las 09:00 de Madrid, el cierre de la semana anterior (si LBANK aún no tiene el domingo, reintenta cada hora, como mucho 6 h). Pide a LBANK el equipo (`/invite/user/team/list`) y el volumen de futuros de cada invitado directo (`/trade/user`), con una pausa de 2,5 s entre consultas. No publica si el equipo llega vacío o el volumen total baja más de un 10 % (`volumeDropError`). La función de fondo solo acepta la clave que deriva de `SESSION_SECRET` (`jobKey`).
+- **Socios**: `GET /api/torneo` (con el token de sesión) devuelve la configuración y todas las semanas.
+- **Pagos** (`/socios/admin/`, por secciones: «Pendiente de pagar», «Pagos por volumen», «Pagos del torneo» y «Pagos por racha de 7 días»; `weeklyPayouts` en `src/torneo/job.js` junta los de cada lunes): por cada semana cerrada desde la 2026-S47, los premiados del torneo, los ganadores del reto semanal «7 días» y, si esa semana terminó un mes, los ganadores del premio por operar de ese mes. La actualización diaria calcula ese premio para todos los socios cuando LBANK publica el último día del mes (`v1/mes/<AAAA-MM>`, desde 2026-11). Cada pago se marca como hecho desde `/socios/admin/` (`POST /api/admin/torneo` con `{ action: 'paid', clave, pagado }`, guardado en `v1/pagados`).
+- **Administración**: `/socios/admin/` (no está en el menú, `noindex`) con la clave de `TORNEO_ADMIN_KEY`: estado y registro de la última ejecución, botones para actualizar o cerrar ya (con «Forzar»), ganadores de cada semana con el UID completo para pagar (y, desplegando, toda la clasificación con UID completos; las semanas que venían de la web antigua los recuperan de LBANK en la siguiente actualización, sin cambiar lo publicado) y las imágenes para redes (historia 1080 × 1920 y post 1080 × 1350, dibujadas en el navegador con las fuentes y el logo de `assets/torneo/`). API: `GET`/`POST /api/admin/torneo` con la cabecera `X-Admin-Key`; 5 claves mal en 15 minutos bloquean la IP un rato.
+
+Los UID van ocultos (`LBA***1538`) pero son únicos, así que la web busca la entrada que encaja con el UID completo del socio (`loadTournament` en `assets/js/main.js`).

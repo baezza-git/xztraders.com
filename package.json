@@ -1,0 +1,16 @@
+{
+  "name": "socios-xztraders",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npx --yes netlify-cli@27.9.0 dev",
+    "test": "node --test",
+    "check-uid": "node scripts/check-uid.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.4"
+  }
+}

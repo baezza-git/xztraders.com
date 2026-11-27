@@ -3,16 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Seguridad: solo se cargan recursos de este mismo dominio (ver README) -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CLjJbbnO/7hJ0pf2nbtT8/rXA+VrFtyqzruFkGOxZ20='; style-src 'self' 'sha256-27SLwcnOOeBnxt2+FEVfE3JV7ZuXmNnakmoEEdbksvI='; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
+    <!-- Con la sesión abierta, lleva al panel antes de pintar nada -->
+    <script src="assets/js/session-redirect.js"></script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CLjJbbnO/7hJ0pf2nbtT8/rXA+VrFtyqzruFkGOxZ20='; style-src 'self' 'sha256-27SLwcnOOeBnxt2+FEVfE3JV7ZuXmNnakmoEEdbksvI='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <!-- Fondo negro desde el primer instante, antes de que carguen fuentes y estilos -->
     <style>html,body{background:#000;color:#fafafa}.sprite{position:absolute;width:0;height:0;overflow:hidden}</style>
-    <title>XZ TRADERS · Grupo VIP de Señales de Trading Solo para Miembros</title>
+    <title>XZ TRADERS · Te pagamos por operar · Scalping japonés</title>
     <meta
       name="description"
-      content="Comunidad privada de XZ TRADERS con más de 500 miembros: señales, academia, indicador japonés y análisis de mercado. Acceso verificado con tu cuenta de LBANK o BingX."
+      content="Únete a XZ TRADERS, la comunidad profesional de trading que te paga por operar. Estrategia exclusiva de scalping japonés, premios en USDT cada mes, torneo semanal, indicadores exclusivos, academia y grupo VIP. Regístrate en LBANK con nuestro enlace."
     />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://xztraders.com/" />
@@ -21,10 +23,10 @@
     <meta property="og:locale" content="es_ES" />
     <meta property="og:url" content="https://xztraders.com/" />
     <meta property="og:site_name" content="XZ TRADERS" />
-    <meta property="og:title" content="XZ TRADERS · El grupo VIP de trading, solo para miembros" />
+    <meta property="og:title" content="XZ TRADERS · Te pagamos por operar" />
     <meta
       property="og:description"
-      content="Señales, academia, indicador japonés y análisis. Una comunidad privada de más de 500 traders."
+      content="Comunidad profesional de trading: premios en USDT cada mes, torneo semanal, indicadores exclusivos, academia y grupo VIP."
     />
     <meta property="og:image" content="https://xztraders.com/assets/img/og-cover.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -36,13 +38,13 @@
     <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="assets/css/styles.css" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=20261128j" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="assets/js/main.js" defer></script>
+    <script src="assets/js/main.js?v=20261128j" defer></script>
     <script type="module" src="assets/js/beams.js"></script>
   </head>
 
-  <body>
+  <body data-page="inicio">
     <!-- Iconos (sprite) -->
     <svg class="sprite" width="0" height="0" aria-hidden="true">
       <defs>
@@ -50,6 +52,17 @@
           <stop offset="0" stop-color="#ffffff" />
           <stop offset="1" stop-color="#b8b8b8" />
         </linearGradient>
+        <!-- Metal de cada nivel (medallas: .medal--<nivel> en styles.css) -->
+        <linearGradient id="metal-socio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4e0ff" /><stop offset=".45" stop-color="#8b7bff" /><stop offset="1" stop-color="#3d327f" /></linearGradient>
+        <linearGradient id="metal-bronce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9b0" /><stop offset=".45" stop-color="#c47a3d" /><stop offset="1" stop-color="#6b3812" /></linearGradient>
+        <linearGradient id="metal-plata" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".45" stop-color="#b9bdc8" /><stop offset="1" stop-color="#5e626e" /></linearGradient>
+        <linearGradient id="metal-oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4" /><stop offset=".45" stop-color="#f0b93a" /><stop offset="1" stop-color="#8a5a0c" /></linearGradient>
+        <linearGradient id="metal-esmeralda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcffe9" /><stop offset=".4" stop-color="#3fd08a" /><stop offset=".75" stop-color="#138a55" /><stop offset="1" stop-color="#064229" /></linearGradient>
+        <linearGradient id="metal-platino" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".35" stop-color="#d9d8ff" /><stop offset=".7" stop-color="#9d8fff" /><stop offset="1" stop-color="#4a3fa8" /></linearGradient>
+        <linearGradient id="metal-diamante" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2fdff" /><stop offset=".4" stop-color="#8fe3f5" /><stop offset=".75" stop-color="#3fa7c9" /><stop offset="1" stop-color="#1b5670" /></linearGradient>
+        <linearGradient id="metal-elite" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6" /><stop offset=".3" stop-color="#e8c66a" /><stop offset=".65" stop-color="#3a3a46" /><stop offset="1" stop-color="#0d0d12" /></linearGradient>
+        <linearGradient id="metal-maestro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe0e5" /><stop offset=".4" stop-color="#e8506a" /><stop offset=".75" stop-color="#a11d3a" /><stop offset="1" stop-color="#4f0a1a" /></linearGradient>
+        <linearGradient id="metal-leyenda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".3" stop-color="#9ff3ff" /><stop offset=".55" stop-color="#c9a0ff" /><stop offset=".8" stop-color="#ff9ad5" /><stop offset="1" stop-color="#5b3cc4" /></linearGradient>
       </defs>
       <symbol id="logo-mark" viewBox="36 184 590 298">
         <path fill="url(#mark-grad)" d="M37 186H139L332 377.3C242.8 343.9 151.9 376.5 71.2 417L168.4 319.5ZM271 250L333.5 188H447.4L328 306.5ZM481.5 221.5V323H623.3C536.7 351.7 445.5 392.8 406.8 481V296Z" />
@@ -58,39 +71,68 @@
       <symbol id="logo-shape" viewBox="36 184 590 298">
         <path d="M37 186H139L332 377.3C242.8 343.9 151.9 376.5 71.2 417L168.4 319.5ZM271 250L333.5 188H447.4L328 306.5ZM481.5 221.5V323H623.3C536.7 351.7 445.5 392.8 406.8 481V296Z" />
       </symbol>
-        <symbol id="i-academy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z" /><path d="M6 12v5c3 2 9 2 12 0v-5" /><path d="M22 10v6" /></g></symbol>
+      <!-- Medalla de nivel: el metal y la cinta salen de .medal--<nivel> (styles.css) -->
+      <symbol id="medal" viewBox="0 0 64 74">
+        <path class="medal__ribbon" d="M19 44 10 72l9-5 7 6 6-21Z" />
+        <path class="medal__ribbon" d="M45 44l9 28-9-5-7 6-6-21Z" />
+        <circle class="medal__metal" cx="32" cy="29" r="27" />
+        <circle cx="32" cy="29" r="21.5" fill="#0c0c11" />
+        <circle class="medal__ring" cx="32" cy="29" r="19" />
+        <use class="medal__metal" href="#logo-shape" x="16" y="17" width="32" height="24" />
+        <ellipse cx="22" cy="14" rx="9" ry="4" fill="#fff" opacity=".28" transform="rotate(-30 22 14)" />
+      </symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></g></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0Z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></g></symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v9H5v-9" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></g></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" /></g></symbol>
+        <symbol id="i-arrow-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9" /></symbol>
+        <symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></g></symbol>
         <symbol id="i-indicator" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v4M9 15v4M15 3v4M15 13v6" /><rect x="7" y="9" width="4" height="6" rx="1" /><rect x="13" y="7" width="4" height="6" rx="1" /></g></symbol>
         <symbol id="i-analysis" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="m7 15 4-4 3 3 5-6" /></g></symbol>
         <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" /></symbol>
-        <symbol id="i-arrow-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9" /></symbol>
         <symbol id="i-sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="M19 15v4M17 17h4" /></g></symbol>
         <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></g></symbol>
         <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14" /></symbol>
-      
+        <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></g></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></g></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></g></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></g></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></g></symbol>
+        <symbol id="i-tv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="m6 13 3.5-3.5 2.5 2.5 5-5" /></g></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" /></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18" /></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" /><path d="M10 20a2 2 0 0 0 4 0" /></g></symbol>
+        <symbol id="i-academy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 12 4l10 5-10 5Z" /><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6" /></g></symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" /></g></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></symbol>
     </svg>
 
-    <!-- NAV -->
+    <!-- NAV: a la izquierda, la marca; a la derecha, «Acceso socios» (abre el acceso con el UID) y «Únete» (registro en LBANK) -->
     <header class="nav" id="nav">
       <div class="container nav__inner">
         <a class="brand" href="#top" aria-label="XZ TRADERS, inicio">
           <svg class="brand__mark" aria-hidden="true"><use href="#logo-mark" /></svg>
-          <span class="brand__name">XZ TRADERS</span>
+          <span class="brand__name">XZ TRADERS <span class="brand__sub">Socios</span></span>
         </a>
         <nav class="nav__links" aria-label="Secciones">
-          <a href="#incluye">Qué incluye</a>
-          <a href="#como-entrar">Cómo entrar</a>
+          <a href="#empezar">Cómo entrar</a>
+          <a href="#estrategia">Qué tienes</a>
+          <a href="#premios">Premios</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <a class="btn btn--sm" href="#como-entrar">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span>Acceso VIP</span>
-        </a>
+        <div class="nav__cta">
+          <a class="btn btn--ghost btn--sm" href="#entrar" data-open-login data-nav-login>
+            <svg aria-hidden="true"><use href="#i-user" /></svg>
+            <span data-nav-label>Acceso socios</span>
+          </a>
+          <a class="btn btn--sm nav__join" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank" data-public-only>Únete</a>
+        </div>
       </div>
     </header>
 
     <main id="top">
       <!-- HERO -->
-      <section class="hero">
+      <section class="hero hero--sales">
         <div class="hero__bg" aria-hidden="true">
           <canvas class="hero__canvas" id="beams"></canvas>
           <span class="beam beam--1"></span>
@@ -104,217 +146,236 @@
           <span class="hero__vignette"></span>
         </div>
 
-        <div class="container hero__content">
-          <p class="pill"><span class="pill__dot" aria-hidden="true"></span>Comunidad privada · +500 miembros</p>
-
-          <h1 class="hero__title">
-            El Grupo VIP de Trading,
-            <span class="shine">solo para miembros.</span>
-          </h1>
-
-          <p class="hero__lead">
-            Señales, academia, indicador japonés y análisis de mercado.
-            Regístrate en LBANK o BingX con mi enlace, deposita como mínimo 100&nbsp;USDT y entra.
-          </p>
-
-          <div class="hero__ctas">
-            <a class="btn btn--lg" href="#como-entrar">
-              Solicitar acceso VIP
-              <svg aria-hidden="true"><use href="#i-arrow" /></svg>
-            </a>
-            <a class="btn btn--ghost btn--lg" href="#incluye">Ver qué incluye</a>
-          </div>
-          <p class="hero__fine">Acceso verificado con tu UID de LBANK o BingX. Tu depósito es tu capital y se queda en tu cuenta.</p>
-
-          <!-- TARJETA VIP: se inclina siguiendo el cursor (assets/js/main.js, initVipCard) -->
-          <div class="vip">
-            <dl class="vip__spec vip__spec--left">
-              <div><dt>Traders dentro</dt><dd>+<span data-count="500">500</span></dd></div>
-            </dl>
-
-            <div class="vip__scene" id="vip-card">
-              <div class="vip__shadow vip__shadow--far" aria-hidden="true"></div>
-              <div class="vip__shadow vip__shadow--near" aria-hidden="true"></div>
-
-              <div class="vip__card" role="img" aria-label="Tarjeta de miembro XZ TRADERS VIP · Miembro n.º 0501 · Ventajas: señales, academia, indicador japonés y análisis de mercado">
-                <!-- Canto: capas en profundidad que dan grosor al inclinar -->
-                <i class="vip__slab vip__slab--3" aria-hidden="true"></i>
-                <i class="vip__slab vip__slab--2" aria-hidden="true"></i>
-                <i class="vip__slab vip__slab--1" aria-hidden="true"></i>
-
-                <div class="vip__face" aria-hidden="true">
-                  <div class="vip__brush"></div>
-                  <div class="vip__amb"></div>
-                  <div class="vip__holo"></div>
-                  <div class="vip__sweep"><i></i></div>
-                </div>
-
-                <div class="vip__rim" aria-hidden="true"></div>
-
-                <div class="vip__type" aria-hidden="true">
-                  <div class="vip__top">
-                    <span class="vip__brand"><svg><use href="#logo-mark" /></svg>XZ TRADERS</span>
-                    <span class="vip__tier">VIP</span>
-                  </div>
-                  <div class="vip__number">
-                    <span class="vip__label">Miembro n.º</span>
-                    <span class="vip__digits">0501</span>
-                  </div>
-                  <dl class="vip__reg">
-                    <div><dt>Alta</dt><dd data-alta>2026</dd></div>
-                    <div class="vip__perks">
-                      <dt>Ventajas</dt>
-                      <dd><span>Señales</span><span>Academia</span><span>Indicador</span><span>Análisis</span></dd>
-                    </div>
-                  </dl>
-                </div>
-              </div>
+        <div class="container hero__split">
+          <div class="hero__copy">
+            <p class="pill"><span class="pill__dot" aria-hidden="true"></span>Estrategia exclusiva · <span lang="ja">スキャ</span></p>
+            <h1 class="hero__title">Scalping <span class="shine">japonés.</span></h1>
+            <p class="hero__lead">Nuestra estrategia te marca cada entrada con su <strong>take profit</strong> y su <strong>stop loss</strong>. Y además, <strong>te pagamos por operar</strong>.</p>
+            <div class="hero__ctas">
+              <a class="btn btn--lg" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Conseguir la estrategia <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+              <a class="btn btn--ghost btn--lg" href="#empezar">Cómo entrar</a>
             </div>
-
-            <dl class="vip__spec vip__spec--right">
-              <div><dt>Depósito mínimo</dt><dd>100 <small>USDT</small></dd></div>
-            </dl>
+            <p class="hero__trust"><svg aria-hidden="true"><use href="#i-check" /></svg> Gratis con nuestro enlace <svg aria-hidden="true"><use href="#i-check" /></svg> Sin cuotas <svg aria-hidden="true"><use href="#i-check" /></svg> Tu dinero, siempre tuyo</p>
           </div>
+
+          <!-- La estrategia en el gráfico: señal real del indicador XZ Scalping (velas de BTC de test/fixtures), con las etiquetas encima -->
+          <figure class="hero-chart">
+            <div class="hero-chart__bar"><span><i></i>XZ TRADERS <span lang="ja">スキャ</span> Scalping</span><span>BTC · 1m</span></div>
+            <div class="hero-chart__img">
+              <img src="assets/img/scalping-japones.webp" width="1376" height="1006" fetchpriority="high" decoding="async" alt="Gráfico de BTC en 1 minuto con la estrategia de scalping japonés de XZ TRADERS: señal de compra, zona de take profit en verde y de stop loss en rojo, y la operación cerrada en take profit." />
+              <span class="hc-chip hc-chip--buy">▲ Compra</span>
+              <span class="hc-chip hc-chip--tp">TP +12% ROE</span>
+              <span class="hc-chip hc-chip--sl">SL −12% ROE</span>
+              <span class="hc-chip hc-chip--win">✓ Cerrada en TP</span>
+            </div>
+            <figcaption>Señal real del indicador · BTC · 1 minuto</figcaption>
+          </figure>
+        </div>
+        <div class="container hero__stats">
+          <!-- Cifras: deben coincidir con src/tiers.js y src/torneo/config.js (los tests lo comprueban) -->
+          <ul class="hero-stats">
+            <li><strong data-month-max="2500">2.500&nbsp;USDT</strong><span>máximo al mes en premios</span></li>
+            <li><strong>400&nbsp;USDT</strong><span>cada semana en torneo</span></li>
+            <li><strong>+500</strong><span>traders en la comunidad</span></li>
+            <li><strong>1&nbsp;min</strong><span>scalping japonés exclusivo</span></li>
+          </ul>
         </div>
       </section>
 
-      <!-- QUÉ INCLUYE -->
-      <section class="section" id="incluye">
+      <!-- CÓMO ENTRAR: 3 pasos, muy visual -->
+      <section class="lp-sec" id="empezar">
         <div class="container">
-          <div class="section-head section-head--split reveal">
-            <div>
-              <p class="eyebrow">Qué incluye</p>
-              <h2 class="title">Todo en un solo lugar.</h2>
-            </div>
-            <p class="lead">Lo mismo para todos los miembros: sin niveles ni funciones bloqueadas.</p>
-          </div>
-
-          <div class="features">
-            <article class="feature reveal">
-              <span class="feature__icon"><svg aria-hidden="true"><use href="#i-sparkles" /></svg></span>
-              <h3>Señales VIP</h3>
-              <p>Entrada, take profit y stop loss, con seguimiento hasta el cierre.</p>
-            </article>
-            <article class="feature reveal">
-              <span class="feature__icon"><svg aria-hidden="true"><use href="#i-academy" /></svg></span>
-              <h3>Academia</h3>
-              <p>Aprende a operar desde cero y a tu ritmo.</p>
-            </article>
-            <article class="feature reveal">
-              <span class="feature__icon"><svg aria-hidden="true"><use href="#i-indicator" /></svg></span>
-              <h3>Indicador japonés</h3>
-              <p>El indicador que uso para detectar zonas de compra y venta.</p>
-            </article>
-            <article class="feature reveal">
-              <span class="feature__icon"><svg aria-hidden="true"><use href="#i-analysis" /></svg></span>
-              <h3>Análisis de mercado</h3>
-              <p>Niveles clave y escenarios antes de cada movimiento.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- CÓMO ENTRAR -->
-      <section class="section steps-sec" id="como-entrar">
-        <div class="container">
-          <div class="section-head section-head--center reveal">
+          <header class="lp-head reveal">
             <p class="eyebrow">Cómo entrar</p>
-            <h2 class="title title--xl">Entra al VIP en <span class="shine">3&nbsp;pasos.</span></h2>
-            <p class="lead">Verificamos tu cuenta y te damos acceso en minutos.</p>
+            <h2 class="title title--xl">Dentro en <span class="shine">3 pasos.</span></h2>
+          </header>
+          <ol class="lp-flow reveal">
+            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-user" /></svg><b>1</b></span><strong>Regístrate</strong><small>En LBANK, con nuestro enlace</small></li>
+            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-card" /></svg><b>2</b></span><strong>Deposita 100&nbsp;USDT</strong><small>Siguen siendo tuyos</small></li>
+            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-check" /></svg><b>3</b></span><strong>Entra con tu UID</strong><small>Y se desbloquea todo</small></li>
+          </ol>
+          <div class="lp-cta reveal">
+            <a class="btn btn--lg" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Empezar ahora <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
           </div>
+        </div>
+      </section>
 
-          <ol class="steps">
-            <li class="step reveal">
-              <span class="step__num" aria-hidden="true">1</span>
-              <p class="step__tag">Paso 1</p>
-              <h3>Regístrate en LBANK o BingX</h3>
-              <p>Elige uno y usa el <strong>enlace oficial de XZ&nbsp;TRADERS</strong>. ¿Ya tienes cuenta? Crea una nueva.</p>
-              <div class="step__actions">
-                <a class="btn btn--line" href="#como-entrar" data-link="lbank">
-                  Crear cuenta en LBANK <svg aria-hidden="true"><use href="#i-arrow" /></svg>
-                </a>
-                <a class="btn btn--line" href="#como-entrar" data-link="bingx">
-                  Crear cuenta en BingX <svg aria-hidden="true"><use href="#i-arrow" /></svg>
-                </a>
+      <!-- TODO LO QUE TIENES: scalping japonés, señales en Telegram y academia (en tarjetas visuales). La señal es la operación real del gráfico -->
+      <section class="lp-sec lp-strategy" id="estrategia">
+        <span class="lp-strategy__jp" aria-hidden="true" lang="ja">超高速スキャ</span>
+        <div class="container">
+          <header class="lp-head reveal">
+            <p class="eyebrow">Todo lo que tienes</p>
+            <h2 class="title title--xl">Opera con <span class="shine">ventaja.</span></h2>
+          </header>
+          <div class="lp-show">
+            <article class="lp-card reveal">
+              <div class="lp-card__visual lp-card__visual--chart">
+                <img src="assets/img/scalping-japones.webp" width="1376" height="1006" loading="lazy" decoding="async" alt="Gráfico con la estrategia de scalping japonés: entrada, take profit y stop loss." />
+                <span class="lp-card__chip">✓ TP</span>
               </div>
-            </li>
-            <li class="step reveal">
-              <span class="step__num" aria-hidden="true">2</span>
-              <p class="step__tag">Paso 2</p>
-              <h3>Deposita mínimo 100&nbsp;USDT</h3>
-              <p>Es <strong>tu capital</strong> para operar con la comunidad y se queda en tu cuenta de LBANK o&nbsp;BingX.</p>
-              <p class="note"><svg aria-hidden="true"><use href="#i-shield" /></svg>No es un pago</p>
-            </li>
-            <li class="step reveal">
-              <span class="step__num" aria-hidden="true">3</span>
-              <p class="step__tag">Paso 3</p>
-              <h3>Habla con el bot</h3>
-              <p>Envíale el <strong>UID de tu perfil de LBANK o BingX</strong> (ej.&nbsp;<code class="uid">LBA3232332</code> en LBANK o <code class="uid">19521112</code> en BingX) y desbloquea tu acceso&nbsp;VIP.</p>
-              <a class="btn btn--line" href="#como-entrar" data-link="telegram">
-                Abrir @xztraders_aibot <svg aria-hidden="true"><use href="#i-arrow" /></svg>
-              </a>
-            </li>
+              <h3>Scalping japonés <span lang="ja">スキャ</span></h3>
+              <p>Entrada, TP y SL en el gráfico.</p>
+            </article>
+            <article class="lp-card reveal">
+              <div class="lp-card__visual lp-card__visual--tg">
+                <div class="tg">
+                  <div class="tg__head"><span class="tg__avatar" aria-hidden="true"><svg><use href="#logo-mark" /></svg></span><div><strong>XZ TRADERS · Señales</strong><small>bot</small></div></div>
+                  <div class="tg__msg">
+                    <p class="tg__title"><i class="tg__dot"></i>BTCUSDT · LONG</p>
+                    <p>Entrada <b>60.825,2</b></p>
+                    <p>TP <b class="is-up">60.965,6</b> <span>+12% ROE</span></p>
+                    <p>SL <b class="is-down">60.684,8</b> <span>−12% ROE</span></p>
+                    <p class="tg__meta">52x · 1m <time>02:51</time></p>
+                  </div>
+                  <div class="tg__msg tg__msg--ok">✓ TP alcanzado <time>03:19</time></div>
+                </div>
+              </div>
+              <h3>Señales en Telegram</h3>
+              <p>Cada señal, al momento en tu móvil.</p>
+            </article>
+            <article class="lp-card reveal">
+              <div class="lp-card__visual lp-card__visual--ac">
+                <div class="ac-mock">
+                  <div class="ac-mock__video"><span class="ac-mock__play" aria-hidden="true"><svg><use href="#i-play" /></svg></span><span class="ac-mock__bar"><i></i></span></div>
+                  <ul class="ac-mock__list">
+                    <li class="is-done"><svg aria-hidden="true"><use href="#i-check" /></svg>Básico</li>
+                    <li class="is-on"><svg aria-hidden="true"><use href="#i-play" /></svg>Estrategia</li>
+                    <li><svg aria-hidden="true"><use href="#i-lock" /></svg>Avanzado</li>
+                  </ul>
+                </div>
+              </div>
+              <h3>Academia</h3>
+              <p>Clases en vídeo, a tu ritmo.</p>
+            </article>
+          </div>
+          <ul class="lp-extras reveal">
+            <li><svg aria-hidden="true"><use href="#i-indicator" /></svg>6 indicadores</li>
+            <li><svg aria-hidden="true"><use href="#i-analysis" /></svg>Mapa de liquidaciones</li>
+            <li><svg aria-hidden="true"><use href="#i-chat" /></svg>Grupo VIP +500</li>
+            <li><svg aria-hidden="true"><use href="#i-gift" /></svg>Premios en USDT</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- PREMIOS: deben coincidir con src/tiers.js (MONTHLY_GOALS), src/torneo/config.js y src/reto.js (los tests lo comprueban) -->
+      <section class="lp-sec" id="premios">
+        <div class="container">
+          <header class="lp-head reveal">
+            <p class="eyebrow">Premios</p>
+            <h2 class="title title--xl">Cobra por <span class="shine">cada operación.</span></h2>
+          </header>
+          <div class="lp-prizes">
+            <article class="lp-prize lp-prize--main reveal">
+              <p class="lp-prize__tag">Cada mes</p>
+              <h3>Premio por volumen</h3>
+              <p class="lp-prize__big">Hasta <strong>2.500</strong> USDT</p>
+              <ol class="lp-goals">
+                <li data-goal="5m" data-min="5000000" data-prize="100"><span>5M</span><strong>100</strong></li>
+                <li data-goal="15m" data-min="15000000" data-prize="300"><span>15M</span><strong>300</strong></li>
+                <li data-goal="30m" data-min="30000000" data-prize="600"><span>30M</span><strong>600</strong></li>
+                <li data-goal="50m" data-min="50000000" data-prize="1500"><span>50M</span><strong>1.500</strong></li>
+                <li data-goal="100m" data-min="100000000" data-prize="2500"><span>100M</span><strong>2.500</strong></li>
+              </ol>
+            </article>
+            <article class="lp-prize reveal">
+              <p class="lp-prize__tag">Cada semana</p>
+              <h3>Torneo Top 5</h3>
+              <p class="lp-prize__big"><strong data-tour-pot="400">400</strong> USDT</p>
+              <p class="lp-prize__line" data-tour-prizes="180,100,60,40,20">180 · 100 · 60 · 40 · 20</p>
+              <p class="lp-prize__fine" data-tour-min="100000">Mínimo 100K de volumen semanal</p>
+            </article>
+            <article class="lp-prize reveal">
+              <p class="lp-prize__tag">Cada semana</p>
+              <h3>Reto 7 días</h3>
+              <p class="lp-prize__big"><strong data-reto-prize="10">10</strong> USDT</p>
+              <p class="lp-prize__line" data-reto-spots="20">Para 20 socios</p>
+              <p class="lp-prize__fine" data-reto-min="20000">7 días seguidos con 20K de volumen al día</p>
+            </article>
+          </div>
+          <p class="lp-note">Pagos en USDT, directamente en tu cuenta de LBANK.</p>
+        </div>
+      </section>
+
+      <!-- NIVELES: deben coincidir con src/tiers.js (los tests lo comprueban) -->
+      <section class="lp-sec" id="niveles">
+        <div class="container">
+          <header class="lp-head reveal">
+            <p class="eyebrow">Niveles</p>
+            <h2 class="title title--xl">Sube de nivel. <span class="shine">Para siempre.</span></h2>
+            <p class="lead">Cada nivel desbloquea más indicadores, mentoría y experiencias. No baja nunca.</p>
+          </header>
+          <ol class="lp-tiers reveal">
+              <li class="lp-tier" data-tier="socio" data-min="0"><svg class="medal medal--socio" aria-hidden="true"><use href="#medal" /></svg><strong>SOCIO</strong><span>Registro</span></li>
+              <li class="lp-tier" data-tier="bronce" data-min="100000"><svg class="medal medal--bronce" aria-hidden="true"><use href="#medal" /></svg><strong>BRONCE</strong><span>100K</span></li>
+              <li class="lp-tier" data-tier="plata" data-min="1000000"><svg class="medal medal--plata" aria-hidden="true"><use href="#medal" /></svg><strong>PLATA</strong><span>1M</span></li>
+              <li class="lp-tier" data-tier="oro" data-min="2500000"><svg class="medal medal--oro" aria-hidden="true"><use href="#medal" /></svg><strong>ORO</strong><span>2,5M</span></li>
+              <li class="lp-tier" data-tier="esmeralda" data-min="10000000"><svg class="medal medal--esmeralda" aria-hidden="true"><use href="#medal" /></svg><strong>ESMERALDA</strong><span>10M</span></li>
+              <li class="lp-tier" data-tier="platino" data-min="50000000"><svg class="medal medal--platino" aria-hidden="true"><use href="#medal" /></svg><strong>PLATINO</strong><span>50M</span></li>
+              <li class="lp-tier" data-tier="diamante" data-min="100000000"><svg class="medal medal--diamante" aria-hidden="true"><use href="#medal" /></svg><strong>DIAMANTE</strong><span>100M</span></li>
+              <li class="lp-tier" data-tier="elite" data-min="250000000"><svg class="medal medal--elite" aria-hidden="true"><use href="#medal" /></svg><strong>ÉLITE</strong><span>250M</span></li>
+              <li class="lp-tier" data-tier="maestro" data-min="500000000"><svg class="medal medal--maestro" aria-hidden="true"><use href="#medal" /></svg><strong>MAESTRO</strong><span>500M</span></li>
+              <li class="lp-tier" data-tier="leyenda" data-min="1000000000"><svg class="medal medal--leyenda" aria-hidden="true"><use href="#medal" /></svg><strong>LEYENDA</strong><span>1.000M</span></li>
           </ol>
         </div>
       </section>
 
-      <!-- FAQ -->
-      <section class="section" id="faq">
-        <div class="container faq-grid">
-          <div class="faq-grid__head reveal">
-            <p class="eyebrow">Preguntas frecuentes</p>
-            <h2 class="title">Antes de <span class="shine">entrar.</span></h2>
-            <p class="lead">¿Tienes otra duda? Pregúntale a nuestro <a class="link" href="#faq" data-link="telegram">bot de Telegram</a>.</p>
+      <!-- BINGX: también se puede ser socio con BingX (solo indicadores; premios y torneo, solo LBANK) -->
+      <section class="lp-sec lp-sec--tight" id="bingx">
+        <div class="container">
+          <div class="lp-alt reveal">
+            <div>
+              <h2>¿Operas en BingX?</h2>
+              <p>Únete también con BingX y desbloquea los indicadores de tu nivel. <span>Premios y torneo, solo en LBANK.</span></p>
+            </div>
+            <div class="lp-alt__ctas">
+              <a class="btn" href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+              <a class="btn btn--ghost" href="#entrar" data-open-login data-exchange="bingx">Entrar con BingX</a>
+            </div>
           </div>
+        </div>
+      </section>
 
+      <!-- FAQ -->
+      <section class="lp-sec" id="faq">
+        <div class="container lp-faq">
+          <header class="lp-head lp-head--left reveal">
+            <p class="eyebrow">Preguntas frecuentes</p>
+            <h2 class="title">Dudas <span class="shine">rápidas.</span></h2>
+            <p class="lead">¿Otra pregunta? <a class="link" href="#faq" data-link="contact">Escríbenos</a>.</p>
+          </header>
           <div class="faq reveal">
             <details open>
-              <summary>¿Cómo entro al VIP?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>Regístrate en LBANK o BingX con mi enlace, deposita como mínimo 100&nbsp;USDT para operar, habla con el <a class="link" href="#como-entrar" data-link="telegram">bot</a> y mándale tu UID. Y ya está.</p>
+              <summary>¿Cuánto cuesta?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Nada. Solo tienes que registrarte con nuestro enlace y tener 100&nbsp;USDT en tu cuenta.</p>
             </details>
             <details>
-              <summary>¿Los 100&nbsp;USDT son un pago?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>No. Es tu capital para operar y se queda en tu cuenta de LBANK o BingX.</p>
+              <summary>¿Cómo cobro los premios?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>En USDT en tu cuenta de LBANK: el premio del mes, a principios del siguiente; el torneo y el reto, cada lunes.</p>
             </details>
             <details>
-              <summary>¿Qué es el UID y dónde lo encuentro?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>Es tu número de usuario del exchange y lo ves en tu perfil. En LBANK empieza por LBA, por ejemplo: LBA3232332. En BingX es solo un número, por ejemplo: 19521112.</p>
+              <summary>Ya tengo cuenta en LBANK, ¿me vale?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Solo si la creaste con nuestro enlace. Si no, <a class="link" href="#faq" data-link="contact">escríbenos</a>.</p>
             </details>
             <details>
-              <summary>Ya tengo cuenta en LBANK o BingX, ¿puedo entrar?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>Sí, pero tienes que crear una cuenta nueva con mi enlace.</p>
-            </details>
-            <details>
-              <summary>¿Necesito experiencia?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>No. La academia empieza desde cero.</p>
-            </details>
-            <details>
-              <summary>¿Qué es el indicador japonés?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>El indicador que uso para detectar zonas de compra y venta. Dentro te enseño a usarlo.</p>
-            </details>
-            <details>
-              <summary>¿Tiene algún coste?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>No. No pagas nada por entrar ni mensualidades.</p>
-            </details>
-            <details>
-              <summary>¿Garantizan ganancias?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>No. El trading tiene riesgo y puedes perder dinero.</p>
+              <summary>¿Garantizáis ganancias?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>No. El trading tiene riesgo. Los premios dependen de tu volumen, no de que ganes.</p>
             </details>
           </div>
         </div>
       </section>
 
       <!-- CTA FINAL -->
-      <section class="section cta-final">
+      <section class="lp-sec cta-final">
         <svg class="cta-final__mark" aria-hidden="true"><use href="#logo-shape" /></svg>
         <div class="container">
-          <div class="section-head section-head--center reveal">
-            <h2 class="title title--xl">Únete a los +500 <span class="shine">XZ Traders.</span></h2>
-            <p class="lead">Señales, academia, indicador japonés y análisis, reservados a los miembros del VIP.</p>
-            <a class="btn btn--lg" href="#como-entrar" data-link="telegram">
-              Solicitar acceso VIP <svg aria-hidden="true"><use href="#i-arrow" /></svg>
-            </a>
-          </div>
+          <header class="lp-head reveal">
+            <h2 class="title title--xl">Tu próxima operación <span class="shine">puede pagarte.</span></h2>
+            <div class="hero__ctas">
+              <a class="btn btn--lg" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Empezar ahora <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+              <a class="btn btn--ghost btn--lg" href="#entrar" data-open-login>Ya soy socio</a>
+            </div>
+          </header>
         </div>
       </section>
     </main>
@@ -324,16 +385,19 @@
       <div class="container">
         <div class="footer__top">
           <div>
-            <a class="brand" href="#top" aria-label="XZ TRADERS, volver arriba">
+            <a class="brand" href="#top" aria-label="XZ TRADERS Socios, volver arriba">
               <svg class="brand__mark" aria-hidden="true"><use href="#logo-mark" /></svg>
-              <span class="brand__name">XZ TRADERS</span>
+              <span class="brand__name">XZ TRADERS <span class="brand__sub">Socios</span></span>
             </a>
-            <p class="footer__tag">Señales, academia y comunidad de trading.</p>
+            <p class="footer__tag">Comunidad profesional de trading. Te pagamos por operar.</p>
           </div>
           <nav class="footer__links" aria-label="Enlaces">
-            <a href="#incluye">Qué incluye</a>
-            <a href="#como-entrar">Cómo entrar</a>
+            <a href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Registrarme en LBANK</a>
+            <a href="#entrar" data-open-login>Acceso socios</a>
+            <a href="#premios">Premios</a>
+            <a href="#estrategia">Qué tienes</a>
             <a href="#faq">FAQ</a>
+            <a href="https://xztraders.com/">xztraders.com</a>
           </nav>
         </div>
         <div class="footer__bottom">
@@ -348,10 +412,53 @@
       <p class="wordmark" aria-hidden="true">XZ TRADERS</p>
     </footer>
 
-    <!-- CTA fija en móvil -->
+    <!-- ACCESO SOCIOS: se abre con «Acceso socios» o con /#entrar (el panel está en /panel/) -->
+    <div class="login-modal" id="entrar" data-login-modal hidden>
+      <div class="login-modal__backdrop" data-login-close></div>
+      <div class="login-modal__box" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <button class="login-modal__close" type="button" data-login-close aria-label="Cerrar">
+          <svg aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+        <p class="eyebrow">Acceso socios</p>
+        <h2 class="login-modal__title" id="login-title">Entra con tu UID</h2>
+        <div class="login-ex" role="group" aria-label="¿Con qué exchange eres socio?" data-login-exchanges>
+          <button type="button" class="is-on" aria-pressed="true" data-login-exchange="lbank">LBANK</button>
+          <button type="button" aria-pressed="false" data-login-exchange="bingx">BingX</button>
+        </div>
+        <form class="login" id="login-form" novalidate>
+          <label class="login__label" for="uid" data-login-label>Tu UID de LBANK</label>
+          <div class="login__row">
+            <input
+              class="login__input"
+              id="uid"
+              name="uid"
+              type="text"
+              inputmode="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              maxlength="24"
+              placeholder="LBA3232332"
+              required
+            />
+            <button class="btn login__submit" type="submit">
+              <span class="login__spinner" aria-hidden="true"></span>
+              <span>Entrar</span>
+              <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+            </button>
+          </div>
+          <p class="login__hint" data-login-hint>Está en tu perfil de LBANK y empieza por LBA. Sin contraseña.</p>
+        </form>
+        <div class="login__result" id="login-result" role="status" aria-live="polite"></div>
+        <p class="login-modal__join">¿Aún no eres socio? <a class="link" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-login-join>Regístrate en LBANK con nuestro enlace</a></p>
+        <p class="login-modal__help">¿Problemas para entrar? <a class="link" href="#entrar" data-link="contact">Habla con Soporte</a>.</p>
+      </div>
+    </div>
+
+    <!-- CTA fija en móvil: registrarse (con sesión, ir al panel) -->
     <div class="mobile-cta" id="mobile-cta">
-      <a class="btn btn--block" href="#como-entrar" data-link="telegram">
-        Solicitar acceso VIP <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+      <a class="btn btn--block" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">
+        <span data-cta-label>Conseguir la estrategia</span> <svg aria-hidden="true"><use href="#i-arrow-up" /></svg>
       </a>
     </div>
   </body>

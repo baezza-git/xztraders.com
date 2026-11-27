@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import { bingxSign, checkBingxMember, parseBingxUid } from '../src/bingx.js';
+import { handleApi, resetState } from '../src/handler.js';
+import { readSession } from '../src/session.js';
+import { DAY_MS, dayStart } from '../src/history.js';
+
+const NOW = Date.UTC(2026, 10, 27, 12);
+const ENV = { LBANK_API_KEY: 'k', LBANK_API_SECRET: 's', SESSION_SECRET: 'x'.repeat(40), BINGX_API_KEY: 'bk', BINGX_API_SECRET: 'bs', ALLOWED_ORIGINS: 'https://socios.xztraders.com' };
+
+// BingX falso. users[uid]: { invited, direct, deposit, balance, registered, volume: { [día]: USDT }, deposits: [USDT] }
+function fakeBingx(users, calls = []) {
+  return async (url, init) => {
+    const u = new URL(url);
+    const p = Object.fromEntries(u.searchParams);
+    calls.push({ path: u.pathname, p, key: init?.headers?.['X-BX-APIKEY'] });
+    const query = u.search.slice(1).replace(/&signature=[0-9a-f]+$/, '');
+    if (p.signature !== bingxSign(query, 'bs')) return Response.json({ code: 100001, msg: 'signature' });
+    const user = users[p.uid];
+    if (u.pathname.endsWith('/inviteRelationCheck')) {
+      if (!user) return Response.json({ code: 100450, msg: `user-not-exist(${p.uid})` });
+      return Response.json({ code: 0, data: { uid: Number(p.uid), inviteResult: user.invited ?? true, directInvitation: user.direct ?? true, deposit: user.deposit ?? true, trade: true, balanceVolume: String(user.balance ?? 0), registerDateTime: user.registered ?? NOW - 400 * DAY_MS } });
+    }
+    if (u.pathname.endsWith('/commissionDataList')) {
+      const from = Number(p.startTime);
+      const to = Number(p.endTime);
+      if (to - from > 30 * DAY_MS) return Response.json({ code: 100400, msg: 'daysRange-over-30' });
+      const list = Object.entries(user?.volume || {})
+        .filter(([d]) => Number(d) >= from && Number(d) <= to)
+        .map(([d, v]) => ({ uid: Number(p.uid), commissionTime: Number(d), swapTradingVolume: String(v), tradingVolume: String(v) }));
+      return Response.json({ code: 0, data: { list, total: list.length } });
+    }
+    if (u.pathname.endsWith('/depositDetailList')) {
+      const list = (user?.deposits || []).map((v) => ({ bizType: 1, currencyName: 'USDT', currencyAmountVolume: String(v), bizTime: NOW - DAY_MS }));
+      return Response.json({ code: 0, data: { list: Number(p.startTime) > NOW - 90 * DAY_MS ? list : [] } });
+    }
+    return Response.json({ code: 100400, msg: 'unknown' });
+  };
+}
+
+const today = dayStart(NOW);
+const users = {
+  1111111: { balance: 500, volume: { [today - 2 * DAY_MS]: 600_000, [today - 100 * DAY_MS]: 500_000 } }, // 1,1M → PLATA
+  2222222: { invited: false },
+  3333333: { direct: false },
+  4444444: { balance: 20, deposits: [60, 50], volume: {} }, // 110 depositados
+  5555555: { balance: 20, deposits: [60], volume: {} }, // 60: no llega
+};
+
+describe('BingX', () => {
+  beforeEach(() => resetState());
+
+  it('UID de BingX: solo números', () => {
+    assert.equal(parseBingxUid(' 1234 5678 '), '12345678');
+    assert.equal(parseBingxUid('LBA1234'), null);
+  });
+
+  it('firma la consulta, cuenta el volumen de futuros en tramos de 30 días y no pasa de un año', async () => {
+    const calls = [];
+    const r = await checkBingxMember('1111111', { apiKey: 'bk', secretKey: 'bs', requireDirect: true }, fakeBingx(users, calls), NOW);
+    assert.equal(r.ok, true);
+    assert.equal(r.stats.exchange, 'bingx');
+    assert.equal(r.stats.tierId, 'plata');
+    assert.equal(r.stats.lifetime, 1_100_000);
+    assert.equal(r.stats.deposit.ok, true); // saldo de 500
+    const volume = calls.filter((c) => c.path.endsWith('/commissionDataList'));
+    assert.ok(volume.every((c) => Number(c.p.endTime) - Number(c.p.startTime) <= 30 * DAY_MS && Number(c.p.startTime) >= NOW - 366 * DAY_MS));
+    assert.ok(calls.every((c) => c.key === 'bk'));
+  });
+
+  it('no invitado, invitado de otro y UID que no existe', async () => {
+    const cfg = { apiKey: 'bk', secretKey: 'bs', requireDirect: true };
+    assert.deepEqual(await checkBingxMember('2222222', cfg, fakeBingx(users), NOW), { ok: false, code: 'not_registered' });
+    assert.deepEqual(await checkBingxMember('3333333', cfg, fakeBingx(users), NOW), { ok: false, code: 'not_direct' });
+    assert.deepEqual(await checkBingxMember('9999999', cfg, fakeBingx(users), NOW), { ok: false, code: 'not_registered' });
+  });
+
+  it('depósito mínimo: suma los depósitos de USDT si el saldo no llega', async () => {
+    const cfg = { apiKey: 'bk', secretKey: 'bs', requireDirect: true };
+    assert.deepEqual((await checkBingxMember('4444444', cfg, fakeBingx(users), NOW)).stats.deposit, { ok: true, amount: 110 });
+    assert.deepEqual((await checkBingxMember('5555555', cfg, fakeBingx(users), NOW)).stats.deposit, { ok: false, amount: 60 });
+  });
+
+  it('/api/login con BingX: sesión de BingX, solo indicadores y sin premios', async () => {
+    const res = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '1111111', exchange: 'bingx' }) }), ENV, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(readSession(body.token, ENV.SESSION_SECRET, NOW).stats.exchange, 'bingx');
+    assert.equal(body.profile.prizes, false);
+    assert.deepEqual(body.profile.benefits.filter((b) => b.unlocked).map((b) => b.id), ['indicador', 'oscilador', 'soportes-resistencias']);
+    const no = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '2222222', exchange: 'bingx' }) }), ENV, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
+    assert.equal((await no.json()).code, 'not_registered');
+  });
+
+  it('sin las claves de BingX en Netlify, el acceso con BingX queda en espera', async () => {
+    const { BINGX_API_KEY, ...env } = ENV;
+    const res = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '1111111', exchange: 'bingx' }) }), env, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
+    assert.deepEqual(await res.json(), { ok: false, code: 'bingx_pending' });
+  });
+});

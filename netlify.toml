@@ -1,0 +1,11 @@
+# Netlify solo publica la API de socios (función). La web está en GitHub Pages.
+# Las claves de LBANK, el secreto de la sesión y los enlaces de las ventajas
+# van en las variables de entorno del sitio (Site configuration → Environment
+# variables), nunca aquí.
+[build]
+  publish = "netlify/static"
+  command = "npm test"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

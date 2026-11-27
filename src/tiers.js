@@ -1,0 +1,357 @@
+/* ==========================================================================
+   Dos cosas:
+   1. Nivel de socio (TIERS): por el volumen de futuros ACUMULADO desde el
+      registro en LBANK. Da las ventajas (BENEFITS) y no baja nunca.
+   2. Objetivos del mes (MONTHLY_GOALS): por el volumen de futuros del mes.
+      Premio en USDT en la cuenta de LBANK; el día 1 se empieza de cero.
+   Si cambias un nivel u objetivo aquí, cámbialo también en index.html y
+   panel/index.html: los tests avisan si no coinciden.
+   ========================================================================== */
+
+import { RETO } from './reto.js';
+
+// De menor a mayor. `min`: volumen acumulado mínimo en USDT.
+export const TIERS = [
+  { id: 'socio', name: 'XZ SOCIO', min: 0 },
+  { id: 'bronce', name: 'XZ BRONCE', min: 100_000 },
+  { id: 'plata', name: 'XZ PLATA', min: 1_000_000 },
+  { id: 'oro', name: 'XZ ORO', min: 2_500_000 },
+  { id: 'esmeralda', name: 'XZ ESMERALDA', min: 10_000_000 },
+  { id: 'platino', name: 'XZ PLATINO', min: 50_000_000 },
+  { id: 'diamante', name: 'XZ DIAMANTE', min: 100_000_000 },
+  { id: 'elite', name: 'XZ ÉLITE', min: 250_000_000 },
+  { id: 'maestro', name: 'XZ MAESTRO', min: 500_000_000 },
+  { id: 'leyenda', name: 'XZ LEYENDA', min: 1_000_000_000 },
+];
+
+// Guía oficial de LBANK para depositar (se enseña a quien aún no ha depositado).
+export const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
+
+// Depósito mínimo en LBANK para desbloquear el área de socios (ver
+// depositStatus en member.js). Sin él, todo sale bloqueado y sin enlaces.
+export const MIN_DEPOSIT = 100; // USDT
+
+// ¿Bloqueado por no llegar al depósito mínimo? Sin dato (null) no se bloquea.
+// Las sesiones antiguas solo tienen `deposited`.
+// Exchanges: los socios de LBANK lo tienen todo; los de BingX, solo las
+// ventajas de la categoría «indicador» (por su nivel). Los premios en USDT,
+// el torneo y el reto, y el resto de ventajas, son solo de LBANK.
+export const EXCHANGES = { lbank: 'LBANK', bingx: 'BingX' };
+export const exchangeOf = (stats) => (stats?.exchange === 'bingx' ? 'bingx' : 'lbank');
+
+export function depositLocked(stats) {
+  if (stats?.deposit) return stats.deposit.ok === false;
+  return stats?.deposited === false;
+}
+
+/*
+ * Objetivos del mes. `min`: volumen de futuros del mes natural (calendario de
+ * LBANK, UTC+8). `prize`: USDT que se pagan en la cuenta de LBANK del socio.
+ * Solo se paga el objetivo más alto alcanzado en el mes (no se suman).
+ */
+export const MONTHLY_GOALS = [
+  { id: '5m', name: '5M', min: 5_000_000, prize: 100 },
+  { id: '15m', name: '15M', min: 15_000_000, prize: 300 },
+  { id: '30m', name: '30M', min: 30_000_000, prize: 600 },
+  { id: '50m', name: '50M', min: 50_000_000, prize: 1_500 },
+  { id: '100m', name: '100M', min: 100_000_000, prize: 2_500 },
+];
+
+// El objetivo más alto que alcanza el volumen de un mes, o null.
+export function goalForVolume(volume) {
+  let goal = null;
+  for (const g of MONTHLY_GOALS) if (volume >= g.min) goal = g;
+  return goal;
+}
+
+// Operación de ejemplo para explicar el volumen: 100 USDT a 52x.
+export const EXAMPLE_TRADE = { margin: 100, leverage: 52 };
+// Al abrir y al cerrar: 100 × 52 = 5.200 de posición → 10.400 USDT de volumen.
+export const EXAMPLE_VOLUME = EXAMPLE_TRADE.margin * EXAMPLE_TRADE.leverage * 2;
+
+/*
+ * Cada ventaja se desbloquea desde un nivel (`tier`) y sigue en los superiores.
+ * El enlace sale de la variable de entorno `urlEnv` (o, si no está, de `url`)
+ * y solo se envía a quien la tiene desbloqueada. Sin enlace configurado, se usa `fallbackUrl` o
+ * CONTACT_URL.
+ */
+export const BENEFITS = [
+  {
+    id: 'grupo-vip',
+    tier: 'socio',
+    title: 'Grupo VIP de XZ TRADERS',
+    text: 'Señales con entrada, take profit y stop loss, academia gratuita y análisis de mercado, con +500 traders.',
+    cta: 'Entrar al grupo VIP',
+    urlEnv: 'URL_GRUPO_VIP',
+    // Bot de Telegram de xztraders.com: se le manda el UID y da acceso al grupo.
+    fallbackUrl: 'https://t.me/xztraders_aibot',
+    fallbackCta: 'Pedir acceso a @xztraders_aibot',
+  },
+  {
+    id: 'indicador',
+    tier: 'bronce',
+    category: 'indicador',
+    title: 'Indicador JAPONÉS',
+    text: 'El indicador que uso para detectar zonas de compra y venta, en TradingView.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_INDICADOR',
+  },
+  {
+    id: 'oscilador',
+    tier: 'plata',
+    category: 'indicador',
+    title: 'Oscilador XZ TRADERS',
+    text: 'RSI, estocástico o MACD en un panel, con divergencias y un resumen de tendencia y momento.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_OSCILADOR',
+    url: 'https://es.tradingview.com/script/1eGHEyv3/',
+  },
+  {
+    id: 'soportes-resistencias',
+    tier: 'plata',
+    category: 'indicador',
+    title: 'Soportes y Resistencias XZ TRADERS',
+    text: 'Marca en tu gráfico de TradingView los soportes y resistencias clave del precio.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_SOPORTES_RESISTENCIAS',
+    url: 'https://es.tradingview.com/script/e7Trtwx5/',
+  },
+  {
+    id: 'volume-profile',
+    tier: 'oro',
+    category: 'indicador',
+    title: 'Volume Profile XZ TRADERS',
+    text: 'Perfil de volumen automático con el POC: los precios donde más se ha negociado, para ver soportes y resistencias clave.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_VOLUME_PROFILE',
+    url: 'https://es.tradingview.com/script/I8eiwOqZ/',
+  },
+  {
+    id: 'mapa-liquidaciones',
+    tier: 'esmeralda',
+    category: 'indicador',
+    title: 'Mapa de liquidaciones',
+    text: 'XZ TRADERS Heatmap: mapa de calor dinámico de las liquidaciones, para ver en tu gráfico las zonas clave del precio.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_MAPA_LIQUIDACIONES',
+    url: 'https://es.tradingview.com/script/8Cth9WV5/',
+  },
+  {
+    id: 'senales',
+    tier: 'platino',
+    category: 'indicador',
+    title: 'Señales XZ TRADERS',
+    text: 'Señales de compra y venta con stop loss y dos take profit según tu capital y tu riesgo.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_SENALES',
+    url: 'https://es.tradingview.com/script/v5SOXPAv/',
+  },
+  {
+    id: 'mentoria',
+    tier: 'diamante',
+    title: 'Mentoría 1 a 1 con Baezza',
+    text: 'Sesiones individuales y contacto directo conmigo.',
+    cta: 'Reservar sesión',
+    urlEnv: 'URL_MENTORIA',
+  },
+  {
+    id: 'grupo-privado',
+    tier: 'elite',
+    title: 'Grupo Privado',
+    text: 'El grupo privado de XZ TRADERS con Baezza, solo para los socios ÉLITE y superiores.',
+    cta: 'Entrar al grupo',
+    urlEnv: 'URL_GRUPO_PRIVADO',
+    url: 'https://t.me/+juhS3AVbSxtmZGU0',
+  },
+  {
+    id: 'linea-directa',
+    tier: 'maestro',
+    title: 'WhatsApp de Baezza',
+    text: 'Contacto directo con Baezza por WhatsApp para resolver tus dudas de trading.',
+    cta: 'Escribir por WhatsApp',
+    urlEnv: 'URL_LINEA_DIRECTA',
+  },
+  {
+    id: 'viaje',
+    tier: 'leyenda',
+    title: 'Viaje con Baezza',
+    text: 'Un viaje con Baezza y los socios LEYENDA de XZ TRADERS.',
+    cta: 'Reservar plaza',
+    urlEnv: 'URL_VIAJE',
+  },
+];
+
+export const DEFAULT_CONTACT_URL = 'https://t.me/baezza';
+
+export function tierIndex(id) {
+  return TIERS.findIndex((t) => t.id === id);
+}
+
+// El nivel más alto cuyo mínimo alcanza el volumen.
+export function tierForVolume(volume) {
+  let tier = TIERS[0];
+  for (const t of TIERS) if (volume >= t.min) tier = t;
+  return tier;
+}
+
+function safeUrl(value) {
+  try {
+    return new URL(value).protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// Cuánto falta para `target` y cuántas operaciones del ejemplo son.
+function remaining(volume, target) {
+  const left = round2(Math.max(0, target - volume));
+  return { left, trades: Math.ceil(left / EXAMPLE_VOLUME) };
+}
+
+/*
+ * Tareas de Inicio, de una en una: primero el depósito mínimo, luego operar y
+ * subir de nivel, y el primer premio del mes. { id, title, text, done,
+ * current?, target? } (current/target: para la barra de progreso).
+ */
+function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange = 'lbank' }) {
+  const bingx = exchange === 'bingx';
+  const perksOf = (tierId) => BENEFITS.filter((b) => b.tier === tierId).map((b) => b.title);
+  const tier = (id) => TIERS[tierIndex(id)];
+  const fmt = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(n);
+  const firstGoal = MONTHLY_GOALS[0];
+  return [
+    {
+      id: 'deposito',
+      title: `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGES[exchange]}`,
+      text: bingx
+        ? 'Desbloquea tus indicadores, el gráfico y la academia. No es un pago: el dinero sigue en tu cuenta.'
+        : 'Desbloquea todo: ventajas, indicadores, academia, premios y torneo. No es un pago: el dinero sigue en tu cuenta.',
+      done: !locked,
+      ...(locked && { current: Number(depositAmount) || 0, target: MIN_DEPOSIT }),
+    },
+    {
+      id: 'operar',
+      title: 'Haz tu primera operación de futuros',
+      text: 'Cada operación suma a tu nivel y a tus premios.',
+      done: lifetime > 0,
+    },
+    ...['bronce', 'plata'].map((id) => ({
+      id,
+      title: `Llega a ${tier(id).name}`,
+      text: `${fmt(tier(id).min)} USDT de volumen acumulado. Desbloqueas ${perksOf(id).join(' y ')}.`,
+      done: lifetime >= tier(id).min,
+      current: lifetime,
+      target: tier(id).min,
+    })),
+    // El premio del mes es solo para socios de LBANK.
+    ...(bingx
+      ? []
+      : [
+          {
+            id: 'premio-mes',
+            title: 'Gana tu primer premio del mes',
+            text: `${firstGoal.name} de volumen en un mes: ${fmt(firstGoal.prize)} USDT en tu cuenta de LBANK.`,
+            done: month >= firstGoal.min || previousMonth >= firstGoal.min,
+            current: month,
+            target: firstGoal.min,
+          },
+        ]),
+  ];
+}
+
+/**
+ * Lo que ve el socio en su panel. Incluye su volumen exacto (lo pidió el
+ * dueño de la web): cualquiera que conozca un UID puede verlo.
+ * `session.stats` sale de checkMember (ver member.js).
+ */
+export function buildProfile({ uid, at, stats, demo = false }, env) {
+  const lifetime = Number(stats?.lifetime) || 0;
+  const month = Number(stats?.month) || 0;
+  const previousMonth = Number(stats?.previousMonth) || 0;
+  const tier = tierForVolume(lifetime);
+  const index = tierIndex(tier.id);
+  const next = TIERS[index + 1] || null;
+  const contactUrl = safeUrl(env.CONTACT_URL) || DEFAULT_CONTACT_URL;
+
+  const progress = next ? Math.max(0, Math.min(100, ((lifetime - tier.min) / (next.min - tier.min)) * 100)) : 100;
+
+  // Sin el depósito mínimo, todo bloqueado (sin el dato de LBANK, no se bloquea).
+  const locked = depositLocked(stats);
+  const exchange = exchangeOf(stats);
+  const bingx = exchange === 'bingx';
+  const depositAmount = stats?.deposit?.amount ?? null;
+
+  const benefits = BENEFITS.map((b) => {
+    const from = TIERS[tierIndex(b.tier)];
+    const reached = tierIndex(b.tier) <= index;
+    const lbankOnly = bingx && b.category !== 'indicador';
+    const unlocked = reached && !locked && !lbankOnly;
+    const item = {
+      id: b.id,
+      category: b.category || 'ventaja',
+      title: b.title,
+      text: b.text,
+      tier: { id: from.id, name: from.name, min: from.min },
+      unlocked,
+    };
+    // Socio de BingX: esta ventaja es solo para socios de LBANK.
+    if (lbankOnly) item.lbankOnly = true;
+    // Lo que falta de volumen acumulado para el nivel que la desbloquea.
+    else if (!reached) Object.assign(item, remaining(lifetime, from.min));
+    // Tiene el nivel, pero le falta el depósito mínimo.
+    else if (locked) item.needsDeposit = true;
+    // Cuenta de demostración (src/demo.js): desbloqueada, pero sin enlaces.
+    if (unlocked && demo) Object.assign(item, { url: null, demo: true });
+    else if (unlocked) {
+      // Enlace de Netlify (urlEnv) o, si no hay, el de aquí (url).
+      const url = safeUrl(env[b.urlEnv]) || (b.url && safeUrl(b.url));
+      item.url = url || b.fallbackUrl || contactUrl;
+      item.cta = url ? b.cta : b.fallbackCta || 'Escribir a Soporte';
+    }
+    return item;
+  });
+
+  const nextGoal = MONTHLY_GOALS.find((g) => month < g.min) || null;
+
+  return {
+    uid,
+    ...(demo && { demo: true }),
+    checkedAt: typeof at === 'number' ? at : null, // última comprobación en LBANK
+    since: Number(stats?.since) || null, // registro en LBANK
+    deposited: !locked,
+    deposit: { ok: !locked, amount: typeof depositAmount === 'number' ? depositAmount : null, min: MIN_DEPOSIT },
+    depositGuideUrl: DEPOSIT_GUIDE_URL,
+    exchange,
+    exchangeName: EXCHANGES[exchange],
+    // Premios en USDT, torneo y reto: solo socios de LBANK.
+    prizes: !bingx,
+    tasks: buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange }),
+    volume: {
+      lifetime,
+      month,
+      previousMonth,
+      week: Number(stats?.week) || 0, // semana en curso (lunes a domingo, UTC+8)
+      weekStart: Number(stats?.weekStart) || null,
+      monthDays: Array.isArray(stats?.monthDays) ? stats.monthDays : [],
+      monthStart: Number(stats?.monthStart) || null,
+      complete: stats?.complete !== false,
+    },
+    tier: { id: tier.id, name: tier.name, min: tier.min },
+    // Todos los niveles, con lo que falta para los que aún no tiene.
+    tiers: TIERS.map(({ id, name, min }) => ({ id, name, min, reached: lifetime >= min, ...(lifetime < min && remaining(lifetime, min)) })),
+    next: next && { id: next.id, name: next.name, min: next.min, ...remaining(lifetime, next.min) },
+    progress: round2(progress),
+    benefits,
+    goals: {
+      items: MONTHLY_GOALS.map((g) => ({ ...g, reached: month >= g.min })),
+      won: goalForVolume(month)?.prize || 0, // premio del mes hasta ahora
+      previous: goalForVolume(previousMonth), // objetivo del mes anterior
+      next: nextGoal && { ...nextGoal, ...remaining(month, nextGoal.min) },
+    },
+    example: { ...EXAMPLE_TRADE, position: EXAMPLE_TRADE.margin * EXAMPLE_TRADE.leverage, volume: EXAMPLE_VOLUME },
+    // Reto semanal «7 días» (src/reto.js): las bases y cómo va esta semana (lunes a domingo).
+    reto: { ...RETO, semana: Number(stats?.reto?.semana) || null, estados: Array.isArray(stats?.reto?.estados) ? stats.reto.estados : [], hechos: Number(stats?.reto?.hechos) || 0 },
+  };
+}

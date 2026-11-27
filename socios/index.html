@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es" class="no-js">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Seguridad: solo se cargan recursos de este mismo dominio (ver README) -->
+    <!-- Página de socio: sin sesión, lleva a la portada antes de pintar nada -->
+    <script src="/assets/js/member-guard.js"></script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CLjJbbnO/7hJ0pf2nbtT8/rXA+VrFtyqzruFkGOxZ20='; style-src 'self' 'sha256-27SLwcnOOeBnxt2+FEVfE3JV7ZuXmNnakmoEEdbksvI='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <!-- Fondo negro desde el primer instante, antes de que carguen fuentes y estilos -->
+    <style>html,body{background:#000;color:#fafafa}.sprite{position:absolute;width:0;height:0;overflow:hidden}</style>
+    <title>Inicio · Socios XZ TRADERS</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#000000" />
+
+    <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
+
+    <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261128j" />
+    <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
+    <script src="/assets/js/main.js?v=20261128j" defer></script>
+      </head>
+
+  <body data-page="panel">
+    <!-- Iconos (sprite) -->
+    <svg class="sprite" width="0" height="0" aria-hidden="true">
+      <defs>
+        <linearGradient id="mark-grad" gradientUnits="userSpaceOnUse" x1="0" y1="184" x2="0" y2="482">
+          <stop offset="0" stop-color="#ffffff" />
+          <stop offset="1" stop-color="#b8b8b8" />
+        </linearGradient>
+        <!-- Metal de cada nivel (medallas: .medal--<nivel> en styles.css) -->
+        <linearGradient id="metal-socio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4e0ff" /><stop offset=".45" stop-color="#8b7bff" /><stop offset="1" stop-color="#3d327f" /></linearGradient>
+        <linearGradient id="metal-bronce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9b0" /><stop offset=".45" stop-color="#c47a3d" /><stop offset="1" stop-color="#6b3812" /></linearGradient>
+        <linearGradient id="metal-plata" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".45" stop-color="#b9bdc8" /><stop offset="1" stop-color="#5e626e" /></linearGradient>
+        <linearGradient id="metal-oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4" /><stop offset=".45" stop-color="#f0b93a" /><stop offset="1" stop-color="#8a5a0c" /></linearGradient>
+        <linearGradient id="metal-esmeralda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcffe9" /><stop offset=".4" stop-color="#3fd08a" /><stop offset=".75" stop-color="#138a55" /><stop offset="1" stop-color="#064229" /></linearGradient>
+        <linearGradient id="metal-platino" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".35" stop-color="#d9d8ff" /><stop offset=".7" stop-color="#9d8fff" /><stop offset="1" stop-color="#4a3fa8" /></linearGradient>
+        <linearGradient id="metal-diamante" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2fdff" /><stop offset=".4" stop-color="#8fe3f5" /><stop offset=".75" stop-color="#3fa7c9" /><stop offset="1" stop-color="#1b5670" /></linearGradient>
+        <linearGradient id="metal-elite" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6" /><stop offset=".3" stop-color="#e8c66a" /><stop offset=".65" stop-color="#3a3a46" /><stop offset="1" stop-color="#0d0d12" /></linearGradient>
+        <linearGradient id="metal-maestro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe0e5" /><stop offset=".4" stop-color="#e8506a" /><stop offset=".75" stop-color="#a11d3a" /><stop offset="1" stop-color="#4f0a1a" /></linearGradient>
+        <linearGradient id="metal-leyenda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".3" stop-color="#9ff3ff" /><stop offset=".55" stop-color="#c9a0ff" /><stop offset=".8" stop-color="#ff9ad5" /><stop offset="1" stop-color="#5b3cc4" /></linearGradient>
+      </defs>
+      <symbol id="logo-mark" viewBox="36 184 590 298">
+        <path fill="url(#mark-grad)" d="M37 186H139L332 377.3C242.8 343.9 151.9 376.5 71.2 417L168.4 319.5ZM271 250L333.5 188H447.4L328 306.5ZM481.5 221.5V323H623.3C536.7 351.7 445.5 392.8 406.8 481V296Z" />
+      </symbol>
+      <!-- El mismo logo sin color propio: toma el "fill" de quien lo usa (tarjeta VIP) -->
+      <symbol id="logo-shape" viewBox="36 184 590 298">
+        <path d="M37 186H139L332 377.3C242.8 343.9 151.9 376.5 71.2 417L168.4 319.5ZM271 250L333.5 188H447.4L328 306.5ZM481.5 221.5V323H623.3C536.7 351.7 445.5 392.8 406.8 481V296Z" />
+      </symbol>
+      <!-- Medalla de nivel: el metal y la cinta salen de .medal--<nivel> (styles.css) -->
+      <symbol id="medal" viewBox="0 0 64 74">
+        <path class="medal__ribbon" d="M19 44 10 72l9-5 7 6 6-21Z" />
+        <path class="medal__ribbon" d="M45 44l9 28-9-5-7 6-6-21Z" />
+        <circle class="medal__metal" cx="32" cy="29" r="27" />
+        <circle cx="32" cy="29" r="21.5" fill="#0c0c11" />
+        <circle class="medal__ring" cx="32" cy="29" r="19" />
+        <use class="medal__metal" href="#logo-shape" x="16" y="17" width="32" height="24" />
+        <ellipse cx="22" cy="14" rx="9" ry="4" fill="#fff" opacity=".28" transform="rotate(-30 22 14)" />
+      </symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></g></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0Z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></g></symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v9H5v-9" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></g></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" /></g></symbol>
+        <symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></g></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></g></symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.4 3.4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" /></g></symbol>
+        <symbol id="i-indicator" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v4M9 15v4M15 3v4M15 13v6" /><rect x="7" y="9" width="4" height="6" rx="1" /><rect x="13" y="7" width="4" height="6" rx="1" /></g></symbol>
+        <symbol id="i-analysis" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="m7 15 4-4 3 3 5-6" /></g></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" /></symbol>
+        <symbol id="i-arrow-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9" /></symbol>
+        <symbol id="i-sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="M19 15v4M17 17h4" /></g></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></g></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></g></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></g></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></g></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></g></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></g></symbol>
+        <symbol id="i-tv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="m6 13 3.5-3.5 2.5 2.5 5-5" /></g></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" /></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18" /></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" /><path d="M10 20a2 2 0 0 0 4 0" /></g></symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" /></g></symbol>
+    </svg>
+
+    <!-- NAV -->
+    <header class="nav is-scrolled" id="nav">
+      <div class="container nav__inner">
+        <a class="brand" href="/socios/" aria-label="XZ TRADERS Socios, tu panel">
+          <svg class="brand__mark" aria-hidden="true"><use href="#logo-mark" /></svg>
+          <span class="brand__name">XZ TRADERS <span class="brand__sub">Socios</span></span>
+        </a>
+        <div class="dash-nav">
+          <code class="uid dash-nav__uid" data-uid>LBA****</code>
+          <button class="uid-toggle" type="button" data-uid-toggle aria-pressed="false" aria-label="Mostrar UID" title="Mostrar UID">
+            <svg aria-hidden="true"><use href="#i-eye" /></svg>
+          </button>
+          <button class="btn btn--ghost btn--sm" type="button" data-logout>Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- DASHBOARD: lo rellena assets/js/main.js (initDashboard) con lo que devuelve /api/me -->
+    <main class="dash" id="top" aria-busy="true">
+      <!-- Cargando / sin sesión -->
+      <section class="dash-state container" data-dash-loading>
+        <span class="login__spinner dash-state__spinner" aria-hidden="true"></span>
+        <p>Cargando tu panel…</p>
+      </section>
+
+      <div data-dash-content hidden>
+        <!-- Aviso al subir de nivel o conseguir un premio del mes (main.js, renderCelebration) -->
+        <div class="container" data-celebrate hidden>
+          <div class="celebrate" role="status">
+            <span class="perk__icon" aria-hidden="true"><svg><use href="#i-sparkles" /></svg></span>
+            <div>
+              <strong data-celebrate-title></strong>
+              <p data-celebrate-text></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cabecera: nivel de socio, operar y tarjeta -->
+        <section class="dash-hero">
+          <div class="container dash-hero__grid">
+            <div class="dash-hero__text">
+              <p class="eyebrow" data-member-since>Socio de XZ TRADERS</p>
+              <div class="dash-hero__badge">
+                <svg class="medal medal--lg medal--socio" data-medal aria-hidden="true"><use href="#medal" /></svg>
+                <h1 class="title title--xl">Nivel <span class="shine" data-tier-name>XZ SOCIO</span></h1>
+              </div>
+              <p class="lead" data-tier-lead></p>
+              <!-- Siguiente nivel (main.js, renderDashboard) -->
+              <div class="hero-level" data-hero-level>
+                <div class="progress__bar" role="progressbar" aria-label="Progreso hacia tu siguiente nivel" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+                <p data-hero-next></p>
+              </div>
+              <div class="dash-hero__actions">
+                <a class="btn btn--lg" href="#" data-link="trade">
+                  Operar en LBANK <svg aria-hidden="true"><use href="#i-arrow-up" /></svg>
+                </a>
+              </div>
+              <p class="dash-hero__fine" data-checked></p>
+            </div>
+
+            <!-- Tarjeta y botón para ver el UID (por defecto oculto: main.js, renderUid) -->
+            <div class="dash-card">
+            <div class="vip__scene" id="vip-card">
+              <div class="vip__shadow vip__shadow--far" aria-hidden="true"></div>
+              <div class="vip__shadow vip__shadow--near" aria-hidden="true"></div>
+              <div class="vip__card" role="img" aria-label="Tu tarjeta de socio XZ TRADERS">
+                <i class="vip__slab vip__slab--3" aria-hidden="true"></i>
+                <i class="vip__slab vip__slab--2" aria-hidden="true"></i>
+                <i class="vip__slab vip__slab--1" aria-hidden="true"></i>
+                <div class="vip__face" aria-hidden="true">
+                  <div class="vip__brush"></div>
+                  <div class="vip__amb"></div>
+                  <div class="vip__holo"></div>
+                  <div class="vip__sweep"><i></i></div>
+                </div>
+                <div class="vip__rim" aria-hidden="true"></div>
+                <div class="vip__type" aria-hidden="true">
+                  <div class="vip__top">
+                    <span class="vip__brand"><svg><use href="#logo-mark" /></svg>XZ TRADERS</span>
+                    <span class="vip__tier" data-card-tier>SOCIO</span>
+                  </div>
+                  <div class="vip__number">
+                    <span class="vip__label">UID</span>
+                    <span class="vip__digits" data-card-uid>LBA****</span>
+                  </div>
+                  <dl class="vip__reg">
+                    <div><dt>Socio desde</dt><dd data-card-since>—</dd></div>
+                    <div class="vip__perks">
+                      <dt>Ventajas</dt>
+                      <dd data-card-perks><span>Socio</span></dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+              <button class="uid-toggle uid-toggle--card" type="button" data-uid-toggle aria-pressed="false">
+                <svg aria-hidden="true"><use href="#i-eye" /></svg>
+                <span data-uid-toggle-label>Mostrar UID</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tus tareas, de una en una: primero el depósito mínimo (profile.tasks; main.js, renderTasks) -->
+        <section class="dash-sec" id="tareas" data-tasks-sec hidden>
+          <div class="container">
+            <div class="tasks">
+              <header class="tasks__head">
+                <div>
+                  <p class="eyebrow">Tus tareas</p>
+                  <h2 class="dash-title" data-tasks-title>Tu siguiente paso</h2>
+                </div>
+                <p class="tasks__count"><strong data-tasks-done>0</strong> de <span data-tasks-total>0</span></p>
+              </header>
+              <div class="tasks__bar" aria-hidden="true"><i data-tasks-bar></i></div>
+              <ol class="tasks__list" data-tasks></ol>
+            </div>
+          </div>
+        </section>
+
+        <!-- ESTE MES: lo ganado, el siguiente premio y torneo, reto y racha (main.js, renderHub). Sin depósito o socio de BingX, oculto -->
+        <section class="dash-sec" data-needs-deposit>
+          <div class="container">
+            <article class="hub" data-hub>
+              <div class="hub__main">
+                <p class="hub__label">Tus premios de <span data-month-name>este mes</span></p>
+                <p class="hub__won"><strong data-hub-won>0</strong> <span>USDT ganados</span></p>
+                <p class="hub__goal" data-hub-goal>Calculando…</p>
+                <div class="progress__bar" role="progressbar" aria-label="Progreso hacia el siguiente premio" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+                <p class="hub__left"><strong data-hub-left></strong> <span data-hub-trades></span></p>
+                <div class="hub__actions">
+                  <a class="btn btn--lg" href="#" data-link="trade">Operar ahora en LBANK <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+                  <a class="btn btn--ghost btn--lg" href="/socios/tradingview/">Ver señales</a>
+                </div>
+                <p class="hub__urgency" data-hub-urgency></p>
+                <details class="hub__calc">
+                  <summary>¿Cuántas operaciones me faltan?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+                  <div class="hub__calc-body">
+                    <p class="focus__calc-label">Margen por operación</p>
+                    <div class="calc__presets">
+                      <button type="button" data-margin="50">50</button>
+                      <button type="button" data-margin="100">100</button>
+                      <button type="button" data-margin="250">250</button>
+                      <button type="button" data-margin="500">500</button>
+                      <button type="button" data-margin="1000">1.000</button>
+                    </div>
+                    <p class="focus__calc-label">Apalancamiento</p>
+                    <div class="calc__presets">
+                      <button type="button" data-leverage="10">10x</button>
+                      <button type="button" data-leverage="25">25x</button>
+                      <button type="button" data-leverage="52">52x</button>
+                      <button type="button" data-leverage="100">100x</button>
+                    </div>
+                    <p class="focus__calc-out">Cada operación suma <strong data-calc-volume>—</strong> de volumen <small>(al abrir y al cerrar)</small></p>
+                    <p class="calc__risk" data-calc-risk></p>
+                  </div>
+                </details>
+              </div>
+              <div class="hub__tiles">
+                <a class="hub-tile" href="/socios/torneos/">
+                  <span class="hub-tile__name"><svg aria-hidden="true"><use href="#i-trophy" /></svg>Torneo semanal</span>
+                  <strong data-hub-tour>—</strong>
+                  <small data-hub-tour-sub>Cargando…</small>
+                </a>
+                <a class="hub-tile" href="/socios/premios/#reto">
+                  <span class="hub-tile__name"><svg aria-hidden="true"><use href="#i-sparkles" /></svg>Reto 7 días</span>
+                  <strong data-hub-reto>0/7</strong>
+                  <small data-hub-reto-sub></small>
+                  <span class="hub-days" data-hub-reto-days aria-hidden="true"></span>
+                </a>
+                <div class="hub-tile">
+                  <span class="hub-tile__name"><svg aria-hidden="true"><use href="#i-analysis" /></svg>Racha</span>
+                  <strong data-hub-streak>0 días</strong>
+                  <small data-hub-streak-sub></small>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Tus herramientas: las ventajas que ya tiene, en filas compactas (main.js, perkRow) -->
+        <section class="dash-sec">
+          <div class="container">
+            <div class="dash-head dash-head--row">
+              <h2 class="dash-title">Tus herramientas</h2>
+              <a class="link" href="/socios/ventajas/">Ver todas →</a>
+            </div>
+            <div class="tool-rows" data-perks-unlocked></div>
+            <p class="dash-sub tool-next" data-next-unlock></p>
+          </div>
+        </section>
+
+        <!-- Comunidad: una franja con el torneo y el grupo VIP (main.js, renderCommunity). Socios de BingX: oculto -->
+        <section class="dash-sec" data-lbank-only>
+          <div class="container">
+            <div class="community community--strip">
+              <p><strong>No operas solo.</strong> <span data-community-text>Cada semana, el Top 5 del torneo se reparte 400 USDT.</span></p>
+              <div class="community__actions">
+                <a class="btn btn--sm" href="/socios/notificaciones/" data-vip-link>Grupo VIP <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+                <a class="btn btn--ghost btn--sm" href="/socios/torneos/">Clasificación <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+              </div>
+            </div>
+            <details class="explain">
+              <summary>¿Cómo se cuenta el volumen?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Cuenta el <strong>tamaño de tu posición en futuros</strong>, al abrir y al cerrar: 100&nbsp;USDT a 25x suman 5.000&nbsp;USDT de volumen. Ganes o pierdas, suma lo mismo. Para más volumen, mejor sube el margen que el apalancamiento.</p>
+            </details>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer footer--dash">
+      <div class="container">
+        <div class="footer__bottom">
+          <p class="footer__legal">
+            El trading de criptomonedas y derivados implica un alto riesgo de pérdida. Nada en este sitio es asesoría
+            financiera. Opera solo con capital que puedas permitirte perder; no operes más solo para subir de nivel.
+          </p>
+          <p class="footer__copy">© <span id="year">2026</span> XZ TRADERS</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

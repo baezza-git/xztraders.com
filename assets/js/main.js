@@ -1,24 +1,191 @@
 /* ==========================================================================
-   XZ TRADERS · Landing
+   XZ TRADERS · Área de socios
    ========================================================================== */
 
 /*
  * ENLACES DEL SITIO
  * Cambia aquí tus enlaces y se actualizan en toda la página.
+ * Los enlaces de las ventajas NO van aquí: los da la API solo a quien las
+ * tiene desbloqueadas (variables URL_* en Netlify).
  */
 const LINKS = {
   lbank: 'https://www.lbank.com/ref/XZTRADERS', // Enlace de referido de LBANK
-  bingx: 'https://bingxdao.com/partner/baezza/', // Enlace de referido de BingX
-  telegram: 'https://t.me/xztraders_aibot', // Bot de Telegram para enviar el UID y entrar
+  contact: 'https://t.me/baezza', // Telegram de Soporte, para dudas o problemas al entrar
+  trade: 'https://www.lbank.com/futures/btcusdt', // Botón «Operar en LBANK» del panel (futuros)
+  'lbank-home': 'https://www.lbank.com/', // Botón «Abrir LBANK» del aviso de depósito
+  join: 'https://xztraders.com/', // Para hacerse socio (registro + depósito): web principal
+  bingx: 'https://bingxdao.com/partner/baezza/', // Registro en BingX con el enlace de XZ TRADERS
+  'bingx-trade': 'https://bingx.com/es-es/perpetual/BTC-USDT/', // «Operar en BingX» (socios de BingX)
+  'bingx-home': 'https://bingx.com/',
 };
+
+// API de socios en Netlify (netlify/functions/api.mjs). Si cambias el
+// dominio, cámbialo también en connect-src de la CSP de index.html y
+// panel/index.html.
+const API_BASE = 'https://xztraders-socios.netlify.app';
+const API = {
+  login: `${API_BASE}/api/login`,
+  me: `${API_BASE}/api/me`,
+  torneo: `${API_BASE}/api/torneo`,
+  mapa: `${API_BASE}/api/mercado/mapa`,
+  scalping: `${API_BASE}/api/mercado/scalping`,
+  academia: `${API_BASE}/api/academia`,
+};
+
+// La sesión es un token firmado por la API. Se guarda en este navegador
+// hasta que caduca (12 h) o el socio pulsa «Salir».
+const TOKEN_KEY = 'xz_socio';
+const session = {
+  get() {
+    try {
+      return localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(token) {
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch {}
+  },
+  clear() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  },
+};
+
+/*
+ * MENSAJES AL ENTRAR
+ * `actions` añade botones que usan los enlaces de arriba.
+ */
+const LOGIN_MESSAGES = {
+  invalid_uid: {
+    title: 'Revisa tu UID',
+    text: 'Cópialo tal cual de tu perfil: el de LBANK empieza por LBA (por ejemplo, LBA32323) y el de BingX son solo números.',
+  },
+  not_registered: {
+    title: 'Aún no eres socio de XZ TRADERS',
+    text: 'Esta cuenta no está registrada con el enlace de XZ TRADERS. Regístrate en LBANK con nuestro enlace, deposita 100 USDT y vuelve a entrar con tu UID. Si acabas de registrarte, espera unos 10 minutos.',
+    actions: [{ label: 'Registrarme en LBANK', link: 'lbank', primary: true }],
+  },
+  not_direct: {
+    title: 'Tu cuenta no se creó directamente con el enlace de XZ TRADERS',
+    text: 'Está registrada con el enlace de otra persona del equipo. Para ser socio, crea tu cuenta con el enlace de XZ TRADERS. Si tienes dudas, escribe a Soporte.',
+    actions: [{ label: 'Registrarme en LBANK', link: 'lbank', primary: true }],
+  },
+  bingx_pending: {
+    title: 'El acceso con BingX llega muy pronto',
+    text: 'Estamos conectando BingX para comprobar las cuentas. Si ya te registraste con el enlace de XZ TRADERS y depositaste, guarda tu UID: en unos días podrás entrar con él.',
+  },
+  rate_limited: {
+    title: 'Demasiados intentos',
+    text: 'Por seguridad, espera unos 10 minutos y vuelve a probar.',
+  },
+  too_many_uids: {
+    title: 'Has probado demasiados UID',
+    text: 'Por seguridad, solo se pueden probar unos pocos UID distintos al día desde la misma conexión. Vuelve mañana.',
+  },
+  busy: {
+    title: 'Hay mucha gente entrando ahora',
+    text: 'Espera un minuto y vuelve a probar.',
+  },
+  unavailable: {
+    title: 'No hemos podido comprobarlo ahora',
+    text: 'Inténtalo de nuevo en unos minutos.',
+  },
+};
+
+// Icono de cada ventaja en el panel (ids de src/tiers.js).
+const PERK_ICONS = {
+  'grupo-vip': 'i-shield',
+  indicador: 'i-indicator',
+  'soportes-resistencias': 'i-indicator',
+  oscilador: 'i-analysis',
+  senales: 'i-indicator',
+  mentoria: 'i-sparkles',
+  'linea-directa': 'i-chat',
+  'grupo-privado': 'i-shield',
+  viaje: 'i-sparkles',
+  'mapa-liquidaciones': 'i-indicator',
+  'volume-profile': 'i-indicator',
+};
+
+// useGrouping 'always': en español, 5.822 y no 5822.
+const formatNumber = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(n);
+const formatUsdt = (n) => `${formatNumber(n)} USDT`;
+// 1.500 → 1,5K; 2.000.000 → 2M (eje del gráfico).
+const formatCompact = (n) => {
+  const f = (v) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(v);
+  if (n >= 1e6) return `${f(n / 1e6)}M`;
+  if (n >= 1e3) return `${f(n / 1e3)}K`;
+  return f(n);
+};
+const trades = (n) => `${formatNumber(n)} ${n === 1 ? 'operación' : 'operaciones'}`;
 
 function applyLinks() {
   document.querySelectorAll('[data-link]').forEach((el) => {
     const url = LINKS[el.dataset.link];
-    if (!url) return; // Sin enlace: el botón se queda apuntando a "Cómo entrar".
+    if (!url) return; // Sin enlace: el botón se queda apuntando a su sección.
+    // Socios de BingX: «Operar en LBANK» pasa a «Operar en BingX».
+    if (IS_BINGX && el.dataset.link === 'trade') {
+      el.childNodes.forEach((n) => {
+        if (n.nodeType === Node.TEXT_NODE) n.textContent = n.textContent.replace('LBANK', 'BingX');
+      });
+    }
     el.href = url;
+    if (el.dataset.link === 'join') return; // xztraders.com, en la misma pestaña
     el.target = '_blank';
     el.rel = 'noopener';
+  });
+}
+
+// «Operar en LBANK» en el móvil: abre la app de LBANK en futuros si está
+// instalada y, si no, la web (LINKS.trade). La ruta es la que usa la propia
+// web de LBANK para abrir su app (lbank://lbk.app/future/futuresPage), y el
+// esquema lbank://lbk.app está en el manifiesto de su app de Android.
+const LBANK_APP = {
+  url: 'lbank://lbk.app/future/futuresPage?instrumentID=btcusdt',
+  android: 'com.superchain.lbankgoogle',
+};
+
+function mobileOs() {
+  const ua = navigator.userAgent || '';
+  if (/lbank/i.test(ua)) return null; // Ya dentro de la app de LBANK
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return null;
+}
+
+function openTradeApp(os) {
+  if (os === 'android') {
+    // Android abre la app y, si no está instalada, el navegador va solo a la web.
+    const path = LBANK_APP.url.replace(/^lbank:\/\//, '');
+    window.location.href = `intent://${path}#Intent;scheme=lbank;package=${LBANK_APP.android};S.browser_fallback_url=${encodeURIComponent(LINKS.trade)};end`;
+    return;
+  }
+  // iPhone: si la app se abre, la página pasa a segundo plano y no hacemos
+  // nada más; si sigue a la vista pasados unos segundos, no está instalada.
+  const timer = setTimeout(() => {
+    if (!document.hidden) window.location.href = LINKS.trade;
+  }, 2500);
+  const cancel = () => {
+    if (document.hidden) clearTimeout(timer);
+  };
+  document.addEventListener('visibilitychange', cancel, { once: true });
+  window.addEventListener('pagehide', () => clearTimeout(timer), { once: true });
+  window.location.href = LBANK_APP.url;
+}
+
+function initTradeLinks() {
+  if (IS_BINGX) return;
+  const os = mobileOs();
+  if (!os) return;
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || a.href !== LINKS.trade) return;
+    e.preventDefault();
+    openTradeApp(os);
   });
 }
 
@@ -26,22 +193,27 @@ function initNav() {
   const nav = document.getElementById('nav');
   const mobileCta = document.getElementById('mobile-cta');
   const hero = document.querySelector('.hero');
-  const finalCta = document.querySelector('.cta-final');
-  let finalVisible = false;
+  if (!nav || !mobileCta || !hero) return;
+  const targets = document.querySelectorAll('.access-sec, .cta-final');
+  const visible = new Set();
 
   const update = () => {
     const y = window.scrollY;
     nav.classList.toggle('is-scrolled', y > 24);
     const pastHero = y > hero.offsetHeight * 0.75;
-    mobileCta.classList.toggle('is-visible', pastHero && !finalVisible);
+    mobileCta.classList.toggle('is-visible', pastHero && visible.size === 0);
   };
 
-  // Ocultar la barra fija cuando el CTA final ya está en pantalla.
-  if ('IntersectionObserver' in window && finalCta) {
-    new IntersectionObserver(([entry]) => {
-      finalVisible = entry.isIntersecting;
+  // Ocultar la barra fija cuando el acceso o el CTA final ya están en pantalla.
+  if ('IntersectionObserver' in window && targets.length) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      });
       update();
-    }).observe(finalCta);
+    });
+    targets.forEach((el) => io.observe(el));
   }
 
   window.addEventListener('scroll', update, { passive: true });
@@ -77,54 +249,11 @@ function initReveal() {
   items.forEach((el) => io.observe(el));
 }
 
-function initCounters() {
-  const counters = document.querySelectorAll('[data-count]');
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || !('IntersectionObserver' in window)) return;
-
-  const animate = (el) => {
-    const target = Number(el.dataset.count);
-    const duration = 1400;
-    const start = performance.now();
-    const tick = (now) => {
-      const p = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.round(target * eased);
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  };
-
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        animate(entry.target);
-        io.unobserve(entry.target);
-      });
-    },
-    { threshold: 0.6 }
-  );
-
-  counters.forEach((el) => io.observe(el));
-}
-
-// Brillo que sigue al cursor en las tarjetas de "Qué incluye".
-function initFeatureGlow() {
-  document.querySelectorAll('.feature').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      card.style.setProperty('--my', `${e.clientY - r.top}px`);
-    });
-  });
-}
-
-// Tarjeta VIP del hero: se inclina siguiendo el cursor y, en reposo, se balancea sola.
+// Tarjeta de socio del hero: se inclina siguiendo el cursor y, en reposo, se balancea sola.
 function initVipCard() {
   const scene = document.getElementById('vip-card');
   if (!scene) return;
-  const zone = scene.closest('.hero') || scene;
+  const zone = scene.closest('.hero, .dash-hero') || scene;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (v) => Math.max(-1, Math.min(1, v));
 
@@ -191,12 +320,3046 @@ function initVipCard() {
   raf = requestAnimationFrame(tick);
 }
 
+function icon(id) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${id}`);
+  svg.append(use);
+  return svg;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const setText = (selector, text) => document.querySelectorAll(selector).forEach((n) => (n.textContent = text));
+
+function isSafeUrl(url) {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function linkButton(label, href, primary) {
+  const a = el('a', `btn ${primary ? '' : 'btn--ghost '}btn--sm`, label);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.append(icon('i-arrow'));
+  return a;
+}
+
+const PANEL_URL = '/socios/';
+const IS_BINGX = sessionExchange() === 'bingx';
+const EXCHANGE_NAME = IS_BINGX ? 'BingX' : 'LBANK';
+const TRADE_LABEL = `Operar en ${EXCHANGE_NAME}`;
+if (IS_BINGX) {
+  LINKS.trade = LINKS['bingx-trade'];
+  LINKS['lbank-home'] = LINKS['bingx-home'];
+}
+
+function loginErrorBox(code, exchange = 'lbank') {
+  let msg = LOGIN_MESSAGES[code] || LOGIN_MESSAGES.unavailable;
+  // Con BingX, los avisos de registro hablan de BingX y llevan a su enlace.
+  if (exchange === 'bingx' && msg.actions?.some((a) => a.link === 'lbank')) {
+    msg = { ...msg, text: msg.text.replaceAll('LBANK', 'BingX'), actions: msg.actions.map((a) => (a.link === 'lbank' ? { ...a, label: 'Registrarme en BingX', link: 'bingx' } : a)) };
+  }
+  const box = el('div', 'notice notice--error');
+  const body = el('div');
+  body.append(el('strong', '', msg.title), el('p', '', `${msg.text} Si tienes algún problema, habla con Soporte por Telegram.`));
+  // Siempre con el botón de Soporte, además de los propios del mensaje.
+  const buttons = [...(msg.actions || []), { label: 'Hablar con Soporte por Telegram', link: 'contact' }]
+    .filter((a) => LINKS[a.link])
+    .map((a) => {
+      const button = linkButton(a.label, LINKS[a.link], a.primary);
+      // xztraders.com se abre en la misma pestaña: es el siguiente paso.
+      if (a.link === 'join') ['target', 'rel'].forEach((attr) => button.removeAttribute(attr));
+      return button;
+    });
+  if (buttons.length) {
+    const actions = el('div', 'notice__actions');
+    actions.append(...buttons);
+    body.append(actions);
+  }
+  box.append(icon('i-alert'), body);
+  return box;
+}
+
+// POST /api/login. Devuelve { ok, token, profile } o { ok: false, code }.
+// refresh: actualización en segundo plano; lleva la sesión abierta para que la
+// API la cuente aparte y deje sitio en LBANK a quien entra.
+async function requestLogin(uid, { refresh = false, exchange = sessionExchange() } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = refresh ? session.get() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  try {
+    const response = await fetch(API.login, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(exchange === 'bingx' ? { uid, exchange } : { uid }),
+    });
+    if (response.status === 429) return { ok: false, code: 'rate_limited' };
+    return await response.json().catch(() => ({ ok: false, code: 'unavailable' }));
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
+}
+
+// Menú del área de socios: pestañas en la barra de arriba (escritorio) y
+// barra fija abajo (móvil y tableta). Solo en las páginas de socio, que sin
+// sesión llevan a la portada (member-guard.js).
+// Menú de socio: Inicio, Ventajas, Premios, Torneo y Bonos. En la barra del móvil,
+// en el centro, el botón para operar en LBANK (en escritorio va arriba a la
+// derecha). El mismo nombre en escritorio y en móvil.
+const MEMBER_TABS = [
+  { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
+  { page: 'ventajas', href: '/socios/ventajas/', label: 'Ventajas', icon: 'i-shield' },
+  { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
+  { page: 'premios', href: '/socios/premios/', label: 'Premios', icon: 'i-gift' },
+  { trade: true, label: 'Operar', icon: 'i-arrow-up' },
+  { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy' },
+  { page: 'tradingview', href: '/socios/tradingview/', label: 'TradingView', short: 'Gráfico', icon: 'i-tv' },
+  { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
+  { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
+  { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
+  // hot: etiqueta HOT para destacar la pestaña (campaña de LBANK en curso).
+  { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles', hot: true },
+];
+const MEMBER_PAGES = MEMBER_TABS.filter((tab) => tab.page).map((tab) => tab.page);
+
+function logout() {
+  session.clear();
+  try {
+    sessionStorage.removeItem(UID_VISIBLE_KEY);
+  } catch {}
+  window.location.assign('/');
+}
+
+// Menú de escritorio: el aspecto completo (texto del logo e iconos) si cabe;
+// si no, quita por orden el texto del logo y los iconos. El UID de arriba se
+// queda siempre; solo se quita si aun así no cabe.
+const NAV_STEPS = ['nav--no-brand', 'nav--compact', 'nav--no-uid'];
+
+function fitMemberNav() {
+  const nav = document.querySelector('.nav');
+  const inner = nav?.querySelector('.nav__inner');
+  if (!inner || !nav.querySelector('.tabs')) return;
+  nav.classList.remove(...NAV_STEPS);
+  for (const step of NAV_STEPS) {
+    if (inner.scrollWidth <= inner.clientWidth) break;
+    nav.classList.add(step);
+  }
+}
+
+// Escritorio: menú lateral por grupos, como un terminal; arriba, el título de la
+// página. En móvil y tableta sigue la barra de abajo.
+const SIDE_GROUPS = [
+  ['General', ['panel']],
+  ['Ganar', ['premios', 'torneos', 'beneficios']],
+  ['Tu nivel', ['ventajas', 'indicadores']],
+  ['Mercado', ['tradingview', 'liquidaciones']],
+  ['Aprender', ['academia']],
+];
+const PAGE_META = {
+  panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
+  ventajas: ['Ventajas', 'Lo que ya tienes y lo que desbloqueas con tu nivel'],
+  indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
+  premios: ['Premios', 'Lo que has ganado y lo que puedes ganar'],
+  torneos: ['Torneo', 'La clasificación de la semana, en directo'],
+  beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
+  tradingview: ['TradingView', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
+  liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  academia: ['Academia', 'Aprende a operar, a tu ritmo'],
+  notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
+};
+const TIER_NAMES = { socio: 'XZ SOCIO', bronce: 'XZ BRONCE', plata: 'XZ PLATA', oro: 'XZ ORO', esmeralda: 'XZ ESMERALDA', platino: 'XZ PLATINO', diamante: 'XZ DIAMANTE', elite: 'XZ ÉLITE', maestro: 'XZ MAESTRO', leyenda: 'XZ LEYENDA' };
+// Para entrar al grupo VIP son los mismos pasos que para las señales: esta página.
+const VIP_PAGE = '/socios/notificaciones/';
+
+// Botón a una página de la web (en la misma pestaña).
+function pageButton(label, href, primary) {
+  const a = el('a', `btn ${primary ? '' : 'btn--ghost '}btn--sm`, label);
+  a.href = href;
+  a.append(icon('i-arrow'));
+  return a;
+}
+
+function sideLink(href, label, iconId, { current = false, external = false, hot = false, locked = false, extra = '' } = {}) {
+  const a = el('a', `side__link${extra ? ` ${extra}` : ''}`);
+  a.href = href;
+  if (external) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  }
+  if (current) a.setAttribute('aria-current', 'page');
+  a.append(icon(iconId), el('span', '', label));
+  if (hot) a.append(el('span', 'side__hot', 'HOT'));
+  if (locked) {
+    a.classList.add('is-locked');
+    const lock = icon('i-lock');
+    lock.setAttribute('class', 'side__lock');
+    a.append(lock);
+  }
+  return a;
+}
+
+function buildSide(page) {
+  const { locked } = depositState();
+  const side = el('aside', 'side');
+  side.setAttribute('aria-label', 'Menú del área de socios');
+  const brand = el('a', 'side__brand');
+  brand.href = PANEL_URL;
+  const mark = icon('logo-mark');
+  mark.setAttribute('class', 'side__mark');
+  const name = el('span', 'side__name', 'XZ TRADERS');
+  name.append(el('small', '', 'Socios'));
+  brand.append(mark, name);
+
+  const nav = el('nav', 'side__nav');
+  for (const [title, pages] of SIDE_GROUPS) {
+    nav.append(el('p', 'side__group', title));
+    for (const id of pages) {
+      const tab = MEMBER_TABS.find((t) => t.page === id);
+      nav.append(sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, locked: pageLocked(id) }));
+    }
+  }
+  nav.append(el('p', 'side__group', 'Comunidad'));
+  // Grupo VIP y señales: los mismos pasos en el bot, en una sola página.
+  nav.append(sideLink('/socios/notificaciones/', 'Grupo VIP y señales', 'i-bell', { current: page === 'notificaciones', locked: pageLocked('notificaciones') }));
+  nav.append(sideLink(LINKS.contact, 'Soporte', 'i-chat', { external: true }));
+
+  const trade = el('a', 'side__trade');
+  trade.href = LINKS.trade;
+  trade.target = '_blank';
+  trade.rel = 'noopener';
+  const tradeText = el('span', '', TRADE_LABEL);
+  tradeText.append(el('small', '', IS_BINGX ? 'Cada operación sube tu nivel' : 'Cada operación suma a tus premios'));
+  trade.append(icon('i-arrow-up'), tradeText);
+
+  const user = el('div', 'side__user');
+  const who = el('div', 'side__who');
+  who.append(el('code', '', ''), el('small', '', TIER_NAMES[sessionData()?.stats?.tierId] || 'Socio'));
+  who.querySelector('code').dataset.uid = '';
+  const eye = el('button', 'side__icon');
+  eye.type = 'button';
+  eye.dataset.uidToggle = '';
+  eye.setAttribute('aria-label', 'Mostrar UID');
+  eye.append(icon('i-eye'));
+  const out = el('button', 'side__icon');
+  out.type = 'button';
+  out.dataset.logout = '';
+  out.setAttribute('aria-label', 'Salir');
+  out.title = 'Salir';
+  out.append(icon('i-logout'));
+  const avatar = el('span', 'side__avatar');
+  avatar.append(icon('i-user'));
+  user.append(avatar, who, eye, out);
+
+  side.append(brand, nav, trade, user);
+  return side;
+}
+
+/* Móvil y tableta: abajo, 5 botones grandes (Inicio, Premios, Operar,
+   Gráfico y Menú). «Menú» abre un panel desde abajo con todas las secciones
+   por grupos, como el menú lateral del escritorio, y el UID, el nivel y Salir. */
+const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
+// En el panel, de tres en tres para que se vea ordenado.
+const MOBILE_GROUPS = [
+  ['Ganar', ['premios', 'torneos', 'beneficios']],
+  ['Trading', ['tradingview', 'liquidaciones', 'indicadores']],
+  ['Tu cuenta', ['panel', 'ventajas', 'academia']],
+];
+
+function tabLabel(tab) {
+  return tab.page === 'tradingview' ? 'Gráfico' : tab.label;
+}
+
+function buildMobileBar(page) {
+  const { locked } = depositState();
+  const bar = el('nav', 'tabbar mbar');
+  bar.setAttribute('aria-label', 'Área de socios');
+  const inBar = MOBILE_BAR.includes(page);
+  for (const id of MOBILE_BAR) {
+    let a;
+    if (id === 'trade') {
+      a = el('a', 'tabbar__link tabbar__link--trade');
+      a.href = LINKS.trade;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const bubble = el('span', 'mbar__trade');
+      bubble.append(icon('i-arrow-up'));
+      a.append(bubble, el('span', '', 'Operar'));
+    } else if (id === 'menu') {
+      a = el('button', 'tabbar__link mbar__menu');
+      a.type = 'button';
+      a.dataset.menuOpen = '';
+      a.setAttribute('aria-haspopup', 'dialog');
+      a.setAttribute('aria-expanded', 'false');
+      if (!inBar) a.setAttribute('aria-current', 'page');
+      a.append(icon('i-menu'), el('span', '', 'Menú'));
+    } else {
+      const tab = MEMBER_TABS.find((t) => t.page === id);
+      a = el('a', 'tabbar__link');
+      a.href = tab.href;
+      if (id === page) a.setAttribute('aria-current', 'page');
+      a.append(icon(tab.icon), el('span', '', tabLabel(tab)));
+      if (pageLocked(id)) {
+        const lock = icon('i-lock');
+        lock.setAttribute('class', 'tabbar__lock');
+        a.append(lock);
+      }
+    }
+    bar.append(a);
+  }
+  return bar;
+}
+
+function buildMobileMenu(page) {
+  const { locked } = depositState();
+  const menu = el('div', 'mmenu');
+  menu.dataset.mmenu = '';
+  menu.hidden = true;
+  const backdrop = el('div', 'mmenu__backdrop');
+  backdrop.dataset.menuClose = '';
+  const sheet = el('div', 'mmenu__sheet');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', 'Menú del área de socios');
+
+  // Cabecera: quién eres y cerrar
+  const head = el('div', 'mmenu__head');
+  const avatar = el('span', 'side__avatar mmenu__avatar');
+  avatar.append(icon('i-user'));
+  const who = el('div', 'mmenu__who');
+  const uid = el('code', '', '');
+  uid.dataset.uid = '';
+  who.append(uid, el('small', '', TIER_NAMES[sessionData()?.stats?.tierId] || 'Socio'));
+  const eye = el('button', 'mmenu__icon');
+  eye.type = 'button';
+  eye.dataset.uidToggle = '';
+  eye.setAttribute('aria-label', 'Mostrar UID');
+  eye.append(icon('i-eye'));
+  const close = el('button', 'mmenu__icon mmenu__close');
+  close.type = 'button';
+  close.dataset.menuClose = '';
+  close.setAttribute('aria-label', 'Cerrar el menú');
+  close.append(icon('i-close'));
+  head.append(avatar, who, eye, close);
+  sheet.append(el('span', 'mmenu__grip'), head);
+
+  if (locked) {
+    const note = el('a', 'mmenu__deposit');
+    note.href = '/socios/#tareas';
+    note.append(icon('i-lock'), el('span', '', `Deposita ${MIN_DEPOSIT} USDT para desbloquear todo`));
+    sheet.append(note);
+  }
+
+  const tile = (href, label, iconId, { current = false, external = false, hot = false, lock = false } = {}) => {
+    const a = el('a', `mmenu__tile${current ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
+    a.href = href;
+    if (external) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    }
+    if (current) a.setAttribute('aria-current', 'page');
+    a.append(icon(iconId), el('span', '', label));
+    if (hot) a.append(el('span', 'mmenu__badge mmenu__badge--hot', 'HOT'));
+    if (lock) {
+      const l = icon('i-lock');
+      l.setAttribute('class', 'mmenu__badge mmenu__badge--lock');
+      a.append(l);
+    }
+    return a;
+  };
+  const group = (title, tiles) => {
+    const box = el('section', 'mmenu__group');
+    const grid = el('div', 'mmenu__grid');
+    grid.append(...tiles);
+    box.append(el('p', 'mmenu__title', title), grid);
+    return box;
+  };
+  for (const [title, pages] of MOBILE_GROUPS) {
+    sheet.append(
+      group(
+        title,
+        pages.map((id) => {
+          const tab = MEMBER_TABS.find((t) => t.page === id);
+          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, hot: tab.hot, lock: pageLocked(id) });
+        })
+      )
+    );
+  }
+  sheet.append(group('Comunidad', [tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }), tile(LINKS.contact, 'Soporte', 'i-chat', { external: true })]));
+
+  const foot = el('div', 'mmenu__foot');
+  const trade = el('a', 'btn mmenu__trade');
+  trade.href = LINKS.trade;
+  trade.target = '_blank';
+  trade.rel = 'noopener';
+  trade.append(el('span', '', TRADE_LABEL), icon('i-arrow-up'));
+  const out = el('button', 'btn btn--ghost mmenu__out', 'Salir');
+  out.type = 'button';
+  out.dataset.logout = '';
+  foot.append(trade, out);
+  sheet.append(foot);
+  menu.append(backdrop, sheet);
+
+  // Abrir y cerrar (fondo, botón, Escape o al elegir una sección)
+  const opener = () => document.querySelector('[data-menu-open]');
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    document.body.classList.toggle('menu-open', open);
+    opener()?.setAttribute('aria-expanded', String(open));
+    if (open) close.focus({ preventScroll: true });
+    else opener()?.focus({ preventScroll: true });
+  };
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-menu-open]')) setOpen(true);
+    else if (event.target.closest('[data-menu-close]') || (event.target.closest('.mmenu__tile') && !menu.hidden)) setOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) setOpen(false);
+  });
+  window.addEventListener('pageshow', () => !menu.hidden && setOpen(false));
+  return menu;
+}
+
+// Señales en Telegram: el UID (oculto como en el resto de la web) y un botón
+// para copiarlo entero y pegárselo al bot.
+function initSignalsBot() {
+  const button = document.querySelector('[data-copy-uid]');
+  if (!button || !session.get()) return;
+  document.querySelectorAll('[data-bingx-note]').forEach((n) => (n.hidden = !IS_BINGX));
+  currentUid = sessionUid();
+  renderUid();
+  const label = button.querySelector('span');
+  button.addEventListener('click', async () => {
+    const uid = sessionUid();
+    try {
+      await navigator.clipboard.writeText(uid);
+      label.textContent = '¡Copiado!';
+    } catch {
+      // Sin portapapeles: se enseña el UID entero para copiarlo a mano.
+      uidVisible = true;
+      renderUid();
+      label.textContent = 'Cópialo a mano';
+    }
+    setTimeout(() => (label.textContent = 'Copiar mi UID'), 2500);
+  });
+}
+
+function initMemberNav() {
+  const page = document.body.dataset.page;
+  if (!session.get() || !MEMBER_PAGES.includes(page)) return;
+
+  // Menú lateral (escritorio) y título de la página en la barra de arriba.
+  document.body.prepend(buildSide(page));
+  document.body.classList.add('has-side');
+  const [title, subtitle] = PAGE_META[page] || [];
+  if (title) {
+    const head = el('div', 'nav__title');
+    head.append(el('strong', '', title), el('span', '', subtitle));
+    document.querySelector('.nav__inner .brand')?.after(head);
+  }
+
+  const build = (className) => {
+    const nav = el('nav', className);
+    nav.setAttribute('aria-label', 'Área de socios');
+    for (const tab of MEMBER_TABS) {
+      if (tab.trade && className === 'tabs') continue;
+      const a = el('a', `${className}__link${tab.trade ? ` ${className}__link--trade` : ''}`);
+      a.href = tab.trade ? LINKS.trade : tab.href;
+      if (tab.trade) {
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
+      if (tab.page === page) a.setAttribute('aria-current', 'page');
+      a.append(icon(tab.icon), el('span', '', className === 'tabbar' && tab.short ? tab.short : tab.label));
+      if (tab.hot) {
+        a.classList.add('is-hot');
+        a.append(el('span', `${className}__hot`, 'HOT'));
+      }
+      if (pageLocked(tab.page)) {
+        a.classList.add('is-locked');
+        const lock = icon('i-lock');
+        lock.setAttribute('class', `${className}__lock`);
+        a.append(lock);
+      }
+      nav.append(a);
+    }
+    return nav;
+  };
+
+  document.querySelector('.nav__inner .brand')?.after(build('tabs'));
+  // Escritorio: "Operar en LBANK" siempre a mano, arriba a la derecha.
+  const trade = el('a', 'btn btn--sm dash-nav__trade', TRADE_LABEL);
+  trade.href = LINKS.trade;
+  trade.target = '_blank';
+  trade.rel = 'noopener';
+  trade.append(icon('i-arrow-up'));
+  document.querySelector('.dash-nav')?.prepend(trade);
+  currentUid = sessionUid();
+  renderUid();
+  // Se vuelve a ajustar si cambia el ancho de la ventana o de cualquier parte
+  // del menú (al cargar la fuente, al poner el UID…).
+  fitMemberNav();
+  let frame = 0;
+  const refit = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fitMemberNav);
+  };
+  const inner = document.querySelector('.nav__inner');
+  if (inner && 'ResizeObserver' in window) {
+    const observer = new ResizeObserver(refit);
+    observer.observe(inner);
+    for (const child of inner.children) observer.observe(child);
+  }
+  window.addEventListener('resize', refit);
+  document.fonts?.addEventListener?.('loadingdone', refit);
+  // Móvil y tableta: barra de abajo con 5 botones y el resto en «Menú».
+  document.body.append(buildMobileBar(page), buildMobileMenu(page));
+  // Marca de agua para los streams: una etiqueta flotante en la esquina.
+  const tag = el('div', 'watermark__tag');
+  tag.setAttribute('aria-hidden', 'true');
+  const mark = icon('logo-mark');
+  tag.append(mark, el('span', '', 'xztraders.com'));
+  document.body.append(tag);
+  document.body.classList.add('has-tabbar');
+  renderUid();
+  document.querySelectorAll('.nav__links').forEach((n) => (n.hidden = true));
+
+  // En torneos y beneficios, el botón de la derecha pasa a "Salir".
+  const login = document.querySelector('[data-nav-login]');
+  if (login) {
+    const out = el('button', 'btn btn--ghost btn--sm', 'Salir');
+    out.type = 'button';
+    out.dataset.logout = '';
+    login.replaceWith(out);
+  }
+}
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-logout]')) logout();
+});
+
+// Con sesión abierta, el logo y los botones de entrar llevan al panel y se
+// ocultan los enlaces a la portada (página de entrar). Ver también
+// session-redirect.js, que lleva de la portada al panel.
+function initSessionNav() {
+  if (!session.get()) return;
+  document.querySelectorAll('[data-nav-login], #mobile-cta a, [data-home]').forEach((a) => {
+    a.href = PANEL_URL;
+    a.removeAttribute('target');
+    a.removeAttribute('rel');
+  });
+  document.querySelectorAll('[data-public-only]').forEach((n) => (n.hidden = true));
+  document.querySelectorAll('[data-member-only]').forEach((n) => (n.hidden = false));
+  const navLabel = document.querySelector('[data-nav-label]');
+  const ctaLabel = document.querySelector('[data-cta-label]');
+  if (navLabel) navLabel.textContent = 'Mi panel';
+  if (ctaLabel) ctaLabel.textContent = 'Ir a mi panel';
+}
+
+// Portada: formulario del UID. Al entrar, lleva al panel (/socios/).
+function initLogin() {
+  const form = document.getElementById('login-form');
+  const result = document.getElementById('login-result');
+  if (!form || !result) return;
+
+  // Portada: el acceso es una ventana que se abre con «Acceso socios» (o con
+  // /#entrar, adonde llevan las páginas de socio sin sesión). Con sesión, al panel.
+  const modal = document.querySelector('[data-login-modal]');
+  if (modal) {
+    let opener = null;
+    const open = () => {
+      opener = document.activeElement;
+      modal.hidden = false;
+      document.body.classList.add('modal-open');
+      if (location.hash !== '#entrar') history.replaceState(null, '', '#entrar');
+      form.elements.uid.focus({ preventScroll: true });
+    };
+    const close = () => {
+      if (modal.hidden) return;
+      modal.hidden = true;
+      document.body.classList.remove('modal-open');
+      history.replaceState(null, '', location.pathname + location.search);
+      opener?.focus?.({ preventScroll: true });
+    };
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('[data-login-close]')) return close();
+      const link = event.target.closest('[data-open-login]');
+      if (!link) return;
+      event.preventDefault();
+      if (session.get()) return window.location.assign(PANEL_URL);
+      open();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') close();
+    });
+    const fromHash = () => location.hash === '#entrar' && !session.get() && modal.hidden && open();
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+  }
+
+  const input = form.elements.uid;
+  const button = form.querySelector('button[type="submit"]');
+  // LBANK o BingX: cambia el texto del campo y el enlace de registro.
+  let loginExchange = 'lbank';
+  const setExchange = (ex) => {
+    loginExchange = ex === 'bingx' ? 'bingx' : 'lbank';
+    const bingx = loginExchange === 'bingx';
+    document.querySelectorAll('[data-login-exchange]').forEach((b) => {
+      const on = b.dataset.loginExchange === loginExchange;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    setText('[data-login-label]', `Tu UID de ${bingx ? 'BingX' : 'LBANK'}`);
+    setText('[data-login-hint]', bingx ? 'Está en tu perfil de BingX (solo números). Sin contraseña.' : 'Está en tu perfil de LBANK y empieza por LBA. Sin contraseña.');
+    input.placeholder = bingx ? '1234567890' : 'LBA3232332';
+    const join = document.querySelector('[data-login-join]');
+    if (join) {
+      join.href = bingx ? LINKS.bingx : LINKS.lbank;
+      join.textContent = `Regístrate en ${bingx ? 'BingX' : 'LBANK'} con nuestro enlace`;
+    }
+    result.replaceChildren();
+  };
+  document.querySelector('[data-login-exchanges]')?.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-login-exchange]');
+    if (b) setExchange(b.dataset.loginExchange);
+  });
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-open-login]');
+    if (link) setExchange(link.dataset.exchange || 'lbank');
+  });
+  // Formato básico: la API dice si el UID es válido.
+  const UID_PATTERN = /^[0-9A-Z]{5,24}$/;
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const uid = input.value.replace(/\s+/g, '').toUpperCase();
+    input.value = uid;
+
+    if (!UID_PATTERN.test(uid)) {
+      result.replaceChildren(loginErrorBox('invalid_uid'));
+      input.focus();
+      return;
+    }
+
+    form.classList.add('is-loading');
+    button.disabled = true;
+    result.replaceChildren();
+
+    const data = await requestLogin(uid, { exchange: loginExchange });
+    if (data.ok && data.token) {
+      session.set(data.token);
+      window.location.assign(PANEL_URL);
+      return;
+    }
+    result.replaceChildren(loginErrorBox(data.code, loginExchange));
+    form.classList.remove('is-loading');
+    button.disabled = false;
+  });
+}
+
+function perkCard(b) {
+  const card = el('article', `perk${b.unlocked ? ' is-unlocked' : ''}`);
+  const head = el('div', 'perk__head');
+  const badge = el('span', 'perk__icon');
+  badge.append(icon(b.unlocked ? PERK_ICONS[b.id] || 'i-sparkles' : 'i-lock'));
+  head.append(badge, el('span', 'perk__tier', b.unlocked ? 'Desbloqueado' : `Nivel ${b.tier.name}`));
+  card.append(head, el('h3', '', b.title), el('p', '', b.text));
+  if (b.unlocked && b.id === 'grupo-vip') card.append(pageButton('Cómo entrar', VIP_PAGE, true));
+  else if (b.unlocked && isSafeUrl(b.url)) card.append(linkButton(b.cta, b.url, true));
+  else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
+  else if (b.lbankOnly) card.append(el('p', 'perk__lock', 'Solo para socios de LBANK'));
+  else if (b.needsDeposit) card.append(el('p', 'perk__lock', `Deposita ${MIN_DEPOSIT} USDT para desbloquearla`));
+  else if (!b.unlocked) card.append(el('p', 'perk__lock', `Desde ${formatUsdt(b.tier.min)} acumulados`));
+  return card;
+}
+
+const TIER_LEADS = {
+  socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP. Tu primera operación de futuros ya suma; en XZ BRONCE te espera el Indicador JAPONÉS.',
+  bronce: 'El Indicador JAPONÉS ya es tuyo. Siguiente parada: XZ PLATA, con el Oscilador y Soportes y Resistencias XZ TRADERS.',
+  plata: 'El Oscilador y Soportes y Resistencias XZ TRADERS ya son tuyos. En XZ ORO te espera el Volume Profile XZ TRADERS.',
+  oro: 'Estás entre los socios que más operan: el Volume Profile XZ TRADERS ya es tuyo. En XZ ESMERALDA, el mapa de liquidaciones.',
+  esmeralda: 'Nivel ESMERALDA: el mapa de liquidaciones ya es tuyo. En XZ PLATINO, las Señales XZ TRADERS.',
+  platino: 'Las Señales XZ TRADERS ya son tuyas: eres de los socios top. En XZ DIAMANTE, mentoría 1 a 1 con Baezza.',
+  diamante: 'La mentoría 1 a 1 con Baezza ya es tuya. En XZ ÉLITE, el Grupo Privado.',
+  elite: 'Eres ÉLITE: ya estás en el Grupo Privado. En XZ MAESTRO, el WhatsApp de Baezza.',
+  maestro: 'Tienes el WhatsApp de Baezza. Solo te queda un nivel: XZ LEYENDA y el viaje con Baezza.',
+  leyenda: 'Eres LEYENDA: el nivel más alto de XZ TRADERS, con todas las ventajas y el viaje con Baezza.',
+};
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Los días y meses van en hora de China (UTC+8), como los cuenta LBANK.
+const lbankDate = (ts) => new Date(ts + 8 * 3_600_000);
+
+function setMedal(node, tierId) {
+  if (node) node.setAttribute('class', node.getAttribute('class').replace(/medal--(socio|bronce|plata|oro|esmeralda|platino|diamante|elite|maestro|leyenda)/, `medal--${tierId}`));
+}
+
+function setProgress(bar, fill, percent) {
+  const value = Math.max(0, Math.min(100, percent));
+  // Un mínimo visible para que se note que empieza a llenarse.
+  fill.style.width = `${value > 0 ? Math.max(value, 1.5) : 0}%`;
+  bar.setAttribute('aria-valuenow', String(Math.round(value)));
+}
+
+// UID del socio, arriba en todas las pestañas y en la tarjeta del panel:
+// oculto por defecto (LBA****538). El botón del ojo lo muestra en todas
+// partes y la elección se mantiene al cambiar de pestaña (hasta cerrar el
+// navegador o salir).
+const UID_VISIBLE_KEY = 'xz_uid_visible';
+let currentUid = '';
+let uidVisible = false;
+try {
+  uidVisible = sessionStorage.getItem(UID_VISIBLE_KEY) === '1';
+} catch {}
+
+// Datos de la sesión (los firmó la API al entrar): UID y nivel para enseñarlos
+// en cualquier pestaña sin esperar a la API.
+function sessionData() {
+  try {
+    const body = session.get().split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(body))));
+  } catch {
+    return null;
+  }
+}
+
+/* Depósito mínimo: sin 100 USDT depositados en LBANK todo sale bloqueado (la
+   API no da enlaces ni la academia ni el mapa). Se sabe por el token de la
+   sesión, en cualquier pestaña y sin esperar a la API. Inicio y Bonos siguen
+   abiertos: en Inicio están las tareas para depositar. */
+const MIN_DEPOSIT = 100;
+const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
+const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'academia', 'notificaciones'];
+const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+
+// ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
+// BingX, además, las que son solo de LBANK (premios y torneo).
+function pageLocked(id) {
+  return (depositState().locked && DEPOSIT_PAGES.includes(id)) || (sessionExchange() === 'bingx' && LBANK_ONLY_PAGES.includes(id));
+}
+
+function depositState() {
+  const stats = sessionData()?.stats;
+  if (!stats) return { locked: false, amount: null };
+  const locked = stats.deposit ? stats.deposit.ok === false : stats.deposited === false;
+  return { locked, amount: typeof stats.deposit?.amount === 'number' ? stats.deposit.amount : null };
+}
+
+// Aviso para depositar: en Ventajas e Indicadores, encima; en las pestañas
+// bloqueadas (GATED_PAGES), en lugar de la página.
+function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL, big = false } = {}) {
+  const box = el('div', `lockbox${big ? ' lockbox--big' : ''}`);
+  const badge = el('span', 'lockbox__icon');
+  badge.append(icon('i-lock'));
+  const body = el('div', 'lockbox__body');
+  body.append(
+    el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} USDT para desbloquear ${what}`),
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} USDT en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView y mapa de liquidaciones). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+  );
+  if (amount > 0) {
+    const progress = el('div', 'lockbox__progress');
+    const bar = el('div', 'tasks__bar');
+    const fill = el('i');
+    fill.style.width = `${Math.min(100, (amount / MIN_DEPOSIT) * 100)}%`;
+    bar.append(fill);
+    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} USDT`), bar);
+    body.append(progress);
+  }
+  const actions = el('div', 'lockbox__actions');
+  actions.append(linkButton('Cómo depositar', isSafeUrl(guideUrl) ? guideUrl : DEPOSIT_GUIDE_URL, true), linkButton(`Abrir ${EXCHANGE_NAME}`, LINKS['lbank-home']));
+  if (document.body.dataset.page !== 'panel') {
+    const tasks = el('a', 'link lockbox__tasks', 'Ver mis tareas →');
+    tasks.href = '/socios/#tareas';
+    actions.append(tasks);
+  }
+  body.append(actions);
+  box.append(badge, body);
+  return box;
+}
+
+// Ventajas e Indicadores: el aviso encima de la lista (se quita al depositar).
+function setDepositNotice(profile) {
+  const content = document.querySelector('[data-dash-content]');
+  content?.querySelector('[data-lockbox]')?.remove();
+  if (!content || profile.deposit?.ok !== false) return;
+  const sec = el('section', 'dash-sec dash-sec--tight');
+  sec.dataset.lockbox = '';
+  const wrap = el('div', 'container');
+  wrap.append(depositBox({ amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl }));
+  sec.append(wrap);
+  content.querySelector('.dash-hero')?.after(sec);
+}
+
+// Premios y Torneo para un socio de BingX: solo para socios de LBANK.
+function lbankOnlyBox(page) {
+  const box = el('div', 'lockbox lockbox--big lockbox--lbank');
+  const badge = el('span', 'lockbox__icon');
+  badge.append(icon('i-lock'));
+  const body = el('div', 'lockbox__body');
+  body.append(
+    el('h2', 'lockbox__title', `${page === 'torneos' ? 'El torneo es' : 'Los premios son'} solo para socios de LBANK`),
+    el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes los indicadores de tu nivel, el gráfico con señales y la academia. Los premios en USDT, el torneo semanal y el reto de 7 días son para quien opera en LBANK con el enlace de XZ TRADERS.')
+  );
+  const actions = el('div', 'lockbox__actions');
+  actions.append(linkButton('Registrarme en LBANK', LINKS.lbank, true));
+  const back = el('a', 'link lockbox__tasks', 'Volver a Inicio →');
+  back.href = PANEL_URL;
+  actions.append(back);
+  body.append(actions);
+  box.append(badge, body);
+  return box;
+}
+
+// Premios, Torneo, Liquidaciones y Academia sin depósito: solo el aviso.
+function applyDepositGate(page) {
+  if (LBANK_ONLY_PAGES.includes(page) && session.get() && sessionExchange() === 'bingx') {
+    const main = document.querySelector('main');
+    const sec = el('section', 'dash-sec lockgate');
+    const wrap = el('div', 'container');
+    wrap.append(lbankOnlyBox(page));
+    sec.append(wrap);
+    main.replaceChildren(sec);
+    main.setAttribute('aria-busy', 'false');
+    currentUid = sessionUid();
+    renderUid();
+    return true;
+  }
+  if (!GATED_PAGES[page] || !session.get() || !depositState().locked) return false;
+  const main = document.querySelector('main');
+  const sec = el('section', 'dash-sec lockgate');
+  const wrap = el('div', 'container');
+  wrap.append(depositBox({ what: GATED_PAGES[page], amount: depositState().amount, big: true }));
+  sec.append(wrap);
+  main.replaceChildren(sec);
+  main.setAttribute('aria-busy', 'false');
+  currentUid = sessionUid();
+  renderUid();
+  return true;
+}
+
+/* Socios de BingX (stats.exchange en la sesión): los botones de operar y de
+   depositar van a BingX, y los premios, el torneo y el reto son solo de LBANK
+   (src/tiers.js). Se mira una vez, al cargar la página. */
+const LBANK_ONLY_PAGES = ['premios', 'torneos'];
+function sessionExchange() {
+  try {
+    return sessionData()?.stats?.exchange === 'bingx' ? 'bingx' : 'lbank';
+  } catch {
+    return 'lbank';
+  }
+}
+
+function sessionUid() {
+  const uid = sessionData()?.uid;
+  return typeof uid === 'string' ? uid : '';
+}
+
+function maskUid(uid) {
+  const value = String(uid || '');
+  return value.length > 6 ? `${value.slice(0, 3)}****${value.slice(-3)}` : '****';
+}
+
+function renderUid() {
+  const text = uidVisible ? currentUid : maskUid(currentUid);
+  document.querySelectorAll('[data-uid], [data-card-uid]').forEach((n) => (n.textContent = text));
+  const label = uidVisible ? 'Ocultar UID' : 'Mostrar UID';
+  document.querySelectorAll('[data-uid-toggle]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(uidVisible));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.querySelector('use')?.setAttribute('href', uidVisible ? '#i-eye-off' : '#i-eye');
+    const span = button.querySelector('[data-uid-toggle-label]');
+    if (span) span.textContent = label;
+  });
+}
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('[data-uid-toggle]')) return;
+  uidVisible = !uidVisible;
+  try {
+    sessionStorage.setItem(UID_VISIBLE_KEY, uidVisible ? '1' : '0');
+  } catch {}
+  renderUid();
+});
+
+const monthNameOf = (volume) => (volume.monthStart ? MONTHS[lbankDate(volume.monthStart).getUTCMonth()] : 'este mes');
+
+// Nivel de socio (panel y /recompensas/): porcentaje hacia el siguiente, lo
+// que falta y, si está en la página, la línea con todos los niveles y lo que
+// da cada uno. Por debajo del 10 %, con un decimal (0,3 % y no 0 %).
+function renderLevel(profile) {
+  const { volume, next } = profile;
+  const pct = profile.progress;
+  const pctText = pct > 0 && pct < 10 ? (Math.floor(pct * 10) / 10).toLocaleString('es-ES') : String(Math.floor(pct));
+  setText('[data-level-pct]', next ? `${pctText} %` : '100 %');
+  setText('[data-level-to]', next ? `hacia ${next.name}` : 'Nivel máximo');
+  setText('[data-level-left]', next ? `Te faltan ${formatUsdt(next.left)}.` : 'Tienes todas las ventajas.');
+  setText('[data-level-total]', `Llevas ${formatUsdt(volume.lifetime)} en total.`);
+  const bar = document.querySelector('[data-level-bar]');
+  if (bar) setProgress(bar, bar.querySelector('i'), pct);
+
+  const nodes = [...document.querySelectorAll('.track__node')];
+  if (!nodes.length) return;
+  const current = nodes.findIndex((n) => n.dataset.tier === profile.tier.id);
+  const position = next ? (current + pct / 100) / (nodes.length - 1) : 1; // 0 a 1
+  nodes.forEach((n, i) => {
+    n.classList.toggle('is-done', i < current);
+    n.classList.toggle('is-current', i === current);
+    // Lo que se gana al llegar a ese nivel (ventajas de la API).
+    const list = n.querySelector('.track__perks') || n.appendChild(el('ul', 'track__perks'));
+    list.replaceChildren(
+      ...profile.benefits.filter((b) => b.tier.id === n.dataset.tier).map((b) => el('li', b.unlocked ? 'is-unlocked' : '', b.title))
+    );
+  });
+  document.querySelector('[data-track-fill]').style.width = `${position * 100}%`;
+  document.querySelector('[data-track-bar]').setAttribute('aria-valuenow', String(Math.round(position * 100)));
+  // Las medallas están en el centro de columnas iguales: de 50/n % a 100 − 50/n %.
+  const edge = 50 / nodes.length;
+  document.querySelector('[data-track-you]').style.left = `${edge + position * (100 - 2 * edge)}%`;
+  setText('[data-track-you-value]', formatCompact(volume.lifetime));
+}
+
+// Premio del mes (panel y /recompensas/): el siguiente premio en USDT, la
+// barra hasta su objetivo y, si está en la página, la lista de objetivos.
+function renderGoals(profile) {
+  const { volume, goals } = profile;
+  const goalNext = goals.next;
+  const monthName = monthNameOf(volume);
+  const from = goals.items.filter((g) => g.reached).at(-1)?.min || 0;
+  setText('[data-month-name]', monthName);
+  setText('[data-goal-prize]', `${formatNumber(goalNext ? goalNext.prize : goals.won)} USDT`);
+  setText('[data-goal-to]', goalNext ? `si llegas a ${goalNext.name} este mes` : 'ganados este mes');
+  setText(
+    '[data-goal-text]',
+    goalNext
+      ? `Llevas ${formatUsdt(volume.month)} en ${monthName}. Te faltan ${formatUsdt(goalNext.left)}.${goals.won ? ` Ya tienes ${formatNumber(goals.won)} USDT ganados.` : ''}`
+      : '¡Has llegado al objetivo más alto del mes!'
+  );
+  const bar = document.querySelector('[data-goal-bar]');
+  if (bar) setProgress(bar, bar.querySelector('i'), goalNext ? ((volume.month - from) / (goalNext.min - from)) * 100 : 100);
+
+  const list = document.querySelector('[data-goals]');
+  if (!list) return;
+  list.replaceChildren(
+    ...goals.items.map((g) => {
+      const li = el('li', `goal${g.reached ? ' is-reached' : ''}${goalNext && g.id === goalNext.id ? ' is-next' : ''}`);
+      li.append(
+        el('span', 'goal__min', g.name),
+        el('span', 'goal__prize', `${formatNumber(g.prize)} USDT`),
+        el('span', 'goal__eq', g.reached ? 'Conseguido' : goalNext && g.id === goalNext.id ? 'Siguiente' : '')
+      );
+      if (g.reached) li.prepend(icon('i-check'));
+      return li;
+    })
+  );
+}
+
+// Días que quedan del mes (hora de China), contando hoy.
+function daysLeftInMonth(monthStart) {
+  const d = lbankDate(monthStart);
+  const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000;
+  return Math.max(1, Math.ceil((next - Date.now()) / 86_400_000));
+}
+
+// "5 d 17 h" o "3 h 20 min" hasta `end`.
+function timeLeft(end) {
+  const left = Math.max(0, end - Date.now());
+  const d = Math.floor(left / 86_400_000);
+  const h = Math.floor((left % 86_400_000) / 3_600_000);
+  const m = Math.floor((left % 3_600_000) / 60_000);
+  return d ? `${d} d ${h} h` : `${h} h ${m} min`;
+}
+
+// Calculadora de Inicio: margen y apalancamiento que suele usar el socio
+// (se recuerdan en este navegador). Volumen por operación = margen × x × 2.
+const CALC_KEY = 'xz_calc';
+const calc = { margin: 100, leverage: 52 };
+try {
+  Object.assign(calc, JSON.parse(localStorage.getItem(CALC_KEY)) || {});
+} catch {}
+const perTrade = () => calc.margin * calc.leverage * 2;
+const tradesFor = (left) => Math.max(1, Math.ceil(left / perTrade()));
+const tradesText = (left) => `≈ ${trades(tradesFor(left))} de ${formatNumber(calc.margin)} USDT a ${calc.leverage}x`;
+
+// Inicio: estado de la página (perfil y torneo) para repintar al cambiar la calculadora.
+const home = { profile: null, tournament: null };
+
+// Las tres formas de ganar, como objetivos: { kind, title, left, reward, urgency, percent, href }.
+function homeTargets(profile, t) {
+  const { volume, goals, next } = profile;
+  const out = [];
+  const v = profile.prizes === false ? null : t?.current;
+  if (v?.entry && v.live && weekEnd(v.week) > Date.now()) {
+    const nPrizes = v.prizes.length;
+    const room = (v.week.total_participantes || 0) < nPrizes && !v.entry.puesto;
+    const fifth = v.ranked.find((p) => p.puesto === nPrizes);
+    const inPrizes = v.entry.puesto && v.entry.puesto <= nPrizes;
+    if (!inPrizes) {
+      const left = room ? 1 : Math.max(1, (fifth?.volumen || 0) - (v.entry.volumen || 0));
+      out.push({
+        kind: 'tour',
+        title: 'Entra en premios del torneo',
+        left,
+        leftText: room ? 'Con cualquier volumen entras' : `Te faltan ${formatUsdt(left)}`,
+        reward: `Premio: ${v.prizes.at(-1)} USDT si acabas ${ordinal(nPrizes)} y hasta ${v.prizes[0]} USDT si acabas 1.º.`,
+        urgency: `El torneo termina en ${timeLeft(weekEnd(v.week))}.`,
+        percent: room ? 0 : fifth ? (v.entry.volumen / fifth.volumen) * 100 : 0,
+        href: '/socios/torneos/',
+      });
+    }
+  }
+  if (goals.next && profile.prizes !== false) {
+    const from = goals.items.filter((g) => g.reached).at(-1)?.min || 0;
+    const days = volume.monthStart ? daysLeftInMonth(volume.monthStart) : null;
+    out.push({
+      kind: 'month',
+      title: `Gana ${formatNumber(goals.next.prize)} USDT este mes`,
+      left: goals.next.left,
+      leftText: `Te faltan ${formatUsdt(goals.next.left)}`,
+      reward: `Llega a ${goals.next.name} de volumen en ${monthNameOf(volume)} y te pagamos ${formatNumber(goals.next.prize)} USDT en tu cuenta de LBANK.`,
+      urgency: days ? `Quedan ${days} ${days === 1 ? 'día' : 'días'} para cerrar ${monthNameOf(volume)}.` : '',
+      percent: ((volume.month - from) / (goals.next.min - from)) * 100,
+      href: '/socios/premios/#por-operar',
+    });
+  }
+  // Socio de BingX: solo cuenta subir de nivel si el siguiente da un indicador.
+  const bingxNext = profile.prizes === false && next && !profile.benefits.some((b) => b.tier.id === next.id && b.category === 'indicador');
+  if (next && !bingxNext) {
+    const perks = profile.benefits.filter((b) => b.tier.id === next.id && !b.lbankOnly).map((b) => b.title);
+    out.push({
+      kind: 'level',
+      title: `Sube a ${next.name}`,
+      left: next.left,
+      leftText: `Te faltan ${formatUsdt(next.left)}`,
+      reward: perks.length ? `Desbloqueas: ${perks.join(' y ')}.` : '',
+      urgency: 'Tu nivel no baja nunca: todo lo que operas suma para siempre.',
+      percent: profile.progress,
+      href: '/socios/ventajas/#por-desbloquear',
+    });
+  }
+  return out;
+}
+
+// "Tu siguiente objetivo": el más cercano (el que pide menos volumen).
+function renderFocus() {
+  const { profile, tournament } = home;
+  if (!profile) return;
+  const targets = homeTargets(profile, tournament);
+  const box = document.querySelector('[data-focus]');
+  if (!targets.length) {
+    box.hidden = true;
+    return;
+  }
+  const t = targets.reduce((a, b) => (b.left < a.left ? b : a));
+  box.hidden = false;
+  box.dataset.kind = t.kind;
+  setText('[data-focus-title]', t.title);
+  setText('[data-focus-reward]', t.reward);
+  setText('[data-focus-left]', t.leftText);
+  setText('[data-focus-trades]', t.kind === 'tour' && t.left <= 1 ? '≈ 1 operación' : tradesText(t.left));
+  setText('[data-focus-urgency]', t.urgency);
+  const bar = box.querySelector('.progress__bar');
+  setProgress(bar, bar.querySelector('i'), t.percent);
+  setText('[data-calc-volume]', formatUsdt(perTrade()));
+  document.querySelectorAll('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.margin) === calc.margin)));
+  document.querySelectorAll('[data-leverage]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.leverage) === calc.leverage)));
+  setText('[data-calc-risk]', calc.leverage >= 50 ? `Con ${calc.leverage}x, un ${formatPct(100 / calc.leverage)} en contra te puede liquidar. Para más volumen, mejor sube el margen.` : '');
+}
+
+// Racha: días seguidos operando (hasta ayer: LBANK suma cada día al siguiente)
+// y días con volumen este mes.
+function renderActivity(profile) {
+  const days = profile.volume.monthDays || [];
+  const today = profile.volume.monthStart ? Math.floor((Date.now() - profile.volume.monthStart) / 86_400_000) : days.length;
+  const active = days.slice(0, today + 1).filter((v) => v > 0).length;
+  let streak = 0;
+  for (let i = Math.min(today, days.length) - 1; i >= 0 && days[i] > 0; i--) streak++;
+  if (days[today] > 0) streak++;
+  setText('[data-streak-title]', streak > 1 ? `Racha de ${streak} días operando` : active ? `Has operado ${active} ${active === 1 ? 'día' : 'días'} este mes` : 'Empieza tu racha hoy');
+  setText(
+    '[data-streak-text]',
+    streak > 1
+      ? `Llevas ${active} días con volumen en ${monthNameOf(profile.volume)}. No la rompas: cada día suma para tu nivel y tu premio del mes.`
+      : active
+        ? 'Opera hoy y empieza una racha: cada día suma para tu nivel y tu premio del mes.'
+        : `Aún no has operado en ${monthNameOf(profile.volume)}. Tu primera operación ya suma para el premio del mes.`
+  );
+  const strip = document.querySelector('[data-streak-days]');
+  strip.replaceChildren(
+    ...days.map((v, i) => {
+      const cell = el('i', `${v > 0 ? 'is-on' : ''}${i === today ? ' is-today' : ''}`);
+      cell.title = `${i + 1}: ${formatUsdt(v)}`;
+      return cell;
+    })
+  );
+}
+
+// Aviso al subir de nivel o al conseguir un premio del mes desde la última visita.
+function renderCelebration(profile) {
+  const key = `xz_last_${profile.uid}`;
+  let last = null;
+  try {
+    last = JSON.parse(localStorage.getItem(key));
+  } catch {}
+  const goal = profile.goals.items.filter((g) => g.reached).at(-1) || null;
+  const month = profile.volume.monthStart;
+  const msgs = [];
+  if (last && last.tier && last.tier !== profile.tier.id && TIERS_ORDER(profile).indexOf(profile.tier.id) > TIERS_ORDER(profile).indexOf(last.tier)) {
+    const perks = profile.benefits.filter((b) => b.tier.id === profile.tier.id).map((b) => b.title);
+    msgs.push([`¡Enhorabuena! Ya eres ${profile.tier.name}`, perks.length ? `Has desbloqueado: ${perks.join(' y ')}.` : 'Sigue así.']);
+  }
+  if (last && goal && profile.prizes !== false && (last.month !== month || last.goal !== goal.id)) {
+    msgs.push([`¡Objetivo de ${goal.name} conseguido!`, `Este mes ya tienes ${formatNumber(profile.goals.won)} USDT de premio. Te los pagamos en tu cuenta de LBANK a principios del mes que viene.`]);
+  }
+  try {
+    localStorage.setItem(key, JSON.stringify({ tier: profile.tier.id, goal: goal?.id || null, month }));
+  } catch {}
+  const box = document.querySelector('[data-celebrate]');
+  box.hidden = !msgs.length;
+  if (msgs.length) {
+    setText('[data-celebrate-title]', msgs.map((m) => m[0]).join(' · '));
+    setText('[data-celebrate-text]', msgs.map((m) => m[1]).join(' '));
+  }
+}
+const TIERS_ORDER = (profile) => profile.tiers.map((t) => t.id);
+
+// Premios que valen desde config.premios_desde, mientras la semana en juego
+// es anterior: { week, start, prizes, pot, minimum } o null.
+function upcomingPrizes(t) {
+  const cfg = t?.config || {};
+  const from = String(cfg.premios_desde || '');
+  const playing = (t?.current || t?.views?.[0])?.week.id;
+  const m = /^(\d{4})-S(\d{1,2})$/.exec(from);
+  if (!m || !playing || String(playing) >= from || !cfg.premios?.length) return null;
+  const jan4 = Date.UTC(Number(m[1]), 0, 4);
+  const monday = new Date(jan4 - ((new Date(jan4).getUTCDay() || 7) - 1) * 86_400_000 + (Number(m[2]) - 1) * 7 * 86_400_000);
+  return {
+    week: Number(m[2]),
+    start: `lunes ${monday.getUTCDate()} de ${MONTHS[monday.getUTCMonth()]}`,
+    prizes: cfg.premios,
+    pot: cfg.premios.reduce((a, b) => a + (Number(b) || 0), 0),
+    minimum: Number(cfg.volumen_minimo_premio) || 0,
+  };
+}
+
+// Premios desde la semana de config.premios_desde: recuadro (data-tour-news) o una línea (data-tour-news-short).
+function renderTourNews(t) {
+  const n = upcomingPrizes(t);
+  const currency = t?.currency || 'USDT';
+  document.querySelectorAll('[data-tour-news]').forEach((box) => {
+    box.hidden = !n;
+    if (!n) return;
+    const list = el('ol', 'tour-news__prizes');
+    n.prizes.forEach((prize, i) => {
+      const li = el('li');
+      li.append(el('span', '', ordinal(i + 1)), el('strong', '', `${formatNumber(prize)} ${currency}`));
+      list.append(li);
+    });
+    const body = el('div', 'tour-news__body');
+    body.append(el('strong', 'tour-news__title', `Premios del torneo desde el ${n.start}`), el('p', '', `A partir de la semana ${n.week}, cada semana el Top ${n.prizes.length} se reparte ${formatNumber(n.pot)} ${currency}:`), list);
+    if (n.minimum) body.append(el('p', 'tour-news__min', `Para cobrar premio hace falta un mínimo de ${formatUsdt(n.minimum)} de volumen de futuros en la semana.`));
+    box.replaceChildren(body);
+  });
+  document.querySelectorAll('[data-tour-news-short]').forEach((line) => {
+    line.hidden = !n;
+    if (n) line.textContent = `Desde el ${n.start}, cada semana: ${n.prizes.map((p) => formatNumber(p)).join(' / ')} ${currency}${n.minimum ? `, con un mínimo de ${formatUsdt(n.minimum)} de volumen para cobrar premio` : ''}.`;
+  });
+}
+
+// Bote de la semana en juego ("400 USDT").
+const tourPot = (t) => {
+  const prizes = (t?.current || t?.last)?.prizes || t?.config?.premios || [];
+  return `${formatNumber(prizes.reduce((a, b) => a + (Number(b) || 0), 0))} ${t?.currency || 'USDT'}`;
+};
+
+// Comunidad: datos reales del torneo (socios compitiendo y ganador anterior).
+function renderCommunity(t) {
+  const v = t?.current;
+  const last = t?.last;
+  const winner = last?.ranked[0];
+  if (t) renderTourNews(t);
+  setText(
+    '[data-community-text]',
+    v ? `${formatNumber(v.week.total_participantes || 0)} socios ya están sumando volumen esta semana. Esta semana, el Top 5 se reparte ${tourPot(t)}.` : `Cada semana, el Top 5 del torneo se reparte ${t ? tourPot(t) : 'USDT'}.`
+  );
+  setText('[data-community-winner]', winner ? `La semana pasada ganó ${winner.uid} con ${formatCompact(winner.volumen)} de volumen.` : '');
+}
+
+// "Lo que llevas ganado este mes": premio del mes según el volumen y premios
+// del torneo de las semanas que terminan este mes (se pagan al cerrarlas).
+// La semana en curso va aparte: es provisional hasta que termina.
+function renderEarnings() {
+  const { profile, tournament } = home;
+  if (!profile) return;
+  const { volume, goals } = profile;
+  const monthName = monthNameOf(volume);
+  const start = volume.monthStart;
+  const d = start ? lbankDate(start) : null;
+  const end = d ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000 : null;
+  const nextMonth = d ? MONTHS[(d.getUTCMonth() + 1) % 12] : 'el mes que viene';
+  setText('.earn [data-month-name]', monthName);
+  const reached = goals.items.filter((g) => g.reached).at(-1);
+  const line = (main, sub, money = false) => {
+    const out = [el('strong', money ? 'is-money' : '', main)];
+    if (sub) out.push(el('small', '', sub));
+    return out;
+  };
+
+  document.querySelector('[data-earn-month]').replaceChildren(
+    ...line(
+      `${formatNumber(goals.won)} USDT`,
+      `Llevas ${formatCompact(volume.month)} de volumen en ${monthName}.${goals.next ? ` Llega a ${goals.next.name} y cobras ${formatNumber(goals.next.prize)} USDT.` : ' ¡Premio más alto conseguido!'}`,
+      goals.won > 0
+    )
+  );
+
+  // Torneo: semanas cerradas que terminan este mes y la semana en curso.
+  let tourWon = 0;
+  let weekPrize = 0;
+  const tourDd = document.querySelector('[data-earn-tour]');
+  if (tournament) {
+    const inMonth = (w) => {
+      const [y, m, day] = String(w.fin).split('-').map(Number);
+      const t = Date.UTC(y, m - 1, day) - 8 * 3_600_000;
+      return start != null && t >= start && t < end;
+    };
+    const won = tournament.finished.filter((v) => inMonth(v.week) && v.entry?.premio > 0);
+    tourWon = won.reduce((sum, v) => sum + v.entry.premio, 0);
+    const now = tournament.current;
+    const gap = now?.entry && !(now.entry.premio > 0) ? tournamentGap(now) : null;
+    // Arriba, lo que gana esta semana si acaba así; abajo, lo ganado en el mes.
+    weekPrize = now?.entry?.premio > 0 ? now.entry.premio : 0;
+    const thisWeek = weekPrize
+      ? `Esta semana vas ${ordinal(now.entry.puesto)}: lo cobras si acabas así.`
+      : gap
+        ? `Esta semana: ${gap.value === 'Cualquier volumen' ? 'opera y entras en el Top 5' : `te faltan ${gap.value.replace(/^\+ /, '')} para el Top 5`}.`
+        : now
+          ? 'Esta semana: entra en el Top 5 y cobras.'
+          : 'La semana nueva empieza el lunes.';
+    const month = won.length
+      ? `En ${monthName} llevas ${formatNumber(tourWon)} ${tournament.currency}: ${[...won].reverse().map((v) => `${ordinal(v.entry.puesto)} del ${weekShort(v.week)} (${formatNumber(v.entry.premio)})`).join(', ')}.`
+      : `En ${monthName} aún no has ganado ninguna semana.`;
+    tourDd.replaceChildren(...line(`${formatNumber(weekPrize)} ${tournament.currency}`, thisWeek, weekPrize > 0));
+    tourDd.append(el('span', `earn__week${tourWon > 0 ? ' is-money' : ''}`, month));
+  } else {
+    tourDd.replaceChildren(...line('—', 'Cargando el torneo…'));
+  }
+
+  document.querySelector('.earn').classList.toggle('is-earning', goals.won + tourWon + weekPrize > 0);
+  setText('[data-earn-note]', `Te lo pagamos en USDT en tu cuenta de LBANK: el premio por operar, a principios de ${nextMonth}; el del torneo, en los ${tournament?.payDays || 3} días siguientes a cada semana.`);
+}
+
+// Inicio: las tareas de una en una (profile.tasks). La de ahora, destacada y con
+// su botón; las hechas, con check; las siguientes, con candado.
+function renderTasks(profile) {
+  const tasks = profile.tasks || [];
+  const sec = document.querySelector('[data-tasks-sec]');
+  if (!sec) return;
+  const done = tasks.filter((t) => t.done).length;
+  sec.hidden = !tasks.length || done === tasks.length;
+  if (sec.hidden) return;
+  const active = tasks.find((t) => !t.done);
+  setText('[data-tasks-title]', active.id === 'deposito' ? `Deposita ${MIN_DEPOSIT} USDT para desbloquear todo` : `Tu siguiente paso: ${active.title.charAt(0).toLowerCase()}${active.title.slice(1)}`);
+  setText('[data-tasks-done]', String(done));
+  setText('[data-tasks-total]', String(tasks.length));
+  document.querySelector('[data-tasks-bar]').style.width = `${(done / tasks.length) * 100}%`;
+  const actions = {
+    deposito: () => [linkButton('Cómo depositar', isSafeUrl(profile.depositGuideUrl) ? profile.depositGuideUrl : DEPOSIT_GUIDE_URL, true), linkButton(`Abrir ${EXCHANGE_NAME}`, LINKS['lbank-home'])],
+    default: () => [linkButton(TRADE_LABEL, LINKS.trade, true)],
+  };
+  document.querySelector('[data-tasks]').replaceChildren(
+    ...tasks.map((t, i) => {
+      const state = t.done ? 'is-done' : t === active ? 'is-active' : 'is-later';
+      const li = el('li', `task ${state}`);
+      const dot = el('span', 'task__dot', t.done || state === 'is-later' ? '' : String(i + 1));
+      if (t.done) dot.append(icon('i-check'));
+      else if (state === 'is-later') dot.append(icon('i-lock'));
+      const body = el('div', 'task__body');
+      body.append(el('h3', 'task__title', t.title));
+      if (!t.done) body.append(el('p', 'task__text', t.text));
+      if (t === active) {
+        if (t.target) {
+          const money = t.id === 'deposito';
+          const progress = el('div', 'task__progress');
+          const bar = el('div', 'tasks__bar');
+          const fill = el('i');
+          fill.style.width = `${Math.min(100, ((t.current || 0) / t.target) * 100)}%`;
+          bar.append(fill);
+          progress.append(
+            el('p', '', money ? `Llevas ${formatNumber(t.current || 0)} de ${formatNumber(t.target)} USDT` : `Llevas ${compactUsdt(t.current || 0)} de ${compactUsdt(t.target)}`),
+            bar
+          );
+          body.append(progress);
+        }
+        const row = el('div', 'task__actions');
+        row.append(...(actions[t.id] || actions.default)());
+        body.append(row);
+      }
+      li.append(dot, body);
+      return li;
+    })
+  );
+}
+
+// Inicio: el siguiente nivel, debajo del nivel actual.
+function renderHeroLevel(profile) {
+  const box = document.querySelector('[data-hero-level]');
+  if (!box) return;
+  const bar = box.querySelector('.progress__bar');
+  const next = profile.next;
+  setProgress(bar, bar.querySelector('i'), next ? profile.progress : 100);
+  if (!next) return setText('[data-hero-next]', 'Has llegado al nivel más alto de XZ TRADERS.');
+  const perks = profile.benefits.filter((b) => b.tier.id === next.id && !b.lbankOnly).map((b) => b.title);
+  setText('[data-hero-next]', `Te faltan ${compactUsdt(next.left)} para ${next.name}${perks.length ? ` · ${perks.join(' y ')}` : ''}`);
+}
+
+// Inicio, «Este mes»: lo ganado, el siguiente premio (con lo que falta y en
+// cuántas operaciones), y torneo, reto y racha en tres casillas.
+function renderHub() {
+  const { profile, tournament } = home;
+  const box = document.querySelector('[data-hub]');
+  if (!box || !profile) return;
+  const { volume, goals } = profile;
+  const monthName = monthNameOf(volume);
+  setText('.hub [data-month-name]', monthName);
+
+  // Torneo: lo ganado en semanas cerradas de este mes y la semana en curso.
+  let tourWon = 0;
+  let weekPrize = 0;
+  const now = tournament?.current;
+  if (tournament && volume.monthStart != null) {
+    const d = lbankDate(volume.monthStart);
+    const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000;
+    const inMonth = (w) => {
+      const [y, m, day] = String(w.fin).split('-').map(Number);
+      const t = Date.UTC(y, m - 1, day) - 8 * 3_600_000;
+      return t >= volume.monthStart && t < end;
+    };
+    tourWon = tournament.finished.filter((v) => inMonth(v.week) && v.entry?.premio > 0).reduce((sum, v) => sum + v.entry.premio, 0);
+    weekPrize = now?.entry?.premio > 0 ? now.entry.premio : 0;
+  }
+  const won = goals.won + tourWon;
+  setText('[data-hub-won]', formatNumber(won));
+  box.classList.toggle('is-earning', won > 0);
+
+  // Siguiente premio del mes
+  const bar = box.querySelector('.hub__main > .progress__bar');
+  if (goals.next) {
+    const i = goals.items.findIndex((g) => g.id === goals.next.id);
+    const from = i > 0 ? goals.items[i - 1].min : 0;
+    setText('[data-hub-goal]', `${won > 0 ? 'Sube a' : 'Gana'} ${formatNumber(goals.next.prize)} USDT al llegar a ${goals.next.name} de volumen`);
+    setProgress(bar, bar.querySelector('i'), ((volume.month - from) / (goals.next.min - from)) * 100);
+    setText('[data-hub-left]', `Te faltan ${compactUsdt(goals.next.left)}`);
+    setText('[data-hub-trades]', tradesText(goals.next.left));
+  } else {
+    setText('[data-hub-goal]', '¡Tienes el premio más alto del mes!');
+    setProgress(bar, bar.querySelector('i'), 100);
+    setText('[data-hub-left]', '');
+    setText('[data-hub-trades]', '');
+  }
+  const days = volume.monthStart ? daysLeftInMonth(volume.monthStart) : null;
+  setText('[data-hub-urgency]', days ? `Quedan ${days} ${days === 1 ? 'día' : 'días'} para cerrar ${monthName}. Se paga en USDT en tu cuenta.` : 'Se paga en USDT en tu cuenta.');
+
+  // Calculadora
+  setText('[data-calc-volume]', formatUsdt(perTrade()));
+  document.querySelectorAll('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.margin) === calc.margin)));
+  document.querySelectorAll('[data-leverage]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.leverage) === calc.leverage)));
+  setText('[data-calc-risk]', calc.leverage >= 50 ? `Con ${calc.leverage}x, un ${formatPct(100 / calc.leverage)} en contra te puede liquidar. Para más volumen, mejor sube el margen.` : '');
+
+  // Torneo
+  if (!tournament) {
+    setText('[data-hub-tour]', '—');
+    setText('[data-hub-tour-sub]', 'Cargando…');
+  } else if (now?.entry?.puesto) {
+    setText('[data-hub-tour]', `${ordinal(now.entry.puesto)}`);
+    const gap = weekPrize ? null : tournamentGap(now);
+    setText('[data-hub-tour-sub]', weekPrize ? `En premios: ${formatNumber(weekPrize)} USDT` : gap ? `Te faltan ${gap.value.replace(/^\+ /, '')} para el Top 5` : 'Esta semana');
+  } else {
+    setText('[data-hub-tour]', `${formatNumber(now ? now.prizes.reduce((a, b) => a + b, 0) : 400)} USDT`);
+    setText('[data-hub-tour-sub]', now ? 'En juego esta semana: entra en el Top 5' : 'La semana nueva empieza el lunes');
+  }
+
+  // Reto 7 días (semana de lunes a domingo)
+  const reto = profile.reto || {};
+  const estados = reto.estados?.length ? reto.estados : Array(7).fill(0);
+  setText('[data-hub-reto]', `${reto.hechos || 0}/7`);
+  setText('[data-hub-reto-sub]', estados.includes(-1) ? 'Esta semana ya no: el lunes, otra' : `${reto.premio || 10} USDT si operas 7 días con ${formatCompact(reto.minimo || 20000)}`);
+  document.querySelector('[data-hub-reto-days]').replaceChildren(...estados.map((e) => el('i', e === 1 ? 'is-on' : e === -1 ? 'is-miss' : '')));
+
+  // Racha (días seguidos con volumen este mes)
+  const list = volume.monthDays || [];
+  const today = volume.monthStart ? Math.floor((Date.now() - volume.monthStart) / 86_400_000) : list.length;
+  let streak = 0;
+  for (let k = Math.min(today, list.length) - 1; k >= 0 && list[k] > 0; k--) streak++;
+  if (list[today] > 0) streak++;
+  const active = list.slice(0, today + 1).filter((v) => v > 0).length;
+  setText('[data-hub-streak]', `${streak} ${streak === 1 ? 'día' : 'días'}`);
+  setText('[data-hub-streak-sub]', streak ? `seguidos · ${active} este mes` : 'Opera hoy y empieza tu racha');
+}
+
+// Inicio: una ventaja en una fila (icono, nombre y botón).
+function perkRow(b) {
+  const row = el('div', `tool-row${b.unlocked ? ' is-open' : ''}`);
+  const badge = el('span', 'tool-row__icon');
+  badge.append(icon(b.unlocked ? PERK_ICONS[b.id] || 'i-sparkles' : 'i-lock'));
+  const name = el('span', 'tool-row__name', b.title);
+  row.append(badge, name);
+  // Etiqueta corta: «Abrir» (o la del botón si es breve, como «Reservar plaza»).
+  if (b.unlocked && b.id === 'grupo-vip') row.append(pageButton('Cómo entrar', VIP_PAGE, false));
+  else if (b.unlocked && isSafeUrl(b.url)) row.append(linkButton(b.cta && b.cta.length <= 14 && !b.cta.startsWith('Abrir') ? b.cta : 'Abrir', b.url, false));
+  else if (b.unlocked && b.demo) row.append(el('small', 'tool-row__lock', 'Demo'));
+  else if (b.lbankOnly) row.append(el('small', 'tool-row__lock', 'Solo LBANK'));
+  else if (b.needsDeposit) row.append(el('small', 'tool-row__lock', `Deposita ${MIN_DEPOSIT} USDT`));
+  return row;
+}
+
+// Inicio: nivel, siguiente objetivo, formas de ganar, racha, ventajas y comunidad.
+function renderDashboard(profile) {
+  home.profile = profile;
+  const unlocked = profile.benefits.filter((b) => b.unlocked);
+
+  // Cabecera y tarjeta
+  currentUid = profile.uid;
+  renderUid();
+  setText('[data-card-tier]', profile.tier.name.toUpperCase());
+  document.querySelectorAll('[data-card-tier]').forEach((t) => (t.dataset.metal = profile.tier.id));
+  setText('[data-tier-name]', profile.tier.name);
+  setText(
+    '[data-tier-lead]',
+    profile.deposit?.ok === false
+      ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear las ventajas de tu nivel.`
+      : profile.prizes === false
+      ? 'Socio de BingX: tienes los indicadores de tu nivel, el gráfico con señales y la academia. Los premios en USDT y el torneo son para socios de LBANK.'
+      : (TIER_LEADS[profile.tier.id] || '').split(/(?<=\.) /)[0]
+  );
+  document.querySelectorAll('[data-medal]').forEach((m) => setMedal(m, profile.tier.id));
+  renderHeroLevel(profile);
+  document.querySelector('[data-card-perks]').replaceChildren(
+    ...(unlocked.length ? unlocked.slice(0, 3) : profile.benefits.slice(0, 1)).map((b) => el('span', '', b.title.split(' ')[0]))
+  );
+  if (profile.since) {
+    const d = lbankDate(profile.since);
+    setText('[data-card-since]', `${String(d.getUTCMonth() + 1).padStart(2, '0')} · ${d.getUTCFullYear()}`);
+    setText('[data-member-since]', `Socio desde ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`);
+  }
+  const checked = profile.checkedAt ? new Date(profile.checkedAt) : null;
+  setText(
+    '[data-checked]',
+    profile.demo
+      ? 'Cuenta de demostración: datos de ejemplo.'
+      : checked
+      ? `Datos de ${EXCHANGE_NAME} de las ${checked.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · se actualiza cada 15 min.${profile.volume.complete ? '' : ' Cargando tu historial…'}`
+      : ''
+  );
+
+  // Tareas y, sin el depósito mínimo, todo bloqueado.
+  const noDeposit = profile.deposit?.ok === false;
+  renderTasks(profile);
+  document.querySelectorAll('[data-needs-deposit]').forEach((n) => (n.hidden = noDeposit || profile.prizes === false));
+
+  renderCelebration(profile);
+  renderHub();
+
+  // Tus herramientas: lo que ya tiene (o tendría con el depósito)
+  document.querySelector('[data-perks-unlocked]').replaceChildren(...profile.benefits.filter((b) => b.unlocked || b.needsDeposit).map(perkRow));
+  // Socio de BingX: sin premios ni torneo en Inicio.
+  document.querySelectorAll('[data-lbank-only]').forEach((n) => (n.hidden = profile.prizes === false));
+  // El siguiente desbloqueo ya sale debajo del nivel: aquí solo el aviso del depósito.
+  setText('[data-next-unlock]', noDeposit ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear tus herramientas.` : '');
+  // «Grupo VIP»: a la página con los pasos del bot (sin depósito, a las tareas).
+  document.querySelectorAll('[data-vip-link]').forEach((a) => {
+    a.href = noDeposit ? '#tareas' : VIP_PAGE;
+    a.removeAttribute('target');
+    a.removeAttribute('rel');
+  });
+
+  document.querySelector('[data-dash-loading]').hidden = true;
+  document.querySelector('[data-dash-content]').hidden = false;
+  document.getElementById('top').setAttribute('aria-busy', 'false');
+}
+
+// Calculadora de Inicio: elegir margen y apalancamiento repinta lo que falta.
+function initCalc() {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-margin], [data-leverage]');
+    if (!b) return;
+    if (b.dataset.margin) calc.margin = Number(b.dataset.margin);
+    if (b.dataset.leverage) calc.leverage = Number(b.dataset.leverage);
+    try {
+      localStorage.setItem(CALC_KEY, JSON.stringify(calc));
+    } catch {}
+    if (PAGE === 'ventajas') renderLockedPerks();
+    else renderHub();
+  });
+}
+
+// Panel de la sesión (GET /api/me). Sin sesión válida devuelve null y la borra.
+async function fetchProfile() {
+  const token = session.get();
+  if (!token) return null;
+  const response = await fetch(API.me, { headers: { Authorization: `Bearer ${token}` } });
+  const data = await response.json();
+  if (data?.ok && data.profile) return data.profile;
+  session.clear();
+  return null;
+}
+
+// Reto «7 días operando» (src/reto.js), en Premios: racha del socio
+// (su perfil) y plazas que quedan (quién lo ha completado, con UID ocultos,
+// de /api/torneo). retoData: lo último que llegó de /api/torneo.
+let retoData = null;
+
+const WEEK_DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const WEEK_DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+// Semanas cerradas del reto en las que el socio cobró (de /api/torneo, UID ocultos).
+function retoWins(uid) {
+  return Object.entries(retoData?.semanas || {}).filter(([, w]) => w.ganadores.some((g) => matchesMaskedUid(uid, g.uid)));
+}
+
+// 3. Reto semanal «7 días»: lunes a domingo, cada día hecho, fallado o pendiente.
+function renderReto(p) {
+  const r = p?.reto;
+  if (!r) return;
+  const estados = r.estados?.length === r.dias ? r.estados : Array(r.dias).fill(0);
+  const failed = estados.indexOf(-1);
+  const hechos = estados.filter((e) => e === 1).length;
+  const today = estados.findIndex((e) => e === 0);
+  setMoney('[data-reto-money]', false, r.premio, failed >= 0 ? 'La semana que viene' : 'Puedes ganar');
+  let text;
+  if (failed >= 0) text = `Esta semana ya no: el ${WEEK_DAY_NAMES[failed]} no llegaste a ${compactUsdt(r.minimo)}. El lunes empieza otro reto.`;
+  else if (hechos === r.dias) text = `¡Has operado los ${r.dias} días! El lunes a las 9:00 sabrás si estás entre los ${r.plazas} con más volumen.`;
+  else if (hechos) text = `Llevas ${hechos} de ${r.dias} días. Sigue: ${compactUsdt(r.minimo)} o más cada día hasta el domingo.`;
+  else text = `Opera ${compactUsdt(r.minimo)} o más cada día, de lunes a domingo, y entras en el reparto.`;
+  setText('[data-reto-text]', text);
+  // La semana pasada: si cobró o cuántos lo completaron.
+  const lastId = Object.keys(retoData?.semanas || {}).sort().at(-1);
+  const last = lastId ? retoData.semanas[lastId] : null;
+  const wonLast = last?.ganadores.some((g) => matchesMaskedUid(p.uid, g.uid));
+  setText(
+    '[data-reto-spots]',
+    last ? (wonLast ? `La semana pasada ganaste ${r.premio} USDT.` : `La semana pasada lo completaron ${last.completaron}.`) : ''
+  );
+  renderMilestones(
+    document.querySelector('[data-reto-milestones]'),
+    estados.map((e, i) => ({
+      label: WEEK_DAYS[i],
+      sub: i === r.dias - 1 ? [String(r.premio), 'USDT'] : null,
+      reached: e === 1,
+      missed: e === -1,
+      next: failed < 0 && i === today,
+    })),
+    failed >= 0 ? milestoneFill(failed - 1, r.dias) : hechos >= r.dias ? 100 : milestoneFill(hechos - 1, r.dias)
+  );
+  renderQuestSummary();
+}
+
+// ---------- Liquidaciones: datos públicos de OKX (futuros perpetuos) ----------
+// Al abrir, las de la última hora de las monedas principales (REST); después, en
+// directo todas las de futuros perpetuos (WebSocket). El importe en dólares sale
+// del tamaño del contrato de cada instrumento.
+const OKX_API = 'https://www.okx.com/api/v5/public';
+const OKX_WS = 'wss://ws.okx.com/ws/v5/public';
+const LIQ_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'SUI', 'BNB', 'ADA'];
+const LIQ_WINDOW = 3_600_000;
+const LIQ_BIG = 100_000;
+const LIQ_MIN = 50;
+const liq = { items: [], seen: new Set(), contracts: {}, filter: 'all', frame: 0, firstLive: Infinity };
+
+const usdShort = (n) => `${formatCompact(n)} $`;
+const pricePrecision = (n) => (n >= 1000 ? 1 : n >= 1 ? 2 : 5);
+const formatPrice = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: pricePrecision(n), useGrouping: 'always' }).format(n);
+
+function liqAdd(instId, details, live) {
+  const c = liq.contracts[instId];
+  if (!c) return;
+  for (const d of details || []) {
+    const id = `${instId}:${d.ts}:${d.sz}:${d.bkPx}`;
+    if (liq.seen.has(id)) continue;
+    liq.seen.add(id);
+    const price = Number(d.bkPx);
+    const size = Number(d.sz);
+    const usd = c.inverse ? size * c.value : size * c.value * price;
+    if (!(usd >= LIQ_MIN)) continue; // menos es ruido
+    // Se liquida un long con una venta forzada y un short con una compra.
+    liq.items.push({ id, coin: instId.split('-')[0], ts: Number(d.ts), long: d.side === 'sell', price, usd, live });
+  }
+  cancelAnimationFrame(liq.frame);
+  liq.frame = requestAnimationFrame(renderLiquidations);
+}
+
+function renderLiquidations() {
+  const now = Date.now();
+  liq.items = liq.items.filter((x) => now - x.ts < LIQ_WINDOW).sort((a, b) => b.ts - a.ts);
+  if (liq.seen.size > 20_000) liq.seen = new Set(liq.items.map((x) => x.id));
+  const long = liq.items.filter((x) => x.long).reduce((a, x) => a + x.usd, 0);
+  const short = liq.items.filter((x) => !x.long).reduce((a, x) => a + x.usd, 0);
+  const total = long + short;
+  const max = liq.items.reduce((m, x) => (x.usd > (m?.usd || 0) ? x : m), null);
+  setText('[data-lq-total]', usdShort(total));
+  setText('[data-lq-count]', `${formatNumber(liq.items.length)} liquidaciones`);
+  setText('[data-lq-long]', usdShort(long));
+  setText('[data-lq-short]', usdShort(short));
+  setText('[data-lq-long-pct]', total ? `${Math.round((long / total) * 100)} % del total` : '');
+  setText('[data-lq-short-pct]', total ? `${Math.round((short / total) * 100)} % del total` : '');
+  setText('[data-lq-max]', max ? usdShort(max.usd) : '—');
+  setText('[data-lq-max-text]', max ? `${max.coin} · ${max.long ? 'long' : 'short'} a ${formatPrice(max.price)}` : '');
+  const bar = document.querySelector('[data-lq-bar]');
+  if (bar) bar.style.width = `${total ? (long / total) * 100 : 50}%`;
+
+  // En directo: las últimas, con el filtro elegido.
+  const shown = liq.items.filter((x) => (liq.filter === 'all' ? true : liq.filter === 'big' ? x.usd >= 10_000 : x.coin === liq.filter)).slice(0, 60);
+  document.querySelector('[data-lq-feed]').replaceChildren(
+    ...shown.map((x) => {
+      const li = el('li', `liq-row ${x.long ? 'is-long' : 'is-short'}${x.usd >= LIQ_BIG ? ' is-big' : ''}${x.live && now - x.ts < 4000 ? ' is-new' : ''}`);
+      li.append(
+        el('time', 'liq-row__time', new Date(x.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })),
+        el('strong', 'liq-row__coin', x.coin),
+        el('span', 'liq-row__side', x.long ? 'Long liquidado' : 'Short liquidado'),
+        el('span', 'liq-row__price', formatPrice(x.price)),
+        el('strong', 'liq-row__usd', usdShort(x.usd))
+      );
+      return li;
+    })
+  );
+  const empty = document.querySelector('[data-lq-empty]');
+  empty.hidden = shown.length > 0;
+  if (!shown.length) empty.textContent = liq.items.length ? 'Nada con este filtro en la última hora.' : 'Sin liquidaciones en la última hora.';
+
+  // Por moneda: longs y shorts de la última hora.
+  const byCoin = new Map();
+  for (const x of liq.items) {
+    const c = byCoin.get(x.coin) || { long: 0, short: 0 };
+    c[x.long ? 'long' : 'short'] += x.usd;
+    byCoin.set(x.coin, c);
+  }
+  const coins = [...byCoin.entries()].sort((a, b) => b[1].long + b[1].short - (a[1].long + a[1].short)).slice(0, 8);
+  const top = coins.length ? coins[0][1].long + coins[0][1].short : 1;
+  document.querySelector('[data-lq-coins]').replaceChildren(
+    ...coins.map(([coin, c]) => {
+      const li = el('li', 'liq-coin');
+      const bars = el('span', 'liq-coin__bars');
+      const l = el('i', 'is-long');
+      l.style.width = `${(c.long / top) * 100}%`;
+      const sh = el('i', 'is-short');
+      sh.style.width = `${(c.short / top) * 100}%`;
+      bars.append(l, sh);
+      li.append(el('strong', '', coin), bars, el('span', 'liq-coin__usd', usdShort(c.long + c.short)));
+      li.title = `Longs ${usdShort(c.long)} · Shorts ${usdShort(c.short)}`;
+      return li;
+    })
+  );
+}
+
+function liqStatus(text, state) {
+  setText('[data-lq-status]', text);
+  document.querySelector('[data-lq-dot]')?.setAttribute('data-state', state);
+}
+
+function liqConnect(tries = 0) {
+  let ws;
+  try {
+    ws = new WebSocket(OKX_WS);
+  } catch {
+    return liqStatus('No se puede conectar en directo: se muestran los datos de la última hora.', 'off');
+  }
+  let ping = 0;
+  ws.onopen = () => {
+    tries = 0;
+    ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] }));
+    liqStatus('En directo', 'on');
+    ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000);
+  };
+  ws.onmessage = (event) => {
+    if (event.data === 'pong') return;
+    let msg;
+    try {
+      msg = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    for (const d of msg.data || []) liqAdd(d.instId, d.details, true);
+  };
+  ws.onclose = () => {
+    clearInterval(ping);
+    liqStatus('Reconectando…', 'wait');
+    setTimeout(() => liqConnect(tries + 1), Math.min(30_000, 2000 * 2 ** tries));
+  };
+  ws.onerror = () => ws.close();
+}
+
+async function initLiquidations() {
+  if (!document.querySelector('[data-lq-feed]')) return;
+  document.querySelector('[data-lq-filters]').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-lq-filter]');
+    if (!button) return;
+    liq.filter = button.dataset.lqFilter;
+    document.querySelectorAll('[data-lq-filter]').forEach((b) => b.classList.toggle('is-on', b === button));
+    renderLiquidations();
+  });
+  // Mapa de liquidaciones (ventaja de XZ ESMERALDA): el enlace si ya lo tiene.
+  fetchProfile()
+    .then((profile) => {
+      const perk = profile?.benefits?.find((b) => b.id === 'mapa-liquidaciones');
+      const link = document.querySelector('[data-lq-map]');
+      if (perk?.unlocked && isSafeUrl(perk.url)) {
+        link.href = perk.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        setText('[data-lq-map-text]', 'Ya es tuyo: ábrelo en TradingView y mira dónde se acumulan las liquidaciones.');
+      }
+    })
+    .catch(() => {});
+  try {
+    const instruments = await (await fetch(`${OKX_API}/instruments?instType=SWAP`)).json();
+    for (const i of instruments.data || []) {
+      liq.contracts[i.instId] = { value: Number(i.ctVal) * (Number(i.ctMult) || 1), inverse: i.ctType === 'inverse' };
+    }
+    await Promise.all(
+      LIQ_COINS.map(async (coin) => {
+        const r = await (await fetch(`${OKX_API}/liquidation-orders?instType=SWAP&instFamily=${coin}-USDT&state=filled&limit=100`)).json();
+        for (const d of r.data || []) liqAdd(d.instId, d.details, false);
+      })
+    );
+    renderLiquidations();
+    liqConnect();
+  } catch {
+    liqStatus('No hemos podido cargar las liquidaciones. Inténtalo en unos minutos.', 'off');
+    setText('[data-lq-empty]', 'No hemos podido cargar las liquidaciones.');
+  }
+  // Cada minuto, saca de la cuenta lo que ya tiene más de una hora.
+  setInterval(renderLiquidations, 60_000);
+}
+
+// ---------- Mapa de calor de liquidaciones (estimado, src/heatmap.js) ----------
+// La API da la rejilla tiempo × precio (0–255), las velas, los niveles clave y
+// el resumen; aquí se pinta en un canvas con una escala de color tipo viridis.
+const HM_STOPS = ['#2b0a3d', '#3b0f5c', '#46327e', '#365c8d', '#277f8e', '#1fa187', '#4ac16d', '#a0da39', '#fde725'];
+const hm = { coin: 'BTC', range: '24h', data: null, raw: null, lut: null, timer: 0 };
+
+function heatmapLut() {
+  const rgb = HM_STOPS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let v = 0; v < 256; v++) {
+    const x = Math.pow(v / 255, 0.55) * (rgb.length - 1); // realza los niveles medios
+    const i = Math.min(rgb.length - 2, Math.floor(x));
+    const f = x - i;
+    for (let k = 0; k < 3; k++) lut[v * 3 + k] = rgb[i][k] + (rgb[i + 1][k] - rgb[i][k]) * f;
+  }
+  return lut;
+}
+
+const AXIS_R = 64;
+const AXIS_B = 22;
+
+function drawHeatmap() {
+  const d = hm.data;
+  const canvas = document.querySelector('[data-hm-canvas]');
+  if (!d || !canvas) return;
+  const box = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.max(300, box.width);
+  const H = Math.max(260, box.height);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cw = W - AXIS_R;
+  const ch = H - AXIS_B;
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Rejilla: una imagen de cols × bins (fila de arriba = precio más alto) escalada al gráfico.
+  hm.lut ||= heatmapLut();
+  const raw = hm.raw;
+  const off = document.createElement('canvas');
+  off.width = d.cols;
+  off.height = d.bins;
+  const img = off.getContext('2d').createImageData(d.cols, d.bins);
+  for (let t = 0; t < d.cols; t++) {
+    for (let b = 0; b < d.bins; b++) {
+      const v = raw[t * d.bins + b];
+      const o = ((d.bins - 1 - b) * d.cols + t) * 4;
+      img.data[o] = hm.lut[v * 3];
+      img.data[o + 1] = hm.lut[v * 3 + 1];
+      img.data[o + 2] = hm.lut[v * 3 + 2];
+      img.data[o + 3] = 255;
+    }
+  }
+  off.getContext('2d').putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, 0, 0, cw, ch);
+
+  const y = (p) => ch - ((p - d.lo) / (d.hi - d.lo)) * ch;
+  const colW = cw / d.cols;
+  // Velas
+  d.candles.forEach(([, o, h, l, c], i) => {
+    const x = i * colW + colW / 2;
+    ctx.strokeStyle = ctx.fillStyle = c >= o ? '#26c69a' : '#ef5350';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y(h));
+    ctx.lineTo(x, y(l));
+    ctx.stroke();
+    const top = y(Math.max(o, c));
+    ctx.fillRect(x - Math.max(0.5, colW * 0.35), top, Math.max(1, colW * 0.7), Math.max(1, y(Math.min(o, c)) - top));
+  });
+  // Precio actual
+  const py = y(d.price);
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.moveTo(0, py);
+  ctx.lineTo(cw, py);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Zonas destacadas: cortos (arriba, rojo), largos (abajo, verde) y el imán (más grueso).
+  const zones = d.zones || {};
+  const band = (ch / d.bins) * 3;
+  const tags = [];
+  for (const [key, color] of [
+    ['above', '#f87171'],
+    ['below', '#34d399'],
+  ]) {
+    const zn = zones[key];
+    if (!zn) continue;
+    const isTarget = zones.target && zones.target.price === zn.price;
+    const zy = y(zn.price);
+    ctx.fillStyle = `${color}${isTarget ? '40' : '26'}`;
+    ctx.fillRect(0, zy - band / 2, cw, band);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isTarget ? 2.5 : 1.5;
+    ctx.setLineDash(isTarget ? [] : [6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, zy);
+    ctx.lineTo(cw, zy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Etiqueta dentro del gráfico
+    const label = `${isTarget ? '🎯 Imán · ' : ''}${key === 'above' ? 'Cortos' : 'Largos'} ${usdShort(zn.size)}`;
+    ctx.font = `${isTarget ? 700 : 600} 12px Geist, system-ui, sans-serif`;
+    const w = ctx.measureText(label).width + 14;
+    const ly = key === 'above' ? zy - 24 : zy + 6;
+    ctx.fillStyle = 'rgba(10,10,15,0.85)';
+    ctx.fillRect(cw - w - 8, ly, w, 18);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cw - w - 8, ly, w, 18);
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, cw - w - 1, ly + 9);
+    tags.push([zy, zn.price, color]);
+  }
+
+  // Eje de precios
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(cw, 0, AXIS_R, H);
+  ctx.fillRect(0, ch, W, AXIS_B);
+  ctx.font = '11px Geist, system-ui, sans-serif';
+  ctx.fillStyle = '#8b8b96';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  const span = d.hi - d.lo;
+  const raw10 = Math.pow(10, Math.floor(Math.log10(span / 6)));
+  const tick = [1, 2, 2.5, 5, 10].map((m) => m * raw10).find((s) => span / s <= 7);
+  // Sin pisar las etiquetas del precio actual y de las zonas.
+  const taken = [py, ...tags.map((tg) => tg[0])];
+  for (let p = Math.ceil(d.lo / tick) * tick; p <= d.hi; p += tick) {
+    if (!taken.some((ty) => Math.abs(ty - y(p)) < 16)) ctx.fillText(formatPrice(p), cw + 8, y(p));
+  }
+  // Etiquetas de las zonas en el eje
+  for (const [zy, p, color] of tags) {
+    ctx.fillStyle = color;
+    ctx.fillRect(cw + 2, zy - 9, AXIS_R - 4, 18);
+    ctx.fillStyle = '#0a0a0f';
+    ctx.fillText(formatPrice(p), cw + 6, zy);
+  }
+  // Etiqueta del precio actual
+  ctx.fillStyle = '#fafafa';
+  ctx.fillRect(cw + 2, py - 9, AXIS_R - 4, 18);
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillText(formatPrice(d.price), cw + 6, py);
+  // Eje de tiempo
+  ctx.fillStyle = '#8b8b96';
+  ctx.textBaseline = 'alphabetic';
+  const long = d.range === '3d' || d.range === '7d';
+  for (let k = 0; k <= 5; k++) {
+    const i = Math.min(d.cols - 1, Math.round((k / 5) * (d.cols - 1)));
+    const t = new Date(d.candles[i][0]);
+    const label = long ? t.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const w = ctx.measureText(label).width;
+    ctx.fillText(label, Math.min(cw - w, Math.max(0, i * colW - w / 2)), H - 6);
+  }
+}
+
+// Panel: el imán (la zona a la que es más probable que vaya el precio) y las dos zonas.
+function renderHeatmapSide() {
+  const d = hm.data;
+  const z = d.zones || {};
+  setText('[data-hm-title]', `${d.coin}USDT`);
+  const pctText = (x) => `${x.pct > 0 ? '+' : ''}${formatNumber1(x.pct)} %`;
+  const t = z.target;
+  const box = document.querySelector('[data-hm-target]');
+  box.classList.toggle('is-up', t?.side === 'above');
+  box.classList.toggle('is-down', t?.side === 'below');
+  setText('[data-hm-tlabel]', `🎯 Imán más probable · ${d.coin}`);
+  setText('[data-hm-tprice]', t ? formatPrice(t.price) : '—');
+  setText('[data-hm-tdir]', t ? `${t.side === 'above' ? '▲ Sube' : '▼ Baja'} ${pctText(t)} desde ${formatPrice(d.price)}` : '');
+  setText('[data-hm-ttext]', t ? `Ahí se liquidarían unos ${usdShort(t.size)} de ${t.side === 'above' ? 'cortos' : 'largos'}. Es la zona más fuerte cerca del precio.` : 'Sin zonas claras ahora mismo.');
+  setText('[data-hm-za]', z.above ? formatPrice(z.above.price) : '—');
+  setText('[data-hm-za-text]', z.above ? `${pctText(z.above)} · ${usdShort(z.above.size)}` : '');
+  setText('[data-hm-zb]', z.below ? formatPrice(z.below.price) : '—');
+  setText('[data-hm-zb-text]', z.below ? `${pctText(z.below)} · ${usdShort(z.below.size)}` : '');
+  setText('[data-hm-updated]', `· Actualizado ${new Date(d.updated).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`);
+  // En pantalla completa, el imán en una línea junto al título.
+  setText('[data-hm-fsinfo]', t ? `🎯 Imán ${formatPrice(t.price)} (${pctText(t)}) · ${usdShort(t.size)} de ${t.side === 'above' ? 'cortos' : 'largos'}` : '');
+}
+const formatNumber1 = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n);
+
+async function loadHeatmap() {
+  const msg = document.querySelector('[data-hm-msg]');
+  const seq = (hm.seq = (hm.seq || 0) + 1);
+  try {
+    const res = await fetch(`${API.mapa}?moneda=${hm.coin}&rango=${hm.range}`, { headers: { Authorization: `Bearer ${session.get()}` } });
+    const body = await res.json();
+    if (seq !== hm.seq) return; // llegó tarde: ya se pidió otra moneda o rango
+    if (!body.ok) throw new Error(body.code);
+    hm.data = body.mapa;
+    hm.raw = Uint8Array.from(atob(body.mapa.grid), (c) => c.charCodeAt(0));
+    msg.hidden = true;
+    drawHeatmap();
+    renderHeatmapSide();
+  } catch (err) {
+    if (!hm.data) msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear el mapa.` : 'No hemos podido cargar el mapa. Inténtalo en unos minutos.';
+  }
+}
+
+function initHeatmap() {
+  const chart = document.querySelector('[data-hm-chart]');
+  if (!chart || !session.get()) return;
+  const pick = (attr, key) =>
+    document.querySelector(`[data-hm-${attr}s]`).addEventListener('click', (event) => {
+      const button = event.target.closest(`[data-hm-${attr}]`);
+      if (!button) return;
+      hm[key] = button.dataset[`hm${attr[0].toUpperCase()}${attr.slice(1)}`];
+      document.querySelectorAll(`[data-hm-${attr}]`).forEach((b) => b.classList.toggle('is-on', b === button));
+      loadHeatmap();
+    });
+  pick('coin', 'coin');
+  pick('range', 'range');
+  // Pantalla completa: la del navegador si se puede; si no (iPhone), el mapa
+  // ocupa toda la pantalla por encima de todo, con el mismo botón para salir.
+  const box = document.querySelector('.hm__main');
+  const full = document.querySelector('[data-hm-full]');
+  const isFull = () => document.fullscreenElement === box || box.classList.contains('is-full');
+  const refresh = () => {
+    const on = isFull();
+    full.querySelector('span').textContent = on ? 'Salir' : 'Pantalla completa';
+    full.setAttribute('aria-pressed', String(on));
+    document.body.classList.toggle('hm-lock', box.classList.contains('is-full'));
+    requestAnimationFrame(drawHeatmap);
+  };
+  full.addEventListener('click', async () => {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (box.classList.contains('is-full')) {
+      box.classList.remove('is-full');
+      return refresh();
+    }
+    if (document.fullscreenEnabled && box.requestFullscreen) {
+      try {
+        await box.requestFullscreen();
+        return;
+      } catch {}
+    }
+    box.classList.add('is-full');
+    refresh();
+  });
+  document.addEventListener('fullscreenchange', refresh);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && box.classList.contains('is-full')) full.click();
+  });
+  // Al pasar por encima: precio y liquidaciones estimadas en ese punto.
+  const tip = document.querySelector('[data-hm-tip]');
+  chart.addEventListener('mousemove', (event) => {
+    const d = hm.data;
+    if (!d) return;
+    const r = chart.getBoundingClientRect();
+    const x = event.clientX - r.left;
+    const yy = event.clientY - r.top;
+    const cw = r.width - AXIS_R;
+    const ch = r.height - AXIS_B;
+    if (x < 0 || x > cw || yy < 0 || yy > ch) return (tip.hidden = true);
+    const col = Math.min(d.cols - 1, Math.floor((x / cw) * d.cols));
+    const bin = Math.min(d.bins - 1, Math.floor(((ch - yy) / ch) * d.bins));
+    const value = hm.raw[col * d.bins + bin];
+    const price = d.lo + ((bin + 0.5) / d.bins) * (d.hi - d.lo);
+    tip.textContent = `${new Date(d.candles[col][0]).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${formatPrice(price)} · ≈ ${usdShort((value / 255) * d.max)}`;
+    tip.style.left = `${Math.min(x + 12, cw - 220)}px`;
+    tip.style.top = `${Math.max(0, yy - 34)}px`;
+    tip.hidden = false;
+  });
+  chart.addEventListener('mouseleave', () => (tip.hidden = true));
+  // Se vuelve a pintar cada vez que cambia el tamaño del mapa (ventana, pantalla completa…).
+  const redraw = () => {
+    cancelAnimationFrame(hm.timer);
+    hm.timer = requestAnimationFrame(drawHeatmap);
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(redraw).observe(chart);
+  else window.addEventListener('resize', redraw);
+  loadHeatmap();
+  // Cada minuto, el mapa al día.
+  setInterval(() => !document.hidden && loadHeatmap(), 60_000);
+}
+
+// Datos de LBANK al día sin botón: con la página abierta, el volumen se vuelve a
+// pedir en segundo plano cada 15 minutos (la API guarda cada resultado 10 min)
+// y, si la pestaña está oculta, al volver a ella. Si el historial aún se está
+// cargando, al minuto. Si una consulta falla, no se repite antes de 5 min,
+// porque cada una cuenta en los límites de /api/login.
+const REFRESH_MS = 15 * 60_000;
+const REFRESH_RETRY_MS = 5 * 60_000;
+const REFRESH_KEY = 'xz_refreshed';
+let refreshTimer = null;
+
+function keepFresh(profile, render, tries = 0) {
+  clearTimeout(refreshTimer);
+  const loadingHistory = profile.volume?.complete === false;
+  if (loadingHistory && tries >= 5) return;
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem(REFRESH_KEY)) || 0;
+  } catch {}
+  const now = Date.now();
+  const due = loadingHistory ? 60_000 : Math.max((profile.checkedAt || 0) + REFRESH_MS, last + REFRESH_RETRY_MS) - now;
+  const run = async () => {
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', run, { once: true });
+      return;
+    }
+    try {
+      sessionStorage.setItem(REFRESH_KEY, String(Date.now()));
+    } catch {}
+    const data = await requestLogin(profile.uid, { refresh: true });
+    if (!data.ok || !data.token || !data.profile) {
+      keepFresh(profile, render, tries + 1);
+      return;
+    }
+    session.set(data.token);
+    render(data.profile);
+    keepFresh(data.profile, render, tries + 1);
+  };
+  refreshTimer = setTimeout(run, Math.max(0, due));
+}
+
+function medalIcon(tierId, size = 'md') {
+  const svg = icon('medal');
+  svg.setAttribute('class', `medal medal--${size} medal--${tierId}`);
+  return svg;
+}
+
+// Torneo semanal: la clasificación la da la API (/api/torneo), solo con sesión.
+// Los UID van ocultos (LBA***1538); se busca la fila que encaja con el del socio.
+function matchesMaskedUid(uid, masked) {
+  const m = /^(.*)\*\*\*(.*)$/.exec(String(masked));
+  if (!m) return String(masked) === uid;
+  return uid.length > m[1].length + m[2].length && uid.startsWith(m[1]) && uid.endsWith(m[2]);
+}
+
+// Datos del torneo para un socio. Cada semana va como "vista":
+// { week, prizes, ranked, entry, live, currency, cutoff }. Devuelve
+// { config, current, last, finished, views, allWeeks, currency, won, wins } o null.
+async function loadTournament(uid) {
+  const token = session.get();
+  if (!token) return null;
+  const response = await fetch(API.torneo, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json().catch(() => null);
+  const data = body?.ok ? body.torneo : null;
+  if (!data) return null;
+  const allWeeks = (data.semanas || []).filter((w) => !w.demo);
+  const weeks = allWeeks
+    .filter((w) => !w.prueba)
+    .sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
+  if (!weeks.length) return null;
+  const currency = data.config?.moneda_premio || 'USDT';
+  const views = weeks.map((week) => {
+    const prizes = week.premios || data.config?.premios || [];
+    const ranked = (week.participantes || []).filter((p) => p.puesto).sort((a, b) => a.puesto - b.puesto);
+    const found = (week.participantes || []).filter((p) => matchesMaskedUid(uid, p.uid));
+    // Volumen del último puesto con premio (para saber cuánto falta para entrar).
+    const lastPrized = ranked.find((p) => p.puesto === prizes.length);
+    return {
+      week,
+      prizes,
+      // Volumen mínimo para cobrar premio (0: sin mínimo).
+      minimum: Number(week.volumen_minimo_premio) || 0,
+      ranked,
+      entry: found.length === 1 ? found[0] : null,
+      live: week.estado !== 'finalizada',
+      currency: week.moneda || currency,
+      cutoff: lastPrized ? lastPrized.volumen : null,
+    };
+  });
+  const finished = views.filter((v) => !v.live);
+  const winners = finished.filter((v) => v.entry?.premio > 0);
+  return {
+    config: data.config || {},
+    allWeeks,
+    current: views.find((v) => v.live) || null,
+    last: finished[0] || null,
+    finished,
+    views,
+    currency,
+    won: winners.reduce((sum, v) => sum + v.entry.premio, 0),
+    payDays: Number(data.config?.dias_pago_premios) || 3,
+    wins: winners.length,
+    reto: data.reto || null,
+  };
+}
+
+const ordinal = (n) => `${n}.º`;
+const position = (v) => (v?.entry?.puesto ? ordinal(v.entry.puesto) : 'Sin puesto');
+const ofTotal = (v) => (v?.entry?.puesto && v.week.total_participantes ? `de ${formatNumber(v.week.total_participantes)}` : '');
+
+// Textos de una semana para el socio: { title, text, prize }.
+function tournamentSummary(v) {
+  const { week, entry, prizes, currency, cutoff, live } = v;
+  const nPrizes = prizes.length;
+  if (!entry) {
+    return {
+      title: 'No apareces en la clasificación',
+      text: 'Solo entran las cuentas registradas directamente con el enlace de XZ TRADERS. Si crees que es un error, escribe a Soporte.',
+      prize: '—',
+    };
+  }
+  if (!entry.puesto) {
+    if (live && !week.total_participantes) {
+      return {
+        title: 'La semana acaba de empezar',
+        text: 'Todavía no hay volumen publicado: LBANK da el volumen de cada día al día siguiente. Opera futuros desde hoy y entrarás en la clasificación.',
+        prize: '—',
+      };
+    }
+    const room = (week.total_participantes || 0) < nPrizes;
+    return {
+      title: live ? 'Aún no has operado esta semana' : 'No operaste esa semana',
+      text: !live
+        ? `El ${ordinal(nPrizes)} puesto se llevó premio con ${formatUsdt(cutoff || 0)}.`
+        : room
+          ? 'Opera futuros en LBANK: aún hay puestos con premio libres y con cualquier volumen entras.'
+          : `Opera futuros en LBANK para entrar en la clasificación. Para el ${ordinal(nPrizes)} puesto hacen falta más de ${formatUsdt(cutoff || 0)}.`,
+      prize: '—',
+    };
+  }
+  const of = week.total_participantes ? ` de ${formatNumber(week.total_participantes)}` : '';
+  const title = `${live ? 'Vas el' : 'Quedaste el'} ${ordinal(entry.puesto)}${of}`;
+  if (entry.premio > 0) {
+    return {
+      title,
+      text: live
+        ? `Estás en premios: ${entry.premio} ${currency} si acabas la semana en este puesto.`
+        : `Ganaste ${entry.premio} ${currency}. Se pagan en USDT en tu cuenta de LBANK.`,
+      prize: `${entry.premio} ${currency}`,
+    };
+  }
+  if (v.minimum && entry.puesto <= nPrizes) {
+    const left = Math.max(0, v.minimum - entry.volumen);
+    return {
+      title,
+      text: live
+        ? `Estás en el Top ${nPrizes}, pero para cobrar premio necesitas al menos ${formatUsdt(v.minimum)} de volumen esta semana: te faltan ${formatUsdt(left)}.`
+        : `Quedaste en el Top ${nPrizes}, pero no llegaste al mínimo de ${formatUsdt(v.minimum)} para cobrar premio.`,
+      prize: '—',
+    };
+  }
+  const need = cutoff != null ? Math.max(cutoff, v.minimum || 0) : null;
+  const missing = need != null ? Math.max(0, need - entry.volumen) : null;
+  let text = 'Sigue operando futuros para entrar en premios.';
+  if (missing != null) {
+    text = live
+      ? `Te falta algo más de ${formatUsdt(missing)} para entrar en premios: ${need > cutoff ? `el mínimo para cobrar es ${formatUsdt(need)}` : `el ${ordinal(nPrizes)} lleva ${formatUsdt(cutoff)}`}. ≈ ${trades(Math.max(1, Math.ceil(missing / 10_400)))} de 100 USDT a 52x.`
+      : `Te quedaste a ${formatUsdt(missing)} del ${ordinal(nPrizes)} puesto, el último con premio.`;
+  }
+  return { title, text, prize: '—' };
+}
+
+// Qué le falta al socio en una semana: { label, value }.
+function tournamentGap(v) {
+  const { entry, ranked, prizes, cutoff, week } = v;
+  const nPrizes = prizes.length;
+  if (!entry) return { label: 'Para entrar en premios', value: '—' };
+  if (!entry.puesto) {
+    if ((week.total_participantes || 0) < nPrizes) return { label: 'Para entrar en premios', value: 'Cualquier volumen' };
+    return { label: 'Para entrar en premios', value: `+ ${formatUsdt(cutoff || 0)}` };
+  }
+  const at = (n) => ranked.find((p) => p.puesto === n);
+  if (entry.puesto === 1) {
+    const second = at(2);
+    return { label: 'Ventaja sobre el 2.º', value: second ? formatUsdt(entry.volumen - second.volumen) : 'Vas primero' };
+  }
+  if (v.minimum && entry.puesto <= nPrizes && entry.volumen < v.minimum) {
+    return { label: 'Para el mínimo de premio', value: formatUsdt(v.minimum - entry.volumen) };
+  }
+  if (entry.puesto <= nPrizes) {
+    const above = at(entry.puesto - 1);
+    return { label: `Para subir al ${ordinal(entry.puesto - 1)}`, value: above ? formatUsdt(Math.max(0, above.volumen - entry.volumen)) : '—' };
+  }
+  return { label: 'Para entrar en premios', value: cutoff != null ? formatUsdt(Math.max(0, Math.max(cutoff, v.minimum || 0) - entry.volumen)) : '—' };
+}
+
+// "del 19 al 25 de octubre" o, si cruza de mes, "del 26 de octubre al 1 de noviembre".
+function weekLabel(week) {
+  const [, m1, d1] = String(week.inicio).split('-');
+  const [, m2, d2] = String(week.fin).split('-');
+  const first = m1 === m2 ? `${Number(d1)}` : `${Number(d1)} de ${MONTHS[Number(m1) - 1]}`;
+  return `del ${first} al ${Number(d2)} de ${MONTHS[Number(m2) - 1]}`;
+}
+
+// "19–25 oct" o "26 oct – 1 nov" (pestañas e historial).
+function weekShort(week) {
+  const [, m1, d1] = String(week.inicio).split('-');
+  const [, m2, d2] = String(week.fin).split('-');
+  const month = (m) => MONTHS[Number(m) - 1].slice(0, 3);
+  return m1 === m2 ? `${Number(d1)}–${Number(d2)} ${month(m2)}` : `${Number(d1)} ${month(m1)} – ${Number(d2)} ${month(m2)}`;
+}
+
+// Fin de la semana: domingo 23:59:59 en hora de China (UTC+8).
+function weekEnd(week) {
+  const [y, m, d] = String(week.fin).split('-').map(Number);
+  return Date.UTC(y, m - 1, d, 23, 59, 59) - 8 * 3_600_000;
+}
+
+// "cada hora" / "cada 24 horas" (config.actualizacion_horas).
+const everyHours = (cfg) => {
+  const h = Number(cfg?.actualizacion_horas) || 24;
+  return h === 1 ? 'cada hora' : `cada ${h} horas`;
+};
+
+// Un nivel por desbloquear: medalla, lo que falta (con barra) y sus ventajas.
+function perkGroup(t, perks, profile) {
+  if (!perks.length) return null;
+  const group = el('article', `perk-group${profile.next?.id === t.id ? ' is-next' : ''}`);
+  const head = el('div', 'perk-group__head');
+  const name = el('div', 'perk-group__name');
+  name.append(el('strong', '', t.name), el('span', '', `Desde ${formatUsdt(t.min)}`));
+  const left = el('div', 'perk-group__left');
+  left.append(el('strong', '', `Te faltan ${formatUsdt(t.left)}`), el('span', '', tradesText(t.left)));
+  head.append(medalIcon(t.id), name, left);
+  const bar = el('div', 'progress__bar');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', `Progreso hacia ${t.name}`);
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  const fill = el('i');
+  bar.append(fill);
+  setProgress(bar, fill, (profile.volume.lifetime / t.min) * 100);
+  const list = el('ul', 'perk-group__list');
+  for (const b of perks) {
+    const li = el('li');
+    li.append(icon('i-lock'));
+    const text = el('div');
+    text.append(el('strong', '', b.title));
+    li.append(text);
+    list.append(li);
+  }
+  group.append(head, bar, list);
+  return group;
+}
+
+// Página /ventajas/: las que ya tiene y las que le faltan, por nivel, con el
+// volumen y las operaciones que le quedan (según su calculadora).
+let perksProfile = null;
+
+function renderLockedPerks() {
+  const profile = perksProfile;
+  if (!profile) return;
+  const groups = profile.tiers
+    .filter((t) => !t.reached)
+    .map((t) => perkGroup(t, profile.benefits.filter((b) => b.tier.id === t.id), profile))
+    .filter(Boolean);
+  document.querySelector('[data-vt-locked]').replaceChildren(...groups);
+  document.querySelector('[data-vt-locked-sec]').hidden = !groups.length;
+  setText('[data-calc-volume]', formatUsdt(perTrade()));
+  document.querySelectorAll('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.margin) === calc.margin)));
+  document.querySelectorAll('[data-leverage]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.leverage) === calc.leverage)));
+  setText('[data-calc-risk]', calc.leverage >= 50 ? `Con ${calc.leverage}x, un ${formatPct(100 / calc.leverage)} en contra te puede liquidar. Para más volumen, mejor sube el margen.` : '');
+}
+
+function initPerksPage() {
+  const goHome = () => window.location.replace('/#entrar');
+  if (!session.get()) return goHome();
+  fetchProfile()
+    .then((profile) => {
+      if (!profile) return goHome();
+      renderPerksPage(profile);
+      keepFresh(profile, renderPerksPage);
+      document.querySelector('[data-dash-loading]').hidden = true;
+      document.querySelector('[data-dash-content]').hidden = false;
+      document.getElementById('top').setAttribute('aria-busy', 'false');
+    })
+    .catch(() => {
+      document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
+    });
+}
+
+function renderPerksPage(profile) {
+  perksProfile = profile;
+  renderUid();
+  renderLevel(profile);
+  const unlocked = profile.benefits.filter((b) => b.unlocked);
+  const locked = profile.benefits.length - unlocked.length;
+  setText('[data-vt-count]', `${unlocked.length} de ${profile.benefits.length}`);
+  // Sin depósito: las de su nivel, con candado, y el aviso para depositar.
+  const noDeposit = profile.deposit?.ok === false;
+  setDepositNotice(profile);
+  setText('[data-vt-eyebrow]', noDeposit ? 'Ya tienes el nivel' : 'Ya son tuyas');
+  setText('[data-vt-title]', noDeposit ? 'Te falta el depósito' : 'Desbloqueadas');
+  setText('[data-vt-sub]', noDeposit ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} y se abren todas.` : '');
+  document.querySelector('[data-vt-unlocked]').replaceChildren(...profile.benefits.filter((b) => b.unlocked || b.needsDeposit || (b.lbankOnly && profile.tiers.find((t) => t.id === b.tier.id)?.reached)).map(perkRow));
+  const nextPerks = profile.next ? profile.benefits.filter((b) => b.tier.id === profile.next.id).map((b) => b.title) : [];
+  setText(
+    '[data-vt-next]',
+    nextPerks.length
+      ? `Siguiente, en ${profile.next.name}: ${nextPerks.join(' y ')}.`
+      : ''
+  );
+  renderLockedPerks();
+}
+
+// Página /indicadores/: los indicadores de TradingView. Los que tiene, con su
+// botón; los demás, con el nivel que los desbloquea y lo que le falta.
+function indicatorCard(b) {
+  const card = el('article', `perk ind${b.unlocked ? ' is-unlocked' : ''}`);
+  const head = el('div', 'perk__head');
+  const badge = el('span', 'perk__icon');
+  badge.append(icon(b.unlocked ? PERK_ICONS[b.id] || 'i-indicator' : 'i-lock'));
+  const tier = el('span', 'perk__tier ind__tier');
+  if (b.unlocked) tier.textContent = 'Desbloqueado';
+  else {
+    const medal = icon('medal');
+    medal.setAttribute('class', `medal medal--xs medal--${b.tier.id}`);
+    tier.append(medal, el('span', '', b.tier.name));
+  }
+  head.append(badge, tier);
+  card.append(head, el('h3', '', b.title), el('p', '', b.text));
+  if (b.unlocked && isSafeUrl(b.url)) card.append(linkButton(b.cta, b.url, true));
+  else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
+  else if (b.needsDeposit) {
+    const lock = el('p', 'perk__lock ind__lock');
+    lock.append(el('strong', '', `Deposita ${MIN_DEPOSIT} USDT para desbloquearlo`), el('span', '', `Ya tienes el nivel ${b.tier.name}`));
+    card.append(lock);
+  } else if (!b.unlocked) {
+    const lock = el('p', 'perk__lock ind__lock');
+    lock.append(el('strong', '', `Se desbloquea en ${b.tier.name}`), el('span', '', `Te faltan ${formatUsdt(b.left)} de volumen`));
+    card.append(lock);
+  }
+  return card;
+}
+
+function renderIndicatorsPage(profile) {
+  renderUid();
+  const list = profile.benefits.filter((b) => b.category === 'indicador');
+  const mine = list.filter((b) => b.unlocked);
+  setText('[data-in-count]', `${mine.length} de ${list.length}`);
+  const next = list.find((b) => !b.unlocked && !b.needsDeposit);
+  setDepositNotice(profile);
+  setText(
+    '[data-in-next]',
+    profile.deposit?.ok === false
+      ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear tus indicadores.`
+      : next
+      ? `El siguiente, ${next.title}, se desbloquea en ${next.tier.name}: te faltan ${formatUsdt(next.left)} de volumen.`
+      : '¡Tienes todos los indicadores de XZ TRADERS!'
+  );
+  document.querySelector('[data-in-list]').replaceChildren(...list.map(indicatorCard));
+}
+
+function initIndicatorsPage() {
+  const goHome = () => window.location.replace('/#entrar');
+  if (!session.get()) return goHome();
+  fetchProfile()
+    .then((profile) => {
+      if (!profile) return goHome();
+      renderIndicatorsPage(profile);
+      keepFresh(profile, renderIndicatorsPage);
+      document.querySelector('[data-dash-loading]').hidden = true;
+      document.querySelector('[data-dash-content]').hidden = false;
+      document.getElementById('top').setAttribute('aria-busy', 'false');
+    })
+    .catch(() => {
+      document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
+    });
+}
+
+const formatPct = (n) => `${n.toLocaleString('es-ES', { maximumFractionDigits: n < 1 ? 1 : 0 })} %`;
+
+// Página /premios/: los dos premios en USDT. Premio por operar (cada mes,
+// por volumen) y torneo semanal (Top 5 de la semana).
+// Camino de hitos (milestones): nodes = [{ label, sub, reached, next }], fill en %.
+function renderMilestones(list, nodes, fill) {
+  if (!list) return;
+  list.style.setProperty('--n', String(nodes.length));
+  list.style.setProperty('--fill', `${Math.max(0, Math.min(100, fill))}%`);
+  list.replaceChildren(
+    ...nodes.map((m) => {
+      const li = el('li', `milestone${m.reached ? ' is-reached' : ''}${m.missed ? ' is-missed' : ''}${m.next ? ' is-next' : ''}`);
+      const dot = el('span', 'milestone__dot');
+      if (m.reached) dot.append(icon('i-check'));
+      else if (m.missed) dot.textContent = '✕';
+      li.append(dot, el('span', 'milestone__min', m.label));
+      if (m.sub) {
+        const sub = el('span', 'milestone__prize', m.sub[0]);
+        if (m.sub[1]) sub.append(el('span', 'unit', ` ${m.sub[1]}`));
+        li.append(sub);
+      }
+      return li;
+    })
+  );
+}
+// Relleno hasta el centro del hito i (0..n-1) más una fracción hacia el siguiente.
+const milestoneFill = (i, n, frac = 0) => (i < 0 ? frac * (50 / n) : ((i + 0.5) / n) * 100 + frac * (100 / n));
+
+// Premios como objetivos. quest: lo que necesita el resumen de arriba.
+const quest = { profile: null, t: null };
+
+// Importe grande de cada premio: «Ganas 80 USDT» (verde) o «Puedes ganar 180 USDT».
+function setMoney(sel, won, amount, label = won ? 'Ganas' : 'Puedes ganar') {
+  const box = document.querySelector(sel);
+  if (!box) return;
+  box.replaceChildren(el('span', '', label), el('strong', '', `${formatNumber(amount)} USDT`));
+  box.classList.toggle('is-won', won);
+}
+const compactUsdt = (n) => `${formatCompact(Math.max(0, n))} USDT`;
+
+// 1. Premio por operar: los hitos del mes como un camino y lo que falta para el siguiente.
+function renderMonthPrize(profile) {
+  quest.profile = profile;
+  const { volume, goals } = profile;
+  const d = volume.monthStart ? lbankDate(volume.monthStart) : null;
+  const nextMonth = d ? MONTHS[(d.getUTCMonth() + 1) % 12] : 'el mes que viene';
+  setText('[data-month-name]', monthNameOf(volume));
+  const items = goals.items;
+  const n = items.length;
+  let fill = 100;
+  if (goals.next) {
+    const i = items.findIndex((g) => g.id === goals.next.id);
+    const from = i > 0 ? items[i - 1].min : 0;
+    fill = milestoneFill(i - 1, n, Math.max(0, Math.min(1, (volume.month - from) / (goals.next.min - from))));
+  }
+  renderMilestones(
+    document.querySelector('[data-pm-milestones]'),
+    items.map((g) => ({ label: g.name, sub: [formatNumber(g.prize), 'USDT'], reached: g.reached, next: goals.next?.id === g.id })),
+    fill
+  );
+  setMoney('[data-pm-money]', goals.won > 0, goals.won > 0 ? goals.won : items.at(-1).prize);
+  setText(
+    '[data-pm-next]',
+    goals.next
+      ? `Te faltan ${compactUsdt(goals.next.left)} de volumen para ${goals.won ? 'subir a' : 'ganar'} ${formatNumber(goals.next.prize)} USDT.`
+      : '¡Tienes el premio máximo del mes!'
+  );
+  setText('[data-pm-pay]', `Cobras solo el hito más alto. Se paga a principios de ${nextMonth}.`);
+  renderQuestSummary();
+}
+
+// Arriba: lo que ya ha ganado este mes y lo que aún puede ganar.
+function renderQuestSummary() {
+  const { profile, t } = quest;
+  if (!profile) return;
+  const { volume, goals } = profile;
+  const start = volume.monthStart;
+  const d = start ? lbankDate(start) : null;
+  const end = d ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000 : null;
+  const inMonth = (w) => {
+    const [y, m, day] = String(w.fin).split('-').map(Number);
+    const ts = Date.UTC(y, m - 1, day) - 8 * 3_600_000;
+    return start != null && ts >= start && ts < end;
+  };
+  const tourWon = (t ? t.finished.filter((v) => inMonth(v.week) && v.entry?.premio > 0) : []).reduce((sum, v) => sum + v.entry.premio, 0);
+  const reto = profile.reto;
+  const retoWon = retoWins(profile.uid).filter(([id]) => {
+    const w = t?.allWeeks?.find((x) => x.id === id);
+    return w && inMonth(w);
+  }).length * (reto?.premio || 0);
+  const retoOpen = !!reto && !(reto.estados || []).includes(-1);
+  const won = goals.won + tourWon + retoWon;
+  // Lo que queda: hasta el premio más alto del mes, el 1.º de esta semana y el reto si aún hay plazas.
+  const c = t?.current;
+  const can = (goals.next ? goals.items.at(-1).prize - goals.won : 0) + (c?.prizes?.[0] || 0) + (retoOpen && reto ? reto.premio : 0);
+  setText('[data-qs-won]', `${formatNumber(won)} USDT`);
+  setText('[data-qs-can]', can ? `${formatNumber(can)} USDT más` : '¡Lo tienes todo!');
+}
+
+// 2. Torneo: camino del 5.º al 1.º, lo que gana si acaba así y lo que le falta.
+function renderTourPrize(t) {
+  quest.t = t;
+  renderQuestSummary();
+  if (!t) return setText('[data-pt-next]', 'No hemos podido cargar el torneo. Inténtalo en unos minutos.');
+  renderTourNews(t);
+  const c = t.current;
+  if (!c) return setText('[data-pt-next]', 'La próxima semana empieza el lunes: todo lo que operes desde ese día cuenta.');
+  const { entry, prizes, currency } = c;
+  const n = prizes.length;
+  const inPrizes = entry?.premio > 0;
+  const belowMin = !!(entry?.puesto && c.minimum && entry.puesto <= n && !inPrizes);
+  setMoney('[data-pt-money]', inPrizes, inPrizes ? entry.premio : prizes[0]);
+
+  let text;
+  if (!entry) text = 'No apareces en el torneo: solo cuentan las cuentas registradas con el enlace de XZ TRADERS.';
+  else if (inPrizes && entry.puesto === 1) text = `Vas 1.º: si acabas así, ganas ${formatNumber(entry.premio)} ${currency}.`;
+  else if (inPrizes) {
+    const above = c.ranked.find((p) => p.puesto === entry.puesto - 1);
+    text = `Vas ${ordinal(entry.puesto)}. Te faltan ${compactUsdt((above?.volumen || 0) - entry.volumen)} para subir al ${ordinal(entry.puesto - 1)} y ganar ${formatNumber(prizes[entry.puesto - 2])} ${currency}.`;
+  } else if (belowMin) text = `Vas ${ordinal(entry.puesto)}, pero para cobrar te faltan ${compactUsdt(c.minimum - entry.volumen)} de volumen (mínimo ${compactUsdt(c.minimum)}).`;
+  else if (!c.minimum && (c.week.total_participantes || 0) < n) text = `Opera futuros esta semana y entras en premios: hasta ${formatNumber(prizes[0])} ${currency}.`;
+  else text = `Te faltan ${compactUsdt(Math.max(c.cutoff ?? 0, c.minimum || 0) - entry.volumen)} para entrar en el Top ${n} y ganar ${formatNumber(prizes.at(-1))} ${currency}.`;
+  setText('[data-pt-next]', text);
+
+  // Camino del último puesto con premio al 1.º: conseguidos hasta tu puesto.
+  const order = prizes.map((prize, i) => ({ place: i + 1, prize })).reverse();
+  const at = inPrizes ? order.findIndex((o) => o.place === entry.puesto) : -1;
+  const need = belowMin ? c.minimum : Math.max(c.cutoff ?? 0, c.minimum || 0);
+  const frac = inPrizes || !entry || !need ? 0 : Math.min(1, entry.volumen / need);
+  renderMilestones(
+    document.querySelector('[data-pt-milestones]'),
+    order.map((o, k) => ({ label: ordinal(o.place), sub: [formatNumber(o.prize), currency], reached: inPrizes && k <= at, next: k === at + 1 })),
+    inPrizes && entry.puesto === 1 ? 100 : milestoneFill(at, n, frac)
+  );
+  setText('[data-pt-pay]', `Termina en ${timeLeft(weekEnd(c.week))}.`);
+}
+
+function initPrizes() {
+  const goHome = () => window.location.replace('/#entrar');
+  if (!session.get()) return goHome();
+  fetchProfile()
+    .then((profile) => {
+      if (!profile) return goHome();
+      renderUid();
+      renderMonthPrize(profile);
+      keepFresh(profile, (fresh) => {
+        renderMonthPrize(fresh);
+        renderReto(fresh);
+        renderQuestSummary();
+      });
+      document.querySelector('[data-dash-loading]').hidden = true;
+      document.querySelector('[data-dash-content]').hidden = false;
+      document.getElementById('top').setAttribute('aria-busy', 'false');
+      return loadTournament(profile.uid)
+        .catch(() => null)
+        .then((t) => {
+          renderTourPrize(t);
+          retoData = t?.reto || null;
+          renderReto(profile);
+          renderQuestSummary();
+        });
+    })
+    .catch(() => {
+      document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
+    });
+}
+
+// Página /torneos/: toda la clasificación del torneo (antes en lbank.xztraders.com)
+// con el diseño de socios: premios y cuenta atrás, tu puesto, podio, buscador,
+// Top 20 y todos los participantes, ganadores anteriores, tu historial y bases.
+const tour = { t: null, view: null, all: false, buttons: [] };
+
+function initTournaments() {
+  const content = document.querySelector('[data-tp-content]');
+  if (!content || !session.get()) return;
+  const loading = document.querySelector('[data-tp-loading]');
+  const fail = () => {
+    loading.querySelector('.dash-state__spinner')?.remove();
+    setText('[data-tp-loading-text]', 'No hemos podido cargar el torneo. Vuelve a intentarlo en unos minutos.');
+  };
+  fetchProfile()
+    .then((profile) => (profile ? loadTournament(profile.uid) : null))
+    .then((t) => {
+      if (!t) return fail();
+      tour.t = t;
+      renderTourHero(t);
+      renderTourNow(t.current);
+      renderTourHow(t);
+      renderTourWeeks(t);
+      renderTourWinners(t);
+      renderTourHistory(t);
+      renderTourRules(t);
+      document.querySelector('[data-tp-search]').addEventListener('input', renderTourList);
+      document.querySelector('[data-tp-all]').addEventListener('click', () => {
+        tour.all = !tour.all;
+        renderTourList();
+        if (!tour.all) document.getElementById('clasificacion').scrollIntoView({ behavior: 'smooth' });
+      });
+      loading.hidden = true;
+      content.hidden = false;
+    })
+    .catch(fail);
+}
+
+// Fechas del torneo. Las semanas van de lunes 00:00 a domingo 23:59 en la
+// hora de LBANK (UTC+8, config.zona_horaria); los ganadores definitivos salen
+// el lunes a la hora de config.cierre_definitivo (09:00 en Madrid).
+const tourZone = (cfg) => Number(cfg.zona_horaria ?? 8) * 3_600_000;
+const dayUtc = (iso) => {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+
+// Semana ISO (id "2026-S44", inicio y fin) de un instante ya pasado a la hora del torneo.
+function isoWeekOf(ms) {
+  const d = new Date(ms);
+  const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const monday = day - ((new Date(day).getUTCDay() || 7) - 1) * 86_400_000;
+  const thursday = new Date(monday + 3 * 86_400_000);
+  const year = thursday.getUTCFullYear();
+  const n = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  return { id: `${year}-S${String(n).padStart(2, '0')}`, inicio: iso(monday), fin: iso(monday + 6 * 86_400_000) };
+}
+
+// Instante de los resultados definitivos de una semana (el lunes siguiente).
+function finalResultsAt(week, cfg) {
+  const c = cfg.cierre_definitivo;
+  if (!c?.hora) return null;
+  const [hh, mm = 0] = String(c.hora).split(':').map(Number);
+  const wall = dayUtc(week.fin) + 86_400_000 + hh * 3_600_000 + mm * 60_000;
+  try {
+    const f = new Intl.DateTimeFormat('en-US', { timeZone: c.zona || 'UTC', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    const offset = (ms) => {
+      const p = {};
+      f.formatToParts(new Date(ms)).forEach((x) => (p[x.type] = Number(x.value)));
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(ms / 60_000) * 60_000;
+    };
+    const t = wall - offset(wall - offset(wall)); // dos pasadas por los cambios de hora
+    return t > weekEnd(week) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+// Qué cuenta la cuenta atrás: hasta el primer torneo, hasta el fin de la
+// semana en curso o, terminada una semana sin cerrar, hasta los resultados.
+function tourMoment(t, now = Date.now()) {
+  const cfg = t.config;
+  const zone = tourZone(cfg);
+  const start = cfg.inicio_torneo ? dayUtc(cfg.inicio_torneo) - zone : 0;
+  if (now < start) return { phase: 'antes', week: isoWeekOf(start + zone), target: start };
+  const week = isoWeekOf(now + zone);
+  const prev = isoWeekOf(now + zone - 7 * 86_400_000);
+  const data = t.allWeeks.find((w) => w.id === prev.id);
+  const pending = !data || (data.estado !== 'finalizada' && !data.prueba);
+  const withPrizes = dayUtc(prev.inicio) - zone >= start;
+  const close = pending && withPrizes ? finalResultsAt(prev, cfg) : null;
+  if (close && now < weekEnd(prev) + 86_400_000) return { phase: 'cierre', week: prev, target: close, next: week };
+  return { phase: 'en_curso', week, target: weekEnd(week) };
+}
+
+// "domingo a las 17:59", en la hora de quien mira la web.
+function localWhen(ms) {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString('es-ES', { weekday: 'long' })} a las ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+const weekNumber = (week) => Number(String(week.id).split('-S')[1]);
+
+// Cabecera: premios, cuenta atrás y datos de la semana.
+function renderTourHero(t) {
+  const cfg = t.config;
+  const prizes = t.current?.prizes || cfg.premios || [];
+  const pot = prizes.reduce((sum, p) => sum + (Number(p) || 0), 0);
+  const minimum = t.current?.minimum || 0;
+  renderTourNews(t);
+  setText(
+    '[data-tp-lead]',
+    minimum
+      ? `Gana quien más volumen en futuros hace en LBANK de lunes a domingo. Para cobrar premio, mínimo ${formatUsdt(minimum)} de volumen en la semana.`
+      : 'Gana quien más volumen en futuros hace en LBANK de lunes a domingo. Sin mínimos: cualquier volumen cuenta.'
+  );
+  setText('[data-tp-n]', String(prizes.length));
+  setText('[data-tp-pot]', `${formatNumber(pot)} ${t.currency}.`);
+  document.querySelector('[data-tp-prizes]').replaceChildren(
+    ...prizes.map((p, i) => {
+      const li = el('li', `tp-prize${i < 3 ? ` tp-prize--${i + 1}` : ''}`);
+      li.append(el('span', 'tp-prize__pos', ordinal(i + 1)), el('strong', 'tp-prize__amount', `${formatNumber(p)} ${t.currency}`));
+      return li;
+    })
+  );
+
+  // Cuenta atrás, cada segundo.
+  const clock = document.querySelector('[data-tp-clock]');
+  const cells = {};
+  clock.querySelectorAll('b[data-u]').forEach((b) => (cells[b.dataset.u] = b));
+  let key = '';
+  const tick = () => {
+    const m = tourMoment(t);
+    const due = m.target <= Date.now();
+    if (`${m.phase} ${m.week.id} ${due}` !== key) {
+      key = `${m.phase} ${m.week.id} ${due}`;
+      const texts = {
+        antes: () => ['El torneo empieza en', `Arranca el ${localWhen(m.target)} (tu hora).`, 'Empieza'],
+        en_curso: () => ['La semana cierra en', `Cierra el ${localWhen(m.target)} (tu hora). Lo que operes después cuenta para la semana siguiente.`, 'En curso'],
+        cierre: () => ['Resultados definitivos en', due ? 'Publicando los ganadores…' : `Ganadores el ${localWhen(m.target)} (tu hora). La semana ${weekNumber(m.next)} ya ha empezado.`, 'Cerrando'],
+      }[m.phase]();
+      setText('[data-tp-clock-label]', texts[0]);
+      setText('[data-tp-clock-when]', texts[1]);
+      setText('[data-tp-eyebrow]', `Torneo semanal · ${texts[2]} · Semana ${weekNumber(m.week)} · ${weekShort(m.week)}`);
+    }
+    let s = Math.max(0, Math.floor((m.target - Date.now()) / 1000));
+    const d = Math.floor(s / 86_400);
+    s -= d * 86_400;
+    const h = Math.floor(s / 3600);
+    s -= h * 3600;
+    const min = Math.floor(s / 60);
+    s -= min * 60;
+    cells.d.textContent = String(d);
+    cells.h.textContent = String(h).padStart(2, '0');
+    cells.m.textContent = String(min).padStart(2, '0');
+    cells.s.textContent = String(s).padStart(2, '0');
+  };
+  tick();
+  setInterval(tick, 1000);
+  clock.hidden = false;
+
+  // Datos de la semana en curso (o la última).
+  const v = t.current || t.last;
+  if (v) {
+    setText('[data-tp-count]', `${formatNumber(v.week.total_participantes || 0)} socios`);
+    setText('[data-tp-volume]', `${formatCompact(v.week.volumen_total || 0)} USDT`);
+    setText('[data-tp-cutoff]', v.cutoff != null ? `${formatCompact(v.cutoff)} USDT` : '¡Hay premios libres!');
+    const winner = t.last?.ranked[0];
+    setText('[data-tp-winner]', winner ? `${winner.uid} · ${formatCompact(winner.volumen)}` : '—');
+    document.querySelector('[data-tp-meta]').hidden = false;
+  }
+}
+
+// "¿Cómo funciona el ranking?"
+function renderTourHow(t) {
+  const cfg = t.config;
+  const v = t.current || t.last;
+  const prizes = v?.prizes || cfg.premios || [];
+  const minimum = t.current?.minimum || 0;
+  const close = t.current ? finalResultsAt(t.current.week, cfg) : null;
+  const steps = [
+    ['Cuenta tu volumen de futuros', `Todo lo que operes en LBANK de lunes a domingo (hora de LBANK, UTC+8). ${minimum ? `Para cobrar premio, mínimo ${formatUsdt(minimum)}.` : 'Sin mínimos.'}`],
+    ['Volumen = margen × apalancamiento', 'Suma al abrir y al cerrar. Ejemplo: 100 USDT a 52x es una posición de 5.200 USDT; abrir y cerrar son 10.400 USDT.'],
+    ['Más volumen, más arriba', `Los ${prizes.length} primeros cobran ${prizes.map((p) => formatNumber(p)).join(' / ')} ${t.currency}.`],
+    [`Se actualiza ${everyHours(cfg)}`, `Con los datos oficiales de LBANK. Los ganadores definitivos salen el ${close ? `${localWhen(close)} (tu hora)` : 'lunes'}.`],
+  ];
+  document.querySelector('[data-tp-how]').replaceChildren(
+    ...steps.map(([title, text]) => {
+      const li = el('li');
+      li.append(el('strong', '', title), el('span', '', text));
+      return li;
+    })
+  );
+}
+
+// Tarjeta "Esta semana".
+function renderTourNow(v) {
+  const card = document.querySelector('[data-tp-now]');
+  if (!v) {
+    setText('[data-tp-now-title]', 'La próxima semana empieza el lunes');
+    setText('[data-tp-now-text]', 'Mientras tanto, mira abajo el resultado de la semana pasada.');
+    return;
+  }
+  const sum = tournamentSummary(v);
+  const gap = tournamentGap(v);
+  setText('[data-tp-now-pos]', position(v));
+  card.querySelector('[data-tp-now-pos]').classList.toggle('is-empty', !v.entry?.puesto);
+  setText('[data-tp-now-of]', ofTotal(v));
+  setText('[data-tp-now-title]', sum.title);
+  // Con puesto o sin él, los recuadros ya dicen lo que falta: el texto solo si aporta algo.
+  const belowMinimum = !!(v.minimum && v.entry?.puesto && v.entry.puesto <= v.prizes.length && !(v.entry.premio > 0));
+  setText('[data-tp-now-text]', !v.entry || v.entry.premio > 0 || !v.week.total_participantes || belowMinimum ? sum.text : '');
+  setText('[data-tp-now-volume]', v.entry ? formatUsdt(v.entry.volumen) : '—');
+  setText('[data-tp-now-gap-label]', gap.label);
+  setText('[data-tp-now-gap]', gap.value);
+  // Lo que ganaría si la semana acabara ahora; fuera de premios, lo que da el Top 5.
+  const inPrizes = v.entry?.premio > 0;
+  setText('[data-tp-now-prize-label]', inPrizes ? `Ganas si acabas ${ordinal(v.entry.puesto)}` : belowMinimum ? `Si llegas a ${formatCompact(v.minimum)}` : `Si entras en el Top ${v.prizes.length}`);
+  setText('[data-tp-now-prize]', inPrizes ? `${v.entry.premio} ${v.currency}` : belowMinimum ? `${v.prizes[v.entry.puesto - 1]} ${v.currency}` : `${v.prizes.at(-1)}–${v.prizes[0]} ${v.currency}`);
+  card.classList.toggle('is-prize', inPrizes);
+}
+
+// Pestañas por semana. Por defecto la actual; si aún no tiene volumen, la pasada.
+function renderTourWeeks(t) {
+  const initial = t.current?.ranked.length ? t.current : t.last || t.views[0];
+  tour.buttons = t.views.map((v) => {
+    const button = el('button', 'ranking-weeks__tab', v.live ? `Esta semana · ${weekShort(v.week)}` : weekShort(v.week));
+    button.type = 'button';
+    button.setAttribute('role', 'tab');
+    button.addEventListener('click', () => selectTourWeek(v));
+    return button;
+  });
+  document.querySelector('[data-tp-weeks]').replaceChildren(...tour.buttons);
+  selectTourWeek(initial);
+}
+
+function selectTourWeek(v) {
+  tour.view = v;
+  tour.all = false;
+  document.querySelector('[data-tp-search]').value = '';
+  tour.buttons.forEach((b, i) => b.setAttribute('aria-selected', String(tour.t.views[i] === v)));
+  renderTourWeek();
+}
+
+// Estado de la semana, aviso de actualización y podio.
+function renderTourWeek() {
+  const v = tour.view;
+  const cfg = tour.t.config;
+  const status = document.querySelector('[data-tp-status]');
+  status.textContent = v.live ? 'Clasificación provisional' : 'Ganadores';
+  status.classList.toggle('chip--ok', !v.live);
+
+  // Semana terminada pero sin cerrar: ya no se actualiza, se esperan los resultados.
+  const updated = v.week.actualizado ? new Date(v.week.actualizado) : null;
+  const close = v.live && Date.now() > weekEnd(v.week) ? finalResultsAt(v.week, cfg) : null;
+  const pending = close && (Date.now() < close ? `ganadores el ${localWhen(close)} (tu hora)` : 'publicando los ganadores…');
+  setText(
+    '[data-tp-update-title]',
+    !v.live ? 'Resultados definitivos: semana cerrada.' : pending ? `Semana terminada: ${pending}.` : `La clasificación se actualiza ${everyHours(cfg)}.`
+  );
+  setText(
+    '[data-tp-update-detail]',
+    updated
+      ? `Última actualización: ${updated.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })} a las ${updated.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} (tu hora).`
+      : ''
+  );
+  document.querySelector('[data-tp-update]').classList.toggle('is-closed', !v.live);
+
+  // Podio: 2.º, 1.º y 3.º.
+  const at = (n) => v.ranked.find((p) => p.puesto === n);
+  document.querySelector('[data-tp-podium]').replaceChildren(
+    ...[2, 1, 3].map((n) => {
+      const p = at(n);
+      const mine = p && p === v.entry;
+      const card = el('div', `tp-podium__place tp-podium__place--${n}${mine ? ' is-you' : ''}${p ? '' : ' is-empty'}`);
+      card.append(
+        el('span', 'tp-podium__pos', ordinal(n)),
+        el('strong', 'tp-podium__uid', p ? (mine ? `Tú · ${p.uid}` : p.uid) : 'Por decidir'),
+        el('span', 'tp-podium__vol', p ? `${formatCompact(p.volumen)} USDT` : '—')
+      );
+      if (p?.premio > 0) card.append(el('span', 'tp-podium__prize', `${formatNumber(p.premio)} ${v.currency}`));
+      return card;
+    })
+  );
+  renderTourList();
+}
+
+// El UID se publica como "LBA***4090": vale escribir el UID completo (o a
+// medias) o el final que se ve.
+function uidMatches(uid, q) {
+  const [start, end] = String(uid).toUpperCase().split(/\*+/);
+  if (end === undefined) return start.includes(q);
+  if (start.startsWith(q) || end.includes(q)) return true;
+  // Ya completo (los UID "LBA" + 7 tienen 10 caracteres), también debe acabar igual.
+  const complete = q.length >= (/^[A-Z]{3}$/.test(start) ? 10 : start.length + 3 + end.length);
+  return q.startsWith(start) && (!complete || q.endsWith(end));
+}
+
+// Lista: del 4.º al 20.º (o todos), tu fila si va más abajo, y el buscador.
+function renderTourList() {
+  const v = tour.view;
+  const visible = tour.t.config.puestos_visibles || 20;
+  const list = document.querySelector('[data-tp-ranking]');
+  const empty = document.querySelector('[data-tp-empty]');
+  const hint = document.querySelector('[data-tp-hint]');
+  const more = document.querySelector('[data-tp-all]');
+  const q = document.querySelector('[data-tp-search]').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const noVolume = v.week.participantes.filter((p) => !p.puesto);
+  const row = (p) => rankingRow(p, v, p === v.entry);
+  const show = (rows, message = '') => {
+    list.replaceChildren(...rows);
+    list.hidden = !rows.length;
+    empty.textContent = message;
+    empty.hidden = !!rows.length || !message;
+  };
+  hint.hidden = true;
+
+  if (q) {
+    const found = v.week.participantes.filter((p) => uidMatches(p.uid, q));
+    show(found.map(row), 'Ese UID no aparece en el torneo. Solo entran las cuentas registradas con el enlace de XZ TRADERS que operan futuros en LBANK.');
+    // Un solo resultado fuera de premios en la semana en curso: cuánto le falta.
+    if (found.length === 1 && v.live && !(found[0].premio > 0)) {
+      const p = found[0];
+      const where = p.puesto ? `Va ${ordinal(p.puesto)} de ${formatNumber(v.ranked.length)}.` : 'Aún no tiene volumen esta semana.';
+      hint.textContent =
+        v.cutoff == null
+          ? `${where} Quedan premios libres: con cualquier volumen entra en premios.`
+          : `${where} Le faltan ${formatUsdt(Math.max(1, Math.ceil(v.cutoff - (p.volumen || 0))))} para entrar en premios.`;
+      hint.hidden = false;
+    }
+    more.hidden = true;
+    return;
+  }
+
+  if (!v.ranked.length) {
+    show([], v.live ? 'Aún no hay volumen esta semana. LBANK publica el volumen de cada día al día siguiente: la primera clasificación sale en la próxima actualización.' : 'Nadie operó esa semana.');
+  } else {
+    const rows = v.ranked.filter((p) => p.puesto > 3 && (tour.all || p.puesto <= visible)).map(row);
+    const mine = v.entry?.puesto || 0;
+    if (!tour.all && v.entry && (mine > visible || !mine)) rows.push(el('li', 'ranking__gap', '…'), row(v.entry));
+    if (tour.all && noVolume.length) rows.push(el('li', 'ranking__sep', `Sin volumen esta semana (${formatNumber(noVolume.length)})`), ...noVolume.map(row));
+    show(rows);
+  }
+  more.hidden = v.ranked.length <= visible && !noVolume.length;
+  more.textContent = tour.all ? `Ver solo el Top ${visible}` : `Ver todos los participantes (${formatNumber(v.week.participantes.length)})`;
+}
+
+// Ganadores de las semanas cerradas: al pulsar, su clasificación.
+function renderTourWinners(t) {
+  const weeks = t.finished.filter((v) => v.ranked.length);
+  document.querySelector('[data-tp-winners-sec]').hidden = !weeks.length;
+  document.querySelector('[data-tp-winners]').replaceChildren(
+    ...weeks.map((v) => {
+      const w = v.ranked[0];
+      const li = el('li');
+      const button = el('button', `history__item tp-winner${w === v.entry ? ' is-prize' : ''}`);
+      button.type = 'button';
+      button.append(
+        el('span', 'history__week', `Semana ${weekNumber(v.week)} · ${weekShort(v.week)}`),
+        el('strong', 'history__pos', w === v.entry ? `1.º · Tú (${w.uid})` : `1.º · ${w.uid}`),
+        el('span', 'history__vol', `${formatCompact(w.volumen)} USDT`),
+        el('span', 'chip chip--ok', `${formatNumber(w.premio)} ${v.currency}`)
+      );
+      button.addEventListener('click', () => {
+        selectTourWeek(v);
+        document.getElementById('clasificacion').scrollIntoView({ behavior: 'smooth' });
+      });
+      li.append(button);
+      return li;
+    })
+  );
+}
+
+function rankingRow(p, v, isYou) {
+  const prized = p.premio > 0;
+  const row = el('li', `ranking__row${prized ? ' is-prize' : ''}${isYou ? ' is-you' : ''}`);
+  const pos = el('span', `ranking__pos${p.puesto && p.puesto <= 3 ? ` ranking__pos--${p.puesto}` : ''}`, p.puesto ? ordinal(p.puesto) : '—');
+  const who = el('span', 'ranking__uid');
+  if (isYou) who.append(el('strong', '', 'Tú '), document.createTextNode(p.puesto ? p.uid : `${p.uid} · sin volumen`));
+  else who.textContent = p.uid;
+  row.append(
+    pos,
+    who,
+    el('span', 'ranking__vol', p.puesto ? formatUsdt(p.volumen) : '—'),
+    prized
+      ? el('span', 'ranking__prize', `${p.premio} ${v.currency}`)
+      : v.minimum && p.puesto && p.puesto <= v.prizes.length
+        ? el('span', 'ranking__prize ranking__prize--min', `Mín. ${formatCompact(v.minimum)}`)
+        : el('span', 'ranking__prize', '—')
+  );
+  return row;
+}
+
+// Historial: semanas terminadas con tu puesto y premio.
+function renderTourHistory(t) {
+  const list = document.querySelector('[data-tp-history]');
+  setText('[data-tp-won]', `${formatNumber(t.won)} ${t.currency}`);
+  if (!t.finished.length) {
+    list.replaceChildren(el('li', 'history__empty', 'Aún no hay semanas terminadas.'));
+    return;
+  }
+  list.replaceChildren(
+    ...t.finished.map((v) => {
+      const prized = v.entry?.premio > 0;
+      const item = el('li', `history__item${prized ? ' is-prize' : ''}`);
+      const result = !v.entry ? 'No apareces' : v.entry.puesto ? `${ordinal(v.entry.puesto)} ${ofTotal(v)}` : 'Sin operar';
+      item.append(
+        el('span', 'history__week', weekShort(v.week)),
+        el('strong', 'history__pos', result),
+        el('span', 'history__vol', v.entry?.puesto ? formatUsdt(v.entry.volumen) : '—'),
+        el('span', `chip${prized ? ' chip--ok' : ''}`, prized ? `+${v.entry.premio} ${v.currency}` : 'Sin premio')
+      );
+      return item;
+    })
+  );
+}
+
+// Bases del torneo.
+function renderTourRules(t) {
+  const cfg = t.config;
+  const v = t.current || t.last;
+  const list = (ps) => ps.map((p, i) => `${ordinal(i + 1)} ${formatNumber(p)} ${t.currency}`).join(' · ');
+  const prizes = list(v?.prizes || cfg.premios || []);
+  const minimum = t.current?.minimum || 0;
+  const news = upcomingPrizes(t);
+  const rules = [
+    ['¿Quién participa?', 'Los socios de XZ TRADERS: cuentas de LBANK registradas con el enlace de XZ TRADERS. Cada uno compite con su UID.'],
+    [
+      '¿Qué cuenta?',
+      `Solo el volumen de futuros en LBANK, de lunes 00:00 a domingo 23:59 (hora de LBANK, UTC+8). Gana quien más volumen hace${minimum ? `; para cobrar premio hace falta un mínimo de ${formatUsdt(minimum)} en la semana (si un puesto con premio no llega, ese premio queda desierto)` : ', sin mínimos'}. Si hay empate, se respeta el orden de los datos de LBANK. La clasificación se actualiza ${everyHours(cfg)}.`,
+    ],
+    ['¿Cómo se calcula el volumen?', 'Es el tamaño total de tus operaciones de futuros (margen × apalancamiento), al abrir y al cerrar. El apalancamiento multiplica también las pérdidas: opera solo con lo que puedas permitirte perder.'],
+    ['Premios y pago', `${prizes}.${news ? ` Desde el ${news.start} (semana ${news.week}): ${list(news.prizes)}${news.minimum ? `, con un mínimo de ${formatUsdt(news.minimum)} de volumen para cobrar` : ''}.` : ''} Cada lunes se publica la clasificación definitiva y el premio llega a la cuenta de LBANK del ganador${cfg.dias_pago_premios ? ` en un máximo de ${cfg.dias_pago_premios} días` : ''}.`],
+    ['Juego limpio', 'Wash trading, autooperación, varias cuentas o cualquier manipulación del volumen supone la descalificación. La organización puede revisar los resultados antes de pagar y cambiar las bases avisando antes de la semana afectada.'],
+  ];
+  document.querySelector('[data-tp-rules]').replaceChildren(
+    ...rules.map(([title, text]) => {
+      const details = el('details');
+      const summary = el('summary', '', title);
+      summary.append(icon('i-plus'));
+      details.append(summary, el('p', '', text));
+      return details;
+    })
+  );
+}
+
+// Página /panel/: necesita sesión; si no hay, vuelve a la portada.
+function initDashboard() {
+  const token = session.get();
+  const goHome = () => window.location.replace('/#entrar');
+  if (!token) return goHome();
+
+  let uid = null;
+  const loading = document.querySelector('[data-dash-loading]');
+
+  fetch(API.me, { headers: { Authorization: `Bearer ${token}` } })
+    .then((r) => r.json())
+    .then((data) => {
+      if (data?.ok && data.profile) {
+        uid = data.profile.uid;
+        renderDashboard(data.profile);
+        keepFresh(data.profile, (fresh) => {
+          renderDashboard(fresh);
+          renderCommunity(home.tournament);
+        });
+        loadTournament(uid)
+          .then((t) => {
+            home.tournament = t;
+            renderHub();
+                      renderCommunity(t);
+          })
+          .catch(() => {});
+      } else {
+        session.clear();
+        goHome();
+      }
+    })
+    .catch(() => {
+      loading.replaceChildren(loginErrorBox('unavailable'));
+    });
+
+
+}
+
 function initYear() {
   const year = document.getElementById('year');
   if (year) year.textContent = new Date().getFullYear();
 }
 
-// Fecha de alta de la tarjeta VIP: el mes y año en que se visita la web (ej. 10 · 2026).
+// Mes de la tarjeta de socio: el mes y año en que se visita la web (ej. 10 · 2026).
 function initVipDate() {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -205,11 +3368,584 @@ function initVipDate() {
   });
 }
 
+/* ==========================================================================
+   Academia: módulos con clases en vídeo (YouTube, sin cookies). La lista llega
+   de /api/academia solo con sesión. Las clases vistas se guardan en este
+   navegador, por UID.
+   ========================================================================== */
+const ac = { modules: [], lessons: [], current: null, seen: new Set() };
+const acKey = () => `xz_academia:${sessionUid()}`;
+
+function acLoad() {
+  try {
+    const data = JSON.parse(localStorage.getItem(acKey()) || '{}');
+    ac.seen = new Set(Array.isArray(data.vistas) ? data.vistas : []);
+    return typeof data.ultima === 'string' ? data.ultima : null;
+  } catch {
+    return null;
+  }
+}
+
+function acSave() {
+  try {
+    localStorage.setItem(acKey(), JSON.stringify({ vistas: [...ac.seen], ultima: ac.current?.id || null }));
+  } catch {}
+}
+
+// Miniatura con botón de play; el vídeo se carga al pulsar (la página va más ligera).
+function acPlayer(lesson, autoplay) {
+  const box = document.querySelector('[data-ac-player]');
+  box.replaceChildren();
+  if (autoplay) {
+    const frame = document.createElement('iframe');
+    frame.src = `https://www.youtube-nocookie.com/embed/${lesson.youtube}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+    frame.title = lesson.titulo;
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    box.append(frame);
+    return;
+  }
+  const play = el('button', 'ac__poster');
+  play.type = 'button';
+  play.setAttribute('aria-label', `Ver la clase: ${lesson.titulo}`);
+  const img = el('img');
+  img.src = `https://i.ytimg.com/vi/${lesson.youtube}/hqdefault.jpg`;
+  img.alt = '';
+  img.loading = 'lazy';
+  const btn = el('span', 'ac__play');
+  btn.append(icon('i-play'));
+  play.append(img, btn);
+  play.addEventListener('click', () => acPlayer(lesson, true));
+  box.append(play);
+}
+
+function acRender() {
+  const lesson = ac.current;
+  const index = ac.lessons.indexOf(lesson);
+  setText('[data-ac-module]', `${lesson.modulo} · Clase ${lesson.numero} de ${lesson.total}${lesson.duracion ? ` · ${lesson.duracion}` : ''}`);
+  setText('[data-ac-title]', lesson.titulo);
+  setText('[data-ac-text]', lesson.descripcion);
+  const seen = ac.seen.has(lesson.id);
+  const done = document.querySelector('[data-ac-done]');
+  done.setAttribute('aria-pressed', String(seen));
+  done.classList.toggle('is-on', seen);
+  done.querySelector('span').textContent = seen ? 'Vista' : 'Marcar como vista';
+  const next = document.querySelector('[data-ac-next]');
+  next.hidden = index === ac.lessons.length - 1;
+
+  const total = ac.lessons.length;
+  const count = ac.lessons.filter((l) => ac.seen.has(l.id)).length;
+  setText('[data-ac-count]', `${count} de ${total}`);
+  document.querySelector('[data-ac-bar]').style.width = `${total ? (count / total) * 100 : 0}%`;
+
+  const list = document.querySelector('[data-ac-modules]');
+  list.replaceChildren();
+  for (const mod of ac.modules) {
+    const box = el('section', 'ac-mod');
+    const head = el('header', 'ac-mod__head');
+    const seenHere = mod.clases.filter((c) => ac.seen.has(c.id)).length;
+    head.append(el('h3', '', mod.titulo), el('span', seenHere === mod.clases.length ? 'is-done' : '', `${seenHere}/${mod.clases.length}`));
+    box.append(head);
+    if (mod.descripcion) box.append(el('p', 'ac-mod__text', mod.descripcion));
+    const ol = el('ol', 'ac-mod__list');
+    mod.clases.forEach((c, i) => {
+      const item = ac.lessons.find((l) => l.id === c.id);
+      const li = el('li');
+      const b = el('button', `ac-lesson${ac.seen.has(c.id) ? ' is-seen' : ''}`);
+      b.type = 'button';
+      if (item === lesson) b.setAttribute('aria-current', 'true');
+      const mark = el('span', 'ac-lesson__num', ac.seen.has(c.id) ? '' : String(i + 1));
+      if (ac.seen.has(c.id)) mark.append(icon('i-check'));
+      const name = el('span', 'ac-lesson__name', c.titulo);
+      b.append(mark, name);
+      if (c.duracion) b.append(el('small', 'ac-lesson__time', c.duracion));
+      b.addEventListener('click', () => acOpen(item, { scroll: true }));
+      li.append(b);
+      ol.append(li);
+    });
+    box.append(ol);
+    list.append(box);
+  }
+}
+
+function acOpen(lesson, { scroll = false, autoplay = false } = {}) {
+  ac.current = lesson;
+  acSave();
+  acPlayer(lesson, autoplay);
+  acRender();
+  if (scroll && window.matchMedia('(max-width: 1020px)').matches) document.querySelector('[data-ac-player]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function initAcademia() {
+  const msg = document.querySelector('[data-ac-msg]');
+  if (!msg || !session.get()) return;
+  let modules;
+  try {
+    const res = await fetch(API.academia, { headers: { Authorization: `Bearer ${session.get()}` } });
+    const body = await res.json();
+    if (body.code === 'no_session') return logout();
+    if (!body.ok) throw new Error(body.code);
+    modules = body.modulos;
+  } catch (err) {
+    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear la academia.` : 'No hemos podido cargar la academia. Inténtalo en unos minutos.';
+    return;
+  }
+  msg.hidden = true;
+  if (!modules.length) {
+    document.querySelector('[data-ac-empty]').hidden = false;
+    return;
+  }
+  ac.modules = modules;
+  ac.lessons = modules.flatMap((m) => m.clases.map((c, i) => ({ ...c, modulo: m.titulo, numero: i + 1, total: m.clases.length })));
+  const last = acLoad();
+  const start = ac.lessons.find((l) => l.id === last) || ac.lessons.find((l) => !ac.seen.has(l.id)) || ac.lessons[0];
+  document.querySelector('[data-ac]').hidden = false;
+
+  document.querySelector('[data-ac-done]').addEventListener('click', () => {
+    const id = ac.current.id;
+    if (ac.seen.has(id)) ac.seen.delete(id);
+    else ac.seen.add(id);
+    acSave();
+    acRender();
+  });
+  // Siguiente: da la clase actual por vista y abre la siguiente.
+  document.querySelector('[data-ac-next]').addEventListener('click', () => {
+    const next = ac.lessons[ac.lessons.indexOf(ac.current) + 1];
+    if (!next) return;
+    ac.seen.add(ac.current.id);
+    acOpen(next, { scroll: true, autoplay: true });
+  });
+  acOpen(start);
+}
+
+/* ==========================================================================
+   Pestaña Gráfico (/socios/tradingview/), con dos modos:
+   - XZ Scalping (por defecto, en 1 minuto): velas e indicador «XZ TRADERS
+     Scalping 1m/5m» calculados en la API (/api/mercado/scalping: la lógica no
+     está en la web), pintados con TradingView Lightweight Charts
+     (assets/vendor): banda EMA 9/21, cruces, zonas TP/SL de las últimas 5
+     operaciones con su resultado y la operación abierta. Se actualiza cada 15 s
+     (1m) o 30 s (5m) mientras la pestaña está a la vista.
+   - TradingView: el gráfico oficial («Advanced Chart») en un iframe de
+     tradingview-widget.com, con los futuros perpetuos de LBANK. Sin el script
+     de TradingView en la página, así no puede leer la sesión del socio.
+   La moneda y la temporalidad de TradingView se guardan en el navegador; el
+   modo XZ Scalping en 1 minuto es siempre el de entrada.
+   ========================================================================== */
+const TV_KEY = 'xz_tv';
+const TV_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
+const TV_INTERVALS = ['1', '5', '15', '60', '240', 'D'];
+const XZ_TFS = ['1', '5'];
+const XZ_REFRESH = { 1: 15_000, 5: 30_000 };
+const XZ_DECIMALS = { BTC: 1, ETH: 2, SOL: 2, XRP: 4, DOGE: 5 };
+const XZ_UP = '#00C853';
+const XZ_DOWN = '#FF1744';
+const XZ_BG = '#08080b';
+
+function tvUrl({ coin, interval }) {
+  let timezone = 'Europe/Madrid';
+  try {
+    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone;
+  } catch {}
+  const config = {
+    autosize: true,
+    symbol: `${IS_BINGX ? 'BINGX' : 'LBANK'}:${coin}USDT.P`,
+    interval,
+    timezone,
+    theme: 'dark',
+    style: '1',
+    locale: 'es',
+    backgroundColor: 'rgba(8, 8, 11, 1)',
+    gridColor: 'rgba(255, 255, 255, 0.04)',
+    allow_symbol_change: true,
+    hide_side_toolbar: false,
+    withdateranges: true,
+    save_image: true,
+    calendar: false,
+    support_host: 'https://www.tradingview.com',
+  };
+  return `https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=es#${encodeURIComponent(JSON.stringify(config))}`;
+}
+
+// Lo que dibuja el indicador encima de las velas: la banda entre las EMAs y las
+// zonas TP/SL (detrás de las velas); los cruces y el ✓ / ✗ (delante).
+class XzPrimitive {
+  constructor() {
+    this.d = null;
+    this.views = [
+      { zOrder: () => 'bottom', renderer: () => ({ draw: (target) => this.drawBack(target) }) },
+      { zOrder: () => 'top', renderer: () => ({ draw: (target) => this.drawTop(target) }) },
+    ];
+  }
+
+  attached({ chart, series, requestUpdate }) {
+    this.chart = chart;
+    this.series = series;
+    this.requestUpdate = requestUpdate;
+  }
+
+  detached() {
+    this.chart = null;
+  }
+
+  paneViews() {
+    return this.views;
+  }
+
+  set(d) {
+    this.d = d;
+    this.requestUpdate?.();
+  }
+
+  x(i) {
+    return this.chart.timeScale().logicalToCoordinate(i);
+  }
+
+  y(price) {
+    return this.series.priceToCoordinate(price);
+  }
+
+  visible() {
+    const range = this.chart?.timeScale().getVisibleLogicalRange();
+    if (!this.d || !range) return null;
+    return { from: Math.max(0, Math.floor(range.from) - 2), to: Math.min(this.d.n - 1, Math.ceil(range.to) + 2) };
+  }
+
+  drawBack(target) {
+    const v = this.visible();
+    if (!v) return;
+    const { emaR, emaL, ops } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      // Banda EMA
+      const top = [];
+      const bottom = [];
+      for (let i = v.from; i <= v.to; i++) {
+        if (emaR[i] == null || emaL[i] == null) continue;
+        const x = this.x(i);
+        const a = this.y(emaR[i]);
+        const b = this.y(emaL[i]);
+        if (x === null || a === null || b === null) continue;
+        top.push([x, a]);
+        bottom.push([x, b]);
+      }
+      if (top.length > 1) {
+        ctx.beginPath();
+        top.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        for (let k = bottom.length - 1; k >= 0; k--) ctx.lineTo(bottom[k][0], bottom[k][1]);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(150, 150, 160, 0.1)';
+        ctx.fill();
+      }
+      // Zonas TP / SL (como la herramienta de posición)
+      for (const op of ops) {
+        const x1 = this.x(op.i0);
+        const x2 = this.x(op.i1);
+        const yE = this.y(op.entrada);
+        const yTP = this.y(op.tp);
+        const ySL = this.y(op.sl);
+        if ([x1, x2, yE, yTP, ySL].includes(null)) continue;
+        for (const [yy, fill, line] of [
+          [yTP, 'rgba(0, 200, 83, 0.15)', 'rgba(0, 200, 83, 0.45)'],
+          [ySL, 'rgba(255, 23, 68, 0.15)', 'rgba(255, 23, 68, 0.45)'],
+        ]) {
+          const yTop = Math.min(yE, yy);
+          const h = Math.abs(yE - yy);
+          ctx.fillStyle = fill;
+          ctx.fillRect(x1, yTop, Math.max(2, x2 - x1), h);
+          ctx.strokeStyle = line;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x1 + 0.5, yTop + 0.5, Math.max(2, x2 - x1) - 1, h - 1);
+        }
+      }
+    });
+  }
+
+  drawTop(target) {
+    const v = this.visible();
+    if (!v) return;
+    const { cruces, ops } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const diamond = (cx, cy, r, color) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      for (const c of cruces) {
+        if (c.i < v.from || c.i > v.to) continue;
+        const x = this.x(c.i);
+        const y = this.y(c.precio);
+        if (x === null || y === null) continue;
+        diamond(x, y, 6.5, XZ_BG); // borde del color del fondo
+        diamond(x, y, 4.5, c.alcista ? XZ_UP : XZ_DOWN);
+      }
+      ctx.font = '700 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      for (const op of ops) {
+        if (!op.resultado || op.iRes === null) continue;
+        const x = this.x(op.iRes);
+        const y = this.y(op.maxResultado);
+        if (x === null || y === null) continue;
+        ctx.fillStyle = op.resultado === 'tp' ? XZ_UP : XZ_DOWN;
+        ctx.fillText(op.resultado === 'tp' ? '✓' : '✗', x, y - 6);
+      }
+    });
+  }
+}
+
+const xz = { chart: null, candles: null, emaR: null, emaL: null, prim: null, key: '', seq: 0, timer: null, active: false, state: null };
+
+function xzCreate(box) {
+  const L = window.LightweightCharts;
+  if (!L) return false;
+  const grid = 'rgba(255, 255, 255, 0.04)';
+  xz.chart = L.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: XZ_BG }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true, secondsVisible: false, rightOffset: 8 },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    localization: { locale: 'es-ES', priceFormatter: (price) => xzPrice(price, xz.state?.coin) },
+  });
+  xz.candles = xz.chart.addSeries(L.CandlestickSeries, { upColor: '#22c98a', downColor: '#f05252', borderVisible: false, wickUpColor: '#22c98a', wickDownColor: '#f05252' });
+  const line = { lineWidth: 1, lineStyle: L.LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+  xz.emaR = xz.chart.addSeries(L.LineSeries, { ...line, color: '#ffffff' });
+  xz.emaL = xz.chart.addSeries(L.LineSeries, { ...line, color: '#F5C542' });
+  xz.prim = new XzPrimitive();
+  xz.candles.attachPrimitive(xz.prim);
+  return true;
+}
+
+// La hora en la del navegador: Lightweight Charts pinta los tiempos en UTC.
+const xzLocal = (sec) => sec - new Date(sec * 1000).getTimezoneOffset() * 60;
+
+function xzPrice(n, coin) {
+  const d = XZ_DECIMALS[coin] ?? 2;
+  return new Intl.NumberFormat('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+}
+
+function xzReset() {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  const left = 1440 - (h * 60 + m);
+  return `${Math.floor(left / 60)} h ${left % 60} min`;
+}
+
+function xzRender(d, fresh) {
+  const coin = d.coin;
+  const tfSec = d.tf === '5' ? 300 : 60;
+  const bars = d.velas.map(([t, o, h, l, c]) => ({ time: xzLocal(t), open: o, high: h, low: l, close: c }));
+  const first = d.velas[0][0];
+  const index = (t) => Math.round((t - first) / tfSec);
+  const dec = XZ_DECIMALS[coin] ?? 2;
+  xz.candles.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
+  xz.candles.setData(bars);
+  const lineData = (values) => values.map((v, i) => (v === null ? { time: bars[i].time } : { time: bars[i].time, value: v }));
+  xz.emaR.setData(lineData(d.emaR));
+  xz.emaL.setData(lineData(d.emaL));
+  xz.prim.set({
+    n: bars.length,
+    emaR: d.emaR,
+    emaL: d.emaL,
+    cruces: d.cruces.map((c) => ({ ...c, i: index(c.t) })),
+    ops: d.ops.map((o) => ({ ...o, i0: index(o.desde), i1: index(o.hasta), iRes: o.tResultado === null ? null : index(o.tResultado) })),
+  });
+  if (fresh) xz.chart.timeScale().setVisibleLogicalRange({ from: bars.length - 140, to: bars.length + 6 });
+
+  // Resumen, como la tabla del indicador
+  setText('[data-xz-modo]', d.modo === 'reversion' ? 'Reversión (S-D)' : 'Tendencia (L-V)');
+  const op = document.querySelector('[data-xz-op]');
+  op.textContent = d.abierta ? `${d.abierta.dir === 1 ? 'COMPRA' : 'VENTA'} ${xzPrice(d.abierta.entrada, coin)} → TP ${xzPrice(d.abierta.tp, coin)} / SL ${xzPrice(d.abierta.sl, coin)}` : '—';
+  op.className = d.abierta ? (d.abierta.dir === 1 ? 'is-up' : 'is-down') : '';
+  setText('[data-xz-hoy]', `Ops: L${d.stats.hoy.largos}/S${d.stats.hoy.cortos}`);
+  setText('[data-xz-hist-label]', `Últimas ${d.horas} h`);
+  setText('[data-xz-hist]', `Ops: L${d.stats.total.largos}/S${d.stats.total.cortos}`);
+  setText('[data-xz-cfg]', `${d.config.apal}x · TP +${d.config.roeTP}% / SL −${d.config.roeSL}% ROE`);
+  setText('[data-xz-reset]', xzReset());
+}
+
+async function xzLoad() {
+  clearTimeout(xz.timer);
+  if (!xz.active) return;
+  const { coin, xzTf } = xz.state;
+  const key = `${coin}:${xzTf}`;
+  const fresh = key !== xz.key;
+  const msg = document.querySelector('[data-xz-msg]');
+  const seq = ++xz.seq;
+  if (fresh) {
+    msg.hidden = false;
+    msg.textContent = 'Cargando el gráfico…';
+  }
+  try {
+    const res = await fetch(`${API.scalping}?moneda=${coin}&tf=${xzTf}`, { headers: { Authorization: `Bearer ${session.get()}` } });
+    const body = await res.json();
+    if (seq !== xz.seq || !xz.active) return; // llegó tarde: ya se pidió otra cosa
+    if (body.code === 'no_session') return logout();
+    if (!body.ok) throw new Error(body.code);
+    xzRender(body.scalping, fresh);
+    xz.key = key;
+    msg.hidden = true;
+  } catch (err) {
+    if (seq !== xz.seq) return;
+    if (fresh || err.message === 'no_deposit') {
+      msg.hidden = false;
+      msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear el gráfico.` : 'No hemos podido cargar el gráfico. Lo volvemos a intentar en unos segundos.';
+    }
+  }
+  if (xz.active && !document.hidden) xz.timer = setTimeout(xzLoad, XZ_REFRESH[xzTf]);
+}
+
+function initTradingView() {
+  const chart = document.querySelector('[data-tv-chart]');
+  if (!chart || !session.get()) return;
+  const state = { mode: 'xz', coin: 'BTC', interval: '1', xzTf: '1' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(TV_KEY) || '{}');
+    if (TV_COINS.includes(saved.coin)) state.coin = saved.coin;
+    if (TV_INTERVALS.includes(saved.interval)) state.interval = saved.interval;
+  } catch {}
+  xz.state = state;
+  const frameBox = document.querySelector('[data-tv-frame]');
+  const xzBox = document.querySelector('[data-xz-chart]');
+  const msg = document.querySelector('[data-xz-msg]');
+
+  // Un iframe nuevo en cada cambio: el widget solo lee la configuración al cargar
+  // (cambiar solo el «#…» de la dirección no lo recarga).
+  const loadTv = () => {
+    const frame = document.createElement('iframe');
+    frame.title = 'Gráfico de TradingView';
+    frame.allow = 'fullscreen; clipboard-write';
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.src = tvUrl(state);
+    frameBox.replaceChildren(frame);
+  };
+
+  const apply = ({ reloadTv = false } = {}) => {
+    const isXz = state.mode === 'xz';
+    const interval = isXz ? state.xzTf : state.interval;
+    document.querySelectorAll('[data-tv-mode]').forEach((b) => b.classList.toggle('is-on', b.dataset.tvMode === state.mode));
+    document.querySelectorAll('[data-tv-coin]').forEach((b) => b.classList.toggle('is-on', b.dataset.tvCoin === state.coin));
+    document.querySelectorAll('[data-tv-interval]').forEach((b) => {
+      b.classList.toggle('is-on', b.dataset.tvInterval === interval);
+      b.hidden = isXz && 'tvOnly' in b.dataset;
+    });
+    document.querySelectorAll('[data-xz-info], [data-xz-legend]').forEach((n) => (n.hidden = !isXz));
+    xzBox.hidden = !isXz;
+    frameBox.hidden = isXz;
+    try {
+      localStorage.setItem(TV_KEY, JSON.stringify({ coin: state.coin, interval: state.interval }));
+    } catch {}
+    if (isXz) {
+      if (!xz.chart && !xzCreate(xzBox)) {
+        msg.hidden = false;
+        msg.textContent = 'No hemos podido cargar el gráfico. Recarga la página.';
+        return;
+      }
+      xz.active = true;
+      xzLoad();
+    } else {
+      xz.active = false;
+      clearTimeout(xz.timer);
+      msg.hidden = true;
+      if (reloadTv || !frameBox.firstChild) loadTv();
+    }
+  };
+
+  document.querySelector('[data-tv-modes]').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-tv-mode]');
+    if (!button || button.dataset.tvMode === state.mode) return;
+    state.mode = button.dataset.tvMode;
+    apply();
+  });
+  document.querySelector('[data-tv-coins]').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-tv-coin]');
+    if (!button || button.dataset.tvCoin === state.coin) return;
+    state.coin = button.dataset.tvCoin;
+    apply({ reloadTv: true });
+  });
+  document.querySelector('[data-tv-intervals]').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-tv-interval]');
+    if (!button) return;
+    const value = button.dataset.tvInterval;
+    if (state.mode === 'xz') {
+      if (!XZ_TFS.includes(value) || value === state.xzTf) return;
+      state.xzTf = value;
+    } else {
+      if (value === state.interval) return;
+      state.interval = value;
+    }
+    apply({ reloadTv: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && xz.active) xzLoad();
+  });
+  apply();
+
+  // Pantalla completa: la del navegador o, si no se puede (iPhone), por encima de todo.
+  const box = document.querySelector('[data-tv]');
+  const full = document.querySelector('[data-tv-full]');
+  const refresh = () => {
+    const on = document.fullscreenElement === box || box.classList.contains('is-full');
+    full.querySelector('span').textContent = on ? 'Salir' : 'Pantalla completa';
+    full.setAttribute('aria-pressed', String(on));
+    document.body.classList.toggle('hm-lock', box.classList.contains('is-full'));
+  };
+  full.addEventListener('click', async () => {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (box.classList.contains('is-full')) {
+      box.classList.remove('is-full');
+      return refresh();
+    }
+    if (document.fullscreenEnabled && box.requestFullscreen) {
+      try {
+        await box.requestFullscreen();
+        return;
+      } catch {}
+    }
+    box.classList.add('is-full');
+    refresh();
+  });
+  document.addEventListener('fullscreenchange', refresh);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && box.classList.contains('is-full')) full.click();
+  });
+}
+
 applyLinks();
+initTradeLinks();
 initNav();
 initReveal();
-initCounters();
-initFeatureGlow();
 initVipCard();
+initMemberNav();
+const PAGE = document.body.dataset.page;
+const GATED = applyDepositGate(PAGE);
+if (PAGE === 'panel') {
+  initDashboard();
+  initCalc();
+} else if (PAGE === 'premios') {
+  if (!GATED) initPrizes();
+}
+else if (PAGE === 'indicadores') initIndicatorsPage();
+else if (PAGE === 'ventajas') {
+  initPerksPage();
+  initCalc();
+} else {
+  initSessionNav();
+  initLogin();
+  if (PAGE === 'torneos' && !GATED) initTournaments();
+  if (PAGE === 'liquidaciones' && !GATED) {
+    initHeatmap();
+    initLiquidations();
+  }
+  if (PAGE === 'academia' && !GATED) initAcademia();
+  if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
+  if (PAGE === 'tradingview' && !GATED) initTradingView();
+}
 initYear();
 initVipDate();
