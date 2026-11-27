@@ -427,6 +427,7 @@ const MEMBER_TABS = [
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy' },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'TradingView', short: 'Gráfico', icon: 'i-tv' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
+  { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   // hot: etiqueta HOT para destacar la pestaña (campaña de LBANK en curso).
@@ -464,7 +465,7 @@ const SIDE_GROUPS = [
   ['General', ['panel']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'liquidaciones']],
+  ['Mercado', ['tradingview', 'liquidaciones', 'calendario']],
   ['Aprender', ['academia']],
 ];
 const PAGE_META = {
@@ -476,6 +477,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['TradingView', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  calendario: ['Calendario económico', 'Las noticias de importancia alta de la semana'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
 };
@@ -573,8 +575,8 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'beneficios']],
-  ['Trading', ['tradingview', 'liquidaciones', 'indicadores']],
-  ['Tu cuenta', ['panel', 'ventajas', 'academia']],
+  ['Trading', ['tradingview', 'liquidaciones', 'calendario']],
+  ['Tu cuenta', ['panel', 'ventajas', 'indicadores']],
 ];
 
 function tabLabel(tab) {
@@ -696,7 +698,14 @@ function buildMobileMenu(page) {
       )
     );
   }
-  sheet.append(group('Comunidad', [tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }), tile(LINKS.contact, 'Soporte', 'i-chat', { external: true })]));
+  const academia = MEMBER_TABS.find((t) => t.page === 'academia');
+  sheet.append(
+    group('Comunidad', [
+      tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
+      tile(academia.href, academia.label, academia.icon, { current: page === 'academia', lock: pageLocked('academia') }),
+      tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
+    ])
+  );
 
   const foot = el('div', 'mmenu__foot');
   const trade = el('a', 'btn mmenu__trade');
@@ -1042,8 +1051,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'academia', 'notificaciones'];
-const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'academia', 'notificaciones'];
+const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -1067,7 +1076,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView y mapa de liquidaciones). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView, liquidaciones y calendario). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -3927,6 +3936,37 @@ initReveal();
 initVipCard();
 initMemberNav();
 const PAGE = document.body.dataset.page;
+/* Calendario económico (/socios/calendario/): el widget de Investing.com en
+   español, hora de Madrid y solo importancia alta (3 toros). Se crea desde
+   aquí para que sin depósito no se cargue. En el móvil, menos columnas. */
+const ECAL_COUNTRIES = [5, 72, 17, 4, 35, 37, 26, 22, 12, 6, 25]; // EE. UU., eurozona, Alemania, R. Unido, Japón, China, España, Francia, Suiza, Canadá, Australia
+function calendarUrl(narrow) {
+  const columns = narrow ? ['exc_currency', 'exc_importance', 'exc_actual', 'exc_forecast'] : ['exc_flags', 'exc_currency', 'exc_importance', 'exc_actual', 'exc_forecast', 'exc_previous'];
+  const params = new URLSearchParams({
+    columns: columns.join(','),
+    importance: '3',
+    features: 'datepicker,timezone,timeselector',
+    countries: ECAL_COUNTRIES.join(','),
+    calType: 'week',
+    timeZone: '58', // (GMT +1:00) Madrid
+    lang: '4', // español
+  });
+  return `https://sslecal2.investing.com/?${params.toString().replace(/%2C/g, ',')}`;
+}
+
+function initCalendar() {
+  const box = document.querySelector('[data-ecal]');
+  if (!box) return;
+  const narrow = window.matchMedia('(max-width: 640px)').matches;
+  const frame = document.createElement('iframe');
+  frame.className = 'ecal__frame';
+  frame.title = 'Calendario económico de Investing.com';
+  frame.loading = 'lazy';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = calendarUrl(narrow);
+  box.replaceChildren(frame);
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -3949,6 +3989,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'academia' && !GATED) initAcademia();
   if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
   if (PAGE === 'tradingview' && !GATED) initTradingView();
+  if (PAGE === 'calendario' && !GATED) initCalendar();
 }
 initYear();
 initVipDate();
