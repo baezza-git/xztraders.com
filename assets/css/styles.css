@@ -10961,3 +10961,16 @@ body.menu-open .watermark__tag {
     align-self: start;
   }
 }
+
+/* Los 3 pasos: registro en LBANK o BingX */
+.lp-cta--ex {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .lp-cta--ex .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
