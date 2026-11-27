@@ -3999,6 +3999,10 @@ function newsRow(item, fresh) {
     head.target = '_blank';
     head.rel = 'noopener nofollow';
   }
+  if (item.en) {
+    head.title = `Original: ${item.en}`;
+    head.lang = 'es';
+  }
   const meta = el('div', 'news__meta');
   meta.append(el('span', 'news__source', item.more ? `${item.source} +${item.more}` : item.source));
   for (const m of item.markets.filter((x) => x.direction !== 'neutral' || x.impact === 'high').slice(0, 3)) {

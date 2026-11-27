@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, it } from 'node:test';
-import { NEWS_URL, parseNews } from '../src/noticias.js';
+import { NEWS_URL, TRANSLATE_URL, parseNews } from '../src/noticias.js';
 import { handleApi, resetState } from '../src/handler.js';
 import { createSession } from '../src/session.js';
 
@@ -43,7 +43,17 @@ describe('/api/mercado/noticias', () => {
   const NOW = Date.parse('2026-11-28T00:00:00Z');
   let calls;
   let fail;
+  let translated;
+  let translateFail;
+  // Traductor falso: «ES: » delante de cada línea, con la respuesta partida en trozos como la de Google.
+  const translator = (init) => {
+    const lines = new URLSearchParams(init.body).get('q').split('\n');
+    translated.push(...lines);
+    if (translateFail) return new Response('no', { status: 429 });
+    return Response.json([lines.map((l, i) => [`ES: ${l}${i < lines.length - 1 ? '\n' : ''}`, l])]);
+  };
   const wg = async (url, init) => {
+    if (url === TRANSLATE_URL) return translator(init);
     assert.equal(url, NEWS_URL);
     assert.equal(init.method, 'QUERY');
     calls.push(JSON.parse(init.body));
@@ -56,6 +66,8 @@ describe('/api/mercado/noticias', () => {
   beforeEach(() => {
     calls = [];
     fail = false;
+    translated = [];
+    translateFail = false;
   });
 
   it('pide sesión, el depósito mínimo y un feed conocido', async () => {
@@ -71,6 +83,10 @@ describe('/api/mercado/noticias', () => {
     assert.equal(body.noticias.feed, 'cripto');
     assert.equal(body.noticias.items.length, FEED.items.length);
     assert.deepEqual(calls[0].feed.weights, { crypto: 3.5 });
+    // Titulares en español, con el original en «en».
+    const [first] = body.noticias.items;
+    assert.equal(first.headline, `ES: ${first.en}`);
+    assert.equal(translated.length, new Set(FEED.items.map((i) => i.headline.trim())).size);
     await call(token({ ok: true }), '?feed=cripto', NOW + 30_000);
     assert.equal(calls.length, 1);
     await call(token({ ok: true }), '?feed=finanzas', NOW + 30_000);
@@ -80,6 +96,21 @@ describe('/api/mercado/noticias', () => {
     const old = await call(token({ ok: true }), '?feed=cripto', NOW + 120_000);
     assert.equal(old.ok, true);
     assert.equal(old.noticias.items.length, FEED.items.length);
+  });
+
+  it('cada titular se traduce una vez; si el traductor falla, sale en inglés', async () => {
+    translateFail = true;
+    const en = await call(token({ ok: true }));
+    assert.equal(en.ok, true);
+    assert.ok(en.noticias.items.every((n) => !n.en && !n.headline.startsWith('ES: ')));
+    translateFail = false;
+    translated = [];
+    const es = await call(token({ ok: true }), '?feed=cripto', NOW + 61_000);
+    assert.ok(es.noticias.items.every((n) => n.headline === `ES: ${n.en}`));
+    const n = translated.length;
+    assert.ok(n > 0);
+    await call(token({ ok: true }), '?feed=cripto', NOW + 200_000);
+    assert.equal(translated.length, n);
   });
 
   it('sin noticias guardadas y con Watcher Guru caído, dice unavailable', async () => {

@@ -21,7 +21,7 @@ import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heat
 import { academiaForMembers } from './academia.js';
 import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } from './bingx.js';
 import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
-import { NEWS_FEEDS, fetchNews } from './noticias.js';
+import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -48,6 +48,7 @@ export function resetState() {
   heatmapCache.clear();
   scalpingCache.clear();
   newsCache.clear();
+  clearTranslations();
 }
 
 async function cachedResult(uid, now, store) {
@@ -309,7 +310,7 @@ async function news(request, env, { now, fetchImpl }) {
   const cached = newsCache.get(feed);
   if (!cached || now - cached.at > NEWS_CACHE_MS) {
     try {
-      newsCache.set(feed, { items: await fetchNews(feed, fetchImpl), at: now });
+      newsCache.set(feed, { items: await translateNews(await fetchNews(feed, fetchImpl), fetchImpl), at: now });
     } catch (err) {
       console.error(`Noticias: ${err.message}`);
       if (!cached) return json({ ok: false, code: 'unavailable' }, 503);

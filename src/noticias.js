@@ -6,6 +6,10 @@
 // cuenta, Watcher Guru da las últimas 48 horas con 5 minutos de retraso.
 // No es una API pública documentada: si cambia, la pestaña dice que no hay
 // noticias y el resto de la web sigue igual.
+//
+// Los titulares se traducen al español con el traductor de Google (su versión
+// gratuita, sin clave). Cada titular se traduce una vez y se guarda; si el
+// traductor falla, se queda en inglés y se reintenta en la siguiente consulta.
 
 export const NEWS_URL = 'https://watcherguru.com/client-api/news/feed';
 const NEWS_TIMEOUT_MS = 8000;
@@ -82,4 +86,60 @@ export async function fetchNews(feed, fetchImpl = fetch) {
   });
   if (!res.ok) throw new Error(`Watcher Guru: HTTP ${res.status}`);
   return parseNews(await res.json());
+}
+
+// ---------- Traducción al español ----------
+export const TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=es&dt=t';
+const TRANSLATE_TIMEOUT_MS = 6000;
+const TRANSLATE_CHUNK = 3500; // caracteres por consulta
+const TRANSLATIONS_MAX = 3000;
+const translations = new Map(); // titular en inglés → en español
+
+export function clearTranslations() {
+  translations.clear();
+}
+
+// Varios titulares en una consulta, uno por línea; la respuesta trae los
+// trozos traducidos en [0][i][0], que unidos mantienen los saltos de línea.
+async function translateBatch(lines, fetchImpl) {
+  const res = await fetchImpl(TRANSLATE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+    body: new URLSearchParams({ q: lines.join('\n') }).toString(),
+    signal: AbortSignal.timeout(TRANSLATE_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`Traductor: HTTP ${res.status}`);
+  const data = await res.json();
+  if (!Array.isArray(data?.[0])) throw new Error('Traductor: respuesta rara');
+  const out = data[0].map((part) => (typeof part?.[0] === 'string' ? part[0] : '')).join('').split('\n');
+  if (out.length !== lines.length) throw new Error('Traductor: no cuadran las líneas');
+  return out.map((line) => text(line, 400));
+}
+
+// Pone el titular en español (y deja el original en «en»). Nunca falla: lo
+// que no se pueda traducir se queda en inglés.
+export async function translateNews(items, fetchImpl = fetch) {
+  const pending = [...new Set(items.map((n) => n.headline).filter((h) => !translations.has(h)))];
+  const chunks = [];
+  for (const line of pending) {
+    const last = chunks.at(-1);
+    if (last && last.join('\n').length + line.length < TRANSLATE_CHUNK) last.push(line);
+    else chunks.push([line]);
+  }
+  for (const chunk of chunks) {
+    try {
+      const done = await translateBatch(chunk, fetchImpl);
+      chunk.forEach((line, i) => {
+        if (done[i]) translations.set(line, done[i]);
+      });
+    } catch (err) {
+      console.error(`Noticias: ${err.message}`);
+      break;
+    }
+  }
+  while (translations.size > TRANSLATIONS_MAX) translations.delete(translations.keys().next().value);
+  return items.map((n) => {
+    const es = translations.get(n.headline);
+    return es ? { ...n, headline: es, en: n.headline } : n;
+  });
 }
