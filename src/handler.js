@@ -21,6 +21,7 @@ import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heat
 import { academiaForMembers } from './academia.js';
 import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } from './bingx.js';
 import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
+import { NEWS_FEEDS, fetchNews } from './noticias.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -46,6 +47,7 @@ export function resetState() {
   tournamentCache = null;
   heatmapCache.clear();
   scalpingCache.clear();
+  newsCache.clear();
 }
 
 async function cachedResult(uid, now, store) {
@@ -293,6 +295,31 @@ async function heatmap(request, env, { now, fetchImpl }) {
   return json({ ok: true, mapa: heatmapCache.get(key).data }, 200);
 }
 
+// Noticias de Watcher Guru (src/noticias.js): solo con sesión de socio y
+// depósito. Un minuto de caché por feed: todos los socios comparten la consulta.
+const NEWS_CACHE_MS = 60_000;
+const newsCache = new Map(); // 'cripto' → { items, at }
+
+async function news(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  const feed = String(new URL(request.url).searchParams.get('feed') || 'cripto');
+  if (!Object.hasOwn(NEWS_FEEDS, feed)) return json({ ok: false, code: 'bad_request' }, 400);
+  const cached = newsCache.get(feed);
+  if (!cached || now - cached.at > NEWS_CACHE_MS) {
+    try {
+      newsCache.set(feed, { items: await fetchNews(feed, fetchImpl), at: now });
+    } catch (err) {
+      console.error(`Noticias: ${err.message}`);
+      if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
+      cached.at = now - NEWS_CACHE_MS + 15_000; // reintenta en 15 s, con las de antes
+    }
+  }
+  const entry = newsCache.get(feed);
+  return json({ ok: true, noticias: { feed, items: entry.items, updated: entry.at } }, 200);
+}
+
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
@@ -365,7 +392,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -375,6 +402,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
   else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });

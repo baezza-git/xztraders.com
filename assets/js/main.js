@@ -30,6 +30,7 @@ const API = {
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
   academia: `${API_BASE}/api/academia`,
+  noticias: `${API_BASE}/api/mercado/noticias`,
 };
 
 // La sesión es un token firmado por la API. Se guarda en este navegador
@@ -428,6 +429,7 @@ const MEMBER_TABS = [
   { page: 'tradingview', href: '/socios/tradingview/', label: 'TradingView', short: 'Gráfico', icon: 'i-tv' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
+  { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   // hot: etiqueta HOT para destacar la pestaña (campaña de LBANK en curso).
@@ -465,7 +467,7 @@ const SIDE_GROUPS = [
   ['General', ['panel']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'liquidaciones', 'calendario']],
+  ['Mercado', ['tradingview', 'liquidaciones', 'noticias', 'calendario']],
   ['Aprender', ['academia']],
 ];
 const PAGE_META = {
@@ -477,6 +479,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['TradingView', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
@@ -575,8 +578,8 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'beneficios']],
-  ['Trading', ['tradingview', 'liquidaciones', 'calendario']],
-  ['Tu cuenta', ['panel', 'ventajas', 'indicadores']],
+  ['Mercado', ['noticias', 'calendario', 'liquidaciones']],
+  ['Trading', ['tradingview', 'indicadores', 'ventajas']],
 ];
 
 function tabLabel(tab) {
@@ -1051,8 +1054,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'academia', 'notificaciones'];
-const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'academia', 'notificaciones'];
+const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -1076,7 +1079,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView, liquidaciones y calendario). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -3967,6 +3970,124 @@ function initCalendar() {
   box.replaceChildren(frame);
 }
 
+/* Noticias (/socios/noticias/): titulares de Watcher Guru (src/noticias.js),
+   con la fuente y el efecto en cada mercado. Se recargan solas cada minuto;
+   las nuevas salen marcadas un momento. */
+const NEWS_MARKETS = { crypto: 'Cripto', stocks: 'Bolsa', bonds: 'Bonos', forex: 'Divisas', commodities: 'Materias primas' };
+const NEWS_DIRS = { bullish: ['alcista', 'up', '▲'], bearish: ['bajista', 'down', '▼'], neutral: ['neutral', 'flat', '•'] };
+const NEWS_REFRESH_MS = 60_000;
+
+function newsAgo(time, now = Date.now()) {
+  const min = Math.max(0, Math.round((now - time) / 60_000));
+  if (min < 1) return 'ahora';
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
+}
+
+function newsRow(item, fresh) {
+  const li = el('li', `news__item${fresh ? ' is-new' : ''}`);
+  const time = el('time', 'news__time', newsAgo(item.time));
+  time.dateTime = new Date(item.time).toISOString();
+  time.title = new Date(item.time).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+  time.dataset.newsTime = String(item.time);
+  const body = el('div', 'news__body');
+  const linked = item.url && isSafeUrl(item.url);
+  const head = linked ? el('a', 'news__title', item.headline) : el('p', 'news__title', item.headline);
+  if (linked) {
+    head.href = item.url;
+    head.target = '_blank';
+    head.rel = 'noopener nofollow';
+  }
+  const meta = el('div', 'news__meta');
+  meta.append(el('span', 'news__source', item.more ? `${item.source} +${item.more}` : item.source));
+  for (const m of item.markets.filter((x) => x.direction !== 'neutral' || x.impact === 'high').slice(0, 3)) {
+    const [word, cls, arrow] = NEWS_DIRS[m.direction] || NEWS_DIRS.neutral;
+    const chip = el('span', `news__chip news__chip--${cls}${m.impact === 'high' ? ' is-high' : ''}`, `${arrow} ${NEWS_MARKETS[m.market] || m.market} ${word}`);
+    if (m.impact === 'high') chip.title = 'Impacto alto';
+    meta.append(chip);
+  }
+  for (const t of item.tickers) meta.append(el('span', `news__ticker news__ticker--${(NEWS_DIRS[t.direction] || NEWS_DIRS.neutral)[1]}`, t.symbol));
+  body.append(head, meta);
+  li.append(time, body);
+  return li;
+}
+
+function initNews() {
+  const list = document.querySelector('[data-news-list]');
+  if (!list || !session.get()) return;
+  const empty = document.querySelector('[data-news-empty]');
+  const status = document.querySelector('[data-news-status]');
+  const dot = document.querySelector('[data-news-dot]');
+  let feed = 'cripto';
+  let seen = null; // ids ya pintados en este feed (para marcar las nuevas)
+  let timer = null;
+  let busy = false;
+
+  const setStatus = (text, state) => {
+    status.textContent = text;
+    dot.dataset.state = state;
+  };
+
+  const load = async () => {
+    if (busy) return;
+    busy = true;
+    const asked = feed;
+    try {
+      const res = await fetch(`${API.noticias}?feed=${encodeURIComponent(asked)}`, { headers: { Authorization: `Bearer ${session.get()}` } });
+      const body = await res.json();
+      if (body.code === 'no_session') return logout();
+      if (!body.ok) throw new Error(body.code);
+      if (asked !== feed) return;
+      const items = body.noticias.items;
+      const fresh = seen ? new Set(items.filter((n) => !seen.has(n.id)).map((n) => n.id)) : new Set();
+      seen = new Set(items.map((n) => n.id));
+      list.replaceChildren(...items.map((n) => newsRow(n, fresh.has(n.id))));
+      empty.hidden = items.length > 0;
+      empty.textContent = 'No hay noticias ahora mismo.';
+      setStatus(`Actualizado ${new Date(body.noticias.updated).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`, 'on');
+    } catch (err) {
+      if (!list.children.length) {
+        empty.hidden = false;
+        empty.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear las noticias.` : 'No hemos podido cargar las noticias. Inténtalo en unos minutos.';
+      }
+      setStatus('Sin conexión, reintentando…', 'wait');
+    } finally {
+      busy = false;
+    }
+  };
+
+  const schedule = () => {
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (document.hidden) return;
+      load();
+    }, NEWS_REFRESH_MS);
+  };
+
+  document.querySelectorAll('[data-news-feed]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      if (btn.dataset.newsFeed === feed) return;
+      feed = btn.dataset.newsFeed;
+      seen = null;
+      document.querySelectorAll('[data-news-feed]').forEach((b) => b.classList.toggle('is-on', b === btn));
+      list.replaceChildren();
+      empty.hidden = false;
+      empty.textContent = 'Cargando noticias…';
+      busy = false;
+      load();
+      schedule();
+    })
+  );
+  // «hace X min» al día sin pedir nada; al volver a la pestaña, recarga.
+  setInterval(() => list.querySelectorAll('[data-news-time]').forEach((t) => (t.textContent = newsAgo(Number(t.dataset.newsTime)))), 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) load();
+  });
+  load();
+  schedule();
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -3990,6 +4111,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
   if (PAGE === 'tradingview' && !GATED) initTradingView();
   if (PAGE === 'calendario' && !GATED) initCalendar();
+  if (PAGE === 'noticias' && !GATED) initNews();
 }
 initYear();
 initVipDate();
