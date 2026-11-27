@@ -194,7 +194,8 @@ function initNav() {
   const mobileCta = document.getElementById('mobile-cta');
   const hero = document.querySelector('.hero');
   if (!nav || !mobileCta || !hero) return;
-  const targets = document.querySelectorAll('.access-sec, .cta-final');
+  // Se oculta donde ya hay botones grandes: los 3 pasos (#empezar) y el cierre.
+  const targets = document.querySelectorAll('.access-sec, .cta-final, #empezar');
   const visible = new Set();
 
   const update = () => {
