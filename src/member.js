@@ -56,7 +56,7 @@ export function readConfig(env) {
 
 /*
  * Depósito mínimo: para desbloquear el área de socios hay que haber depositado
- * al menos MIN_DEPOSIT USDT en LBANK. LBANK no cuenta igual todos los tipos de
+ * al menos MIN_DEPOSIT USDT (o USDC) en LBANK. LBANK no cuenta igual todos los tipos de
  * depósito, así que basta con cualquiera de estas señales (de la más barata a
  * la más cara):
  * 1. Ya confirmado antes (Blobs).
@@ -65,7 +65,7 @@ export function readConfig(env) {
  *    transferencia interna de LBANK, que la API no cuenta como depósito.
  * 3. `totalDeposit` de /money/net/deposit/total (en USDT, todo desde el
  *    registro, sin restar retiradas) de 100 o más. Se actualiza con retraso.
- * 4. Depósitos de USDT completados de los últimos días en /money/detail/list,
+ * 4. Depósitos de USDT o USDC completados de los últimos días en /money/detail/list,
  *    que están al momento.
  * 3 y 4 cuestan llamadas a LBANK: si no llega, no se vuelven a mirar en
  * DEPOSIT_RECHECK_MS, salvo que user/info diga que ha depositado hoy
@@ -82,7 +82,10 @@ export function accountBalance(info) {
   return spot + futures;
 }
 
-// USDT depositados (completados) en los últimos días.
+// Monedas estables que cuentan para el depósito mínimo (1 = 1 USD).
+const STABLES = ['USDT', 'USDC'];
+
+// USDT y USDC depositados (completados) en los últimos días.
 async function recentDeposits(id, options, now) {
   const list = await lbankGet(
     MONEY_DETAIL_PATH,
@@ -90,7 +93,7 @@ async function recentDeposits(id, options, now) {
     options
   );
   return (Array.isArray(list) ? list : [])
-    .filter((d) => String(d?.status).toLowerCase() === 'completed' && String(d?.assetCode || 'USDT').toUpperCase() === 'USDT')
+    .filter((d) => String(d?.status).toLowerCase() === 'completed' && STABLES.includes(String(d?.assetCode || 'USDT').toUpperCase()))
     .reduce((sum, d) => sum + (Number(d?.assetNum) || 0), 0);
 }
 

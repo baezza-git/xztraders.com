@@ -31,7 +31,7 @@ function fakeBingx(users, calls = []) {
       return Response.json({ code: 0, data: { list, total: list.length } });
     }
     if (u.pathname.endsWith('/depositDetailList')) {
-      const list = (user?.deposits || []).map((v) => ({ bizType: 1, currencyName: 'USDT', currencyAmountVolume: String(v), bizTime: NOW - DAY_MS }));
+      const list = (user?.deposits || []).map((v, i) => ({ bizType: 1, currencyName: user.coins?.[i] || 'USDT', currencyAmountVolume: String(v), bizTime: NOW - DAY_MS }));
       return Response.json({ code: 0, data: { list: Number(p.startTime) > NOW - 90 * DAY_MS ? list : [] } });
     }
     return Response.json({ code: 100400, msg: 'unknown' });
@@ -45,6 +45,7 @@ const users = {
   3333333: { direct: false },
   4444444: { balance: 20, deposits: [60, 50], volume: {} }, // 110 depositados
   5555555: { balance: 20, deposits: [60], volume: {} }, // 60: no llega
+  6666666: { balance: 0, deposits: [70, 40, 500], coins: ['USDC', 'USDT', 'BTC'], volume: {} }, // 70 USDC + 40 USDT = 110 (el BTC no cuenta)
 };
 
 describe('BingX', () => {
@@ -79,6 +80,7 @@ describe('BingX', () => {
     const cfg = { apiKey: 'bk', secretKey: 'bs', requireDirect: true };
     assert.deepEqual((await checkBingxMember('4444444', cfg, fakeBingx(users), NOW)).stats.deposit, { ok: true, amount: 110 });
     assert.deepEqual((await checkBingxMember('5555555', cfg, fakeBingx(users), NOW)).stats.deposit, { ok: false, amount: 60 });
+    assert.deepEqual((await checkBingxMember('6666666', cfg, fakeBingx(users), NOW)).stats.deposit, { ok: true, amount: 110 });
   });
 
   it('/api/login con BingX: sesión de BingX, solo indicadores y sin premios', async () => {

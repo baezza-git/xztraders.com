@@ -29,7 +29,7 @@ export const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/3419
 
 // Depósito mínimo en LBANK para desbloquear el área de socios (ver
 // depositStatus en member.js). Sin él, todo sale bloqueado y sin enlaces.
-export const MIN_DEPOSIT = 100; // USDT
+export const MIN_DEPOSIT = 100; // USDT o USDC
 
 // ¿Bloqueado por no llegar al depósito mínimo? Sin dato (null) no se bloquea.
 // Las sesiones antiguas solo tienen `deposited`.
@@ -224,7 +224,7 @@ function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exc
   return [
     {
       id: 'deposito',
-      title: `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGES[exchange]}`,
+      title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${EXCHANGES[exchange]}`,
       text: bingx
         ? 'Desbloquea tus indicadores, el gráfico y la academia. No es un pago: el dinero sigue en tu cuenta.'
         : 'Desbloquea todo: ventajas, indicadores, academia, premios y torneo. No es un pago: el dinero sigue en tu cuenta.',

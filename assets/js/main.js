@@ -66,7 +66,7 @@ const LOGIN_MESSAGES = {
   },
   not_registered: {
     title: 'Aún no eres socio de XZ TRADERS',
-    text: 'Esta cuenta no está registrada con el enlace de XZ TRADERS. Regístrate en LBANK con nuestro enlace, deposita 100 USDT y vuelve a entrar con tu UID. Si acabas de registrarte, espera unos 10 minutos.',
+    text: 'Esta cuenta no está registrada con el enlace de XZ TRADERS. Regístrate en LBANK con nuestro enlace, deposita 100 USDT o USDC y vuelve a entrar con tu UID. Si acabas de registrarte, espera unos 10 minutos.',
     actions: [{ label: 'Registrarme en LBANK', link: 'lbank', primary: true }],
   },
   not_direct: {
@@ -657,7 +657,7 @@ function buildMobileMenu(page) {
   if (locked) {
     const note = el('a', 'mmenu__deposit');
     note.href = '/socios/#tareas';
-    note.append(icon('i-lock'), el('span', '', `Deposita ${MIN_DEPOSIT} USDT para desbloquear todo`));
+    note.append(icon('i-lock'), el('span', '', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear todo`));
     sheet.append(note);
   }
 
@@ -979,7 +979,7 @@ function perkCard(b) {
   else if (b.unlocked && isSafeUrl(b.url)) card.append(linkButton(b.cta, b.url, true));
   else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
   else if (b.lbankOnly) card.append(el('p', 'perk__lock', 'Solo para socios de LBANK'));
-  else if (b.needsDeposit) card.append(el('p', 'perk__lock', `Deposita ${MIN_DEPOSIT} USDT para desbloquearla`));
+  else if (b.needsDeposit) card.append(el('p', 'perk__lock', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquearla`));
   else if (!b.unlocked) card.append(el('p', 'perk__lock', `Desde ${formatUsdt(b.tier.min)} acumulados`));
   return card;
 }
@@ -1034,11 +1034,13 @@ function sessionData() {
   }
 }
 
-/* Depósito mínimo: sin 100 USDT depositados en LBANK todo sale bloqueado (la
+/* Depósito mínimo: sin 100 USDT (o USDC) depositados en LBANK todo sale bloqueado (la
    API no da enlaces ni la academia ni el mapa). Se sabe por el token de la
    sesión, en cualquier pestaña y sin esperar a la API. Inicio y Bonos siguen
    abiertos: en Inicio están las tareas para depositar. */
 const MIN_DEPOSIT = 100;
+// El depósito mínimo vale en USDT o en USDC.
+const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
 const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'academia', 'notificaciones'];
 const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
@@ -1064,8 +1066,8 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   badge.append(icon('i-lock'));
   const body = el('div', 'lockbox__body');
   body.append(
-    el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} USDT para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} USDT en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView y mapa de liquidaciones). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView y mapa de liquidaciones). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -1073,7 +1075,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
     const fill = el('i');
     fill.style.width = `${Math.min(100, (amount / MIN_DEPOSIT) * 100)}%`;
     bar.append(fill);
-    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} USDT`), bar);
+    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} ${DEPOSIT_COINS}/USDC`), bar);
     body.append(progress);
   }
   const actions = el('div', 'lockbox__actions');
@@ -1570,7 +1572,7 @@ function renderTasks(profile) {
   sec.hidden = !tasks.length || done === tasks.length;
   if (sec.hidden) return;
   const active = tasks.find((t) => !t.done);
-  setText('[data-tasks-title]', active.id === 'deposito' ? `Deposita ${MIN_DEPOSIT} USDT para desbloquear todo` : `Tu siguiente paso: ${active.title.charAt(0).toLowerCase()}${active.title.slice(1)}`);
+  setText('[data-tasks-title]', active.id === 'deposito' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear todo` : `Tu siguiente paso: ${active.title.charAt(0).toLowerCase()}${active.title.slice(1)}`);
   setText('[data-tasks-done]', String(done));
   setText('[data-tasks-total]', String(tasks.length));
   document.querySelector('[data-tasks-bar]').style.width = `${(done / tasks.length) * 100}%`;
@@ -1597,7 +1599,7 @@ function renderTasks(profile) {
           fill.style.width = `${Math.min(100, ((t.current || 0) / t.target) * 100)}%`;
           bar.append(fill);
           progress.append(
-            el('p', '', money ? `Llevas ${formatNumber(t.current || 0)} de ${formatNumber(t.target)} USDT` : `Llevas ${compactUsdt(t.current || 0)} de ${compactUsdt(t.target)}`),
+            el('p', '', money ? `Llevas ${formatNumber(t.current || 0)} de ${formatNumber(t.target)} USDT/USDC` : `Llevas ${compactUsdt(t.current || 0)} de ${compactUsdt(t.target)}`),
             bar
           );
           body.append(progress);
@@ -1720,7 +1722,7 @@ function perkRow(b) {
   else if (b.unlocked && isSafeUrl(b.url)) row.append(linkButton(b.cta && b.cta.length <= 14 && !b.cta.startsWith('Abrir') ? b.cta : 'Abrir', b.url, false));
   else if (b.unlocked && b.demo) row.append(el('small', 'tool-row__lock', 'Demo'));
   else if (b.lbankOnly) row.append(el('small', 'tool-row__lock', 'Solo LBANK'));
-  else if (b.needsDeposit) row.append(el('small', 'tool-row__lock', `Deposita ${MIN_DEPOSIT} USDT`));
+  else if (b.needsDeposit) row.append(el('small', 'tool-row__lock', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS}`));
   return row;
 }
 
@@ -1738,7 +1740,7 @@ function renderDashboard(profile) {
   setText(
     '[data-tier-lead]',
     profile.deposit?.ok === false
-      ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear las ventajas de tu nivel.`
+      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear las ventajas de tu nivel.`
       : profile.prizes === false
       ? 'Socio de BingX: tienes los indicadores de tu nivel, el gráfico con señales y la academia. Los premios en USDT y el torneo son para socios de LBANK.'
       : (TIER_LEADS[profile.tier.id] || '').split(/(?<=\.) /)[0]
@@ -1776,7 +1778,7 @@ function renderDashboard(profile) {
   // Socio de BingX: sin premios ni torneo en Inicio.
   document.querySelectorAll('[data-lbank-only]').forEach((n) => (n.hidden = profile.prizes === false));
   // El siguiente desbloqueo ya sale debajo del nivel: aquí solo el aviso del depósito.
-  setText('[data-next-unlock]', noDeposit ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear tus herramientas.` : '');
+  setText('[data-next-unlock]', noDeposit ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus herramientas.` : '');
   // «Grupo VIP»: a la página con los pasos del bot (sin depósito, a las tareas).
   document.querySelectorAll('[data-vip-link]').forEach((a) => {
     a.href = noDeposit ? '#tareas' : VIP_PAGE;
@@ -2244,7 +2246,7 @@ async function loadHeatmap() {
     drawHeatmap();
     renderHeatmapSide();
   } catch (err) {
-    if (!hm.data) msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear el mapa.` : 'No hemos podido cargar el mapa. Inténtalo en unos minutos.';
+    if (!hm.data) msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el mapa.` : 'No hemos podido cargar el mapa. Inténtalo en unos minutos.';
   }
 }
 
@@ -2627,7 +2629,7 @@ function renderPerksPage(profile) {
   setDepositNotice(profile);
   setText('[data-vt-eyebrow]', noDeposit ? 'Ya tienes el nivel' : 'Ya son tuyas');
   setText('[data-vt-title]', noDeposit ? 'Te falta el depósito' : 'Desbloqueadas');
-  setText('[data-vt-sub]', noDeposit ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} y se abren todas.` : '');
+  setText('[data-vt-sub]', noDeposit ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} y se abren todas.` : '');
   document.querySelector('[data-vt-unlocked]').replaceChildren(...profile.benefits.filter((b) => b.unlocked || b.needsDeposit || (b.lbankOnly && profile.tiers.find((t) => t.id === b.tier.id)?.reached)).map(perkRow));
   const nextPerks = profile.next ? profile.benefits.filter((b) => b.tier.id === profile.next.id).map((b) => b.title) : [];
   setText(
@@ -2659,7 +2661,7 @@ function indicatorCard(b) {
   else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
   else if (b.needsDeposit) {
     const lock = el('p', 'perk__lock ind__lock');
-    lock.append(el('strong', '', `Deposita ${MIN_DEPOSIT} USDT para desbloquearlo`), el('span', '', `Ya tienes el nivel ${b.tier.name}`));
+    lock.append(el('strong', '', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquearlo`), el('span', '', `Ya tienes el nivel ${b.tier.name}`));
     card.append(lock);
   } else if (!b.unlocked) {
     const lock = el('p', 'perk__lock ind__lock');
@@ -2679,7 +2681,7 @@ function renderIndicatorsPage(profile) {
   setText(
     '[data-in-next]',
     profile.deposit?.ok === false
-      ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear tus indicadores.`
+      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus indicadores.`
       : next
       ? `El siguiente, ${next.title}, se desbloquea en ${next.tier.name}: te faltan ${formatUsdt(next.left)} de volumen.`
       : '¡Tienes todos los indicadores de XZ TRADERS!'
@@ -3489,7 +3491,7 @@ async function initAcademia() {
     if (!body.ok) throw new Error(body.code);
     modules = body.modulos;
   } catch (err) {
-    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear la academia.` : 'No hemos podido cargar la academia. Inténtalo en unos minutos.';
+    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear la academia.` : 'No hemos podido cargar la academia. Inténtalo en unos minutos.';
     return;
   }
   msg.hidden = true;
@@ -3796,7 +3798,7 @@ async function xzLoad() {
     if (seq !== xz.seq) return;
     if (fresh || err.message === 'no_deposit') {
       msg.hidden = false;
-      msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} USDT en ${EXCHANGE_NAME} para desbloquear el gráfico.` : 'No hemos podido cargar el gráfico. Lo volvemos a intentar en unos segundos.';
+      msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el gráfico.` : 'No hemos podido cargar el gráfico. Lo volvemos a intentar en unos segundos.';
     }
   }
   if (xz.active && !document.hidden) xz.timer = setTimeout(xzLoad, XZ_REFRESH[xzTf]);

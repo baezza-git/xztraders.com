@@ -483,6 +483,7 @@ describe('/api', () => {
       LBASMALL: [{ since: OCT_1, deposit: false, futuresBalance: 80 }, false], // menos de 100
       LBADUST: [{ since: OCT_1, deposit: false, spot: 0.4 }, false], // polvo: no cuenta
       LBABTC: [{ since: OCT_1, deposit: false, recent: [{ ...recent[0], assetCode: 'BTC' }] }, false], // solo cuenta USDT
+      LBAUSDC: [{ since: OCT_1, deposit: false, recent: [{ ...recent[0], assetCode: 'USDC' }] }, true], // USDC también cuenta
       LBARECENT: [{ since: OCT_1, deposit: false, recent }, true], // aún no está en el total
       LBAPENDING: [{ since: OCT_1, deposit: false, recent: [{ ...recent[0], status: 'Processing' }] }, false],
       LBAFAIL: [{ since: OCT_1, deposit: false, failMoney: true }, null], // sin dato: no se avisa
@@ -611,7 +612,7 @@ describe('/api', () => {
     assert.equal(vip.lbankOnly, true);
     assert.equal(vip.url, undefined);
     assert.ok(!p.tasks.some((t) => t.id === 'premio-mes'));
-    assert.equal(p.tasks[0].title, 'Deposita 100 USDT en BingX');
+    assert.equal(p.tasks[0].title, 'Deposita 100 USDT o USDC en BingX');
     const lbank = buildProfile({ uid: 'LBA1', stats: { lifetime: 3_000_000, deposit: { ok: true } } }, ENV);
     assert.equal(lbank.exchange, 'lbank');
     assert.equal(lbank.prizes, true);

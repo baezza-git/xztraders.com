@@ -78,7 +78,7 @@ export async function bingxGet(path, params, { apiKey, secretKey, fetchImpl = fe
   return body.data;
 }
 
-// Depósito mínimo: saldo de 100 USDT o más, o depósitos de USDT que sumen 100
+// Depósito mínimo: saldo de 100 USDT o más, o depósitos de USDT o USDC que sumen 100
 // en el último año (se mira hacia atrás por tramos y se para al llegar).
 async function depositStatus({ uid, relation, options, store, now }) {
   const key = `v2/deposit/bx:${uid}`;
@@ -98,7 +98,7 @@ async function depositStatus({ uid, relation, options, store, now }) {
     for (let end = now; end > since && total < MIN_DEPOSIT; end -= DEPOSIT_WINDOW_DAYS * DAY_MS) {
       const start = Math.max(since, end - DEPOSIT_WINDOW_DAYS * DAY_MS);
       const data = await bingxGet(DEPOSIT_PATH, { uid, bizType: 1, startTime: start, endTime: end, pageIndex: 1, pageSize: 100 }, { ...options, now });
-      for (const d of data?.list || []) if (String(d?.currencyName).toUpperCase() === 'USDT') total += Number(d?.currencyAmountVolume) || 0;
+      for (const d of data?.list || []) if (['USDT', 'USDC'].includes(String(d?.currencyName).toUpperCase())) total += Number(d?.currencyAmountVolume) || 0;
     }
     total = Math.round(total * 100) / 100;
     return save(total >= MIN_DEPOSIT, total);
