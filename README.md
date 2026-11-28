@@ -19,8 +19,8 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 | Nivel       | Volumen acumulado (USDT)     | Desbloquea                             |
 | ----------- | ---------------------------- | -------------------------------------- |
-| XZ SOCIO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS                |
-| XZ BRONCE   | 100.000                      | Indicador JAPONÉS                      |
+| XZ SOCIO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS e Indicador JAPONÉS (el de la estrategia, `/socios/estrategia/`) |
+| XZ BRONCE   | 100.000                      | (primer nivel; sin ventaja propia)     |
 | XZ PLATA    | 1.000.000                    | Oscilador XZ TRADERS                   |
 | XZ ORO      | 2.500.000                    | Volume Profile XZ TRADERS              |
 | XZ ESMERALDA | 10.000.000                  | Mapa de liquidaciones (XZ TRADERS Heatmap, TradingView) |
@@ -160,7 +160,7 @@ Se configuran en Netlify, en *Site configuration → Environment variables*. Nun
 | `ALLOWED_ORIGINS`       | No          | Otras webs que pueden usar la API, separadas por comas (xztraders.com y www.xztraders.com siempre están permitidas: `SITE_ORIGINS` en `src/handler.js`) |
 | `CONTACT_URL`           | No (`https://t.me/baezza`) | Adónde lleva una ventaja desbloqueada que no tiene enlace propio |
 | `URL_GRUPO_VIP`         | No          | Grupo VIP (desde el registro). Sin él, lleva al bot `@xztraders_aibot` |
-| `URL_INDICADOR`         | No          | Indicador JAPONÉS (`https://es.tradingview.com/script/stIGX5O9/`)      |
+| `URL_INDICADOR`         | No          | Otro enlace para el Indicador JAPONÉS (por defecto, `tradingview.com/script/stIGX5O9`; desde XZ SOCIO, con depósito) |
 | `URL_OSCILADOR`         | No          | Otro enlace para el Oscilador (por defecto, `tradingview.com/script/1eGHEyv3`) |
 | `URL_SENALES`           | No          | Otro enlace para las Señales (por defecto, `tradingview.com/script/v5SOXPAv`)  |
 | `URL_MENTORIA`          | No          | Reserva de la mentoría 1 a 1                                           |

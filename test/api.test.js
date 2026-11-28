@@ -272,7 +272,7 @@ describe('niveles', () => {
   it('indicadores: categoría y cuánto falta para los bloqueados', () => {
     const profile = buildProfile({ uid: 'LBA1', stats: { lifetime: 120_000 } }, ENV);
     const ind = profile.benefits.filter((b) => b.category === 'indicador');
-    assert.deepEqual(ind.map((b) => [b.id, b.tier.id, b.unlocked]), [['indicador', 'bronce', true], ['oscilador', 'plata', false], ['soportes-resistencias', 'plata', false], ['volume-profile', 'oro', false], ['mapa-liquidaciones', 'esmeralda', false], ['senales', 'platino', false]]);
+    assert.deepEqual(ind.map((b) => [b.id, b.tier.id, b.unlocked]), [['indicador', 'socio', true], ['oscilador', 'plata', false], ['soportes-resistencias', 'plata', false], ['volume-profile', 'oro', false], ['mapa-liquidaciones', 'esmeralda', false], ['senales', 'platino', false]]);
     assert.equal(ind[1].left, 880_000); // 1.000.000 − 120.000
     assert.equal(ind[1].trades, 85);
     assert.equal(ind[2].left, 880_000); // Soportes y Resistencias, también en XZ PLATA
@@ -303,8 +303,8 @@ describe('niveles', () => {
     assert.equal(at100M().mentoria.url, ENV.URL_MENTORIA);
   });
 
-  it('la única ventaja de XZ SOCIO es el grupo VIP', () => {
-    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio').map((b) => b.id), ['grupo-vip']);
+  it('XZ SOCIO tiene el grupo VIP y el Indicador JAPONÉS', () => {
+    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio').map((b) => b.id), ['grupo-vip', 'indicador']);
   });
 
   it('el grupo VIP se abre con el depósito mínimo, sin volumen', () => {
@@ -319,8 +319,13 @@ describe('niveles', () => {
     assert.equal(buildProfile({ uid: 'LBA1', stats: { deposit: { ok: null, amount: null } } }, ENV).deposited, true);
   });
 
-  it('el primer desbloqueo (XZ BRONCE) es el Indicador JAPONÉS', () => {
-    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'bronce').map((b) => b.title), ['Indicador JAPONÉS']);
+  it('el Indicador JAPONÉS es de todos los socios con depósito, con su enlace de TradingView', () => {
+    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio' && b.category === 'indicador').map((b) => b.title), ['Indicador JAPONÉS']);
+    const at = (deposit) => buildProfile({ uid: 'LBA1', stats: { lifetime: 0, deposit } }, {}).benefits.find((b) => b.id === 'indicador');
+    assert.equal(at({ ok: true, amount: 100 }).unlocked, true);
+    assert.equal(at({ ok: true, amount: 100 }).url, 'https://es.tradingview.com/script/stIGX5O9/');
+    assert.equal(at({ ok: false, amount: 0 }).unlocked, false);
+    assert.equal(at({ ok: false, amount: 0 }).url, undefined);
   });
 
   it('XZ ORO da el Volume Profile XZ TRADERS al desbloquearlo', () => {
@@ -359,8 +364,8 @@ describe('niveles', () => {
   });
 
   it('ignora enlaces que no son https', () => {
-    const profile = buildProfile({ uid: 'LBA1', stats: { lifetime: 120_000 } }, { URL_INDICADOR: 'javascript:alert(1)' });
-    assert.equal(profile.benefits.find((b) => b.id === 'indicador').url, 'https://t.me/baezza');
+    const profile = buildProfile({ uid: 'LBA1', stats: { lifetime: 1_200_000 } }, { URL_OSCILADOR: 'javascript:alert(1)' });
+    assert.equal(profile.benefits.find((b) => b.id === 'oscilador').url, 'https://es.tradingview.com/script/1eGHEyv3/');
   });
 });
 

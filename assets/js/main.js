@@ -999,8 +999,8 @@ function perkCard(b) {
 }
 
 const TIER_LEADS = {
-  socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP. Tu primera operación de futuros ya suma; en XZ BRONCE te espera el Indicador JAPONÉS.',
-  bronce: 'El Indicador JAPONÉS ya es tuyo. Siguiente parada: XZ PLATA, con el Oscilador y Soportes y Resistencias XZ TRADERS.',
+  socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP y el Indicador JAPONÉS. Tu primera operación de futuros ya suma para subir de nivel.',
+  bronce: 'Ya eres XZ BRONCE: todo lo que operas suma. Siguiente parada: XZ PLATA, con el Oscilador y Soportes y Resistencias XZ TRADERS.',
   plata: 'El Oscilador y Soportes y Resistencias XZ TRADERS ya son tuyos. En XZ ORO te espera el Volume Profile XZ TRADERS.',
   oro: 'Estás entre los socios que más operan: el Volume Profile XZ TRADERS ya es tuyo. En XZ ESMERALDA, el mapa de liquidaciones.',
   esmeralda: 'Nivel ESMERALDA: el mapa de liquidaciones ya es tuyo. En XZ PLATINO, las Señales XZ TRADERS.',

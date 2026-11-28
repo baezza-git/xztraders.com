@@ -88,13 +88,16 @@ export const BENEFITS = [
     fallbackCta: 'Pedir acceso a @xztraders_aibot',
   },
   {
+    // XZ TRADERS <スキャ> Scalping 1m/5m: el de la estrategia de scalping
+    // japonés (/socios/estrategia/). Para todos los socios con depósito.
     id: 'indicador',
-    tier: 'bronce',
+    tier: 'socio',
     category: 'indicador',
     title: 'Indicador JAPONÉS',
-    text: 'El indicador que uso para detectar zonas de compra y venta, en TradingView.',
+    text: 'El indicador de nuestra estrategia de scalping japonés, en TradingView.',
     cta: 'Abrir en TradingView',
     urlEnv: 'URL_INDICADOR',
+    url: 'https://es.tradingview.com/script/stIGX5O9/',
   },
   {
     id: 'oscilador',
@@ -240,7 +243,7 @@ function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exc
     ...['bronce', 'plata'].map((id) => ({
       id,
       title: `Llega a ${tier(id).name}`,
-      text: `${fmt(tier(id).min)} USDT de volumen acumulado. Desbloqueas ${perksOf(id).join(' y ')}.`,
+      text: `${fmt(tier(id).min)} USDT de volumen acumulado. ${perksOf(id).length ? `Desbloqueas ${perksOf(id).join(' y ')}.` : 'Tu primer nivel de socio.'}`,
       done: lifetime >= tier(id).min,
       current: lifetime,
       target: tier(id).min,
