@@ -33,7 +33,7 @@ export const ACADEMIA = [
         id: 'introduccion',
         titulo: 'Introducción a la Formación de XZ TRADERS',
         descripcion: 'Empieza aquí: la bienvenida a la formación de XZ TRADERS.',
-        youtube: 'udPhmtCB64I',
+        youtube: 'htSv8wdtvSk',
       },
     ],
   },
