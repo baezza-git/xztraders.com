@@ -41,6 +41,12 @@ export const ACADEMIA = [
         descripcion: 'Cómo analizar el gráfico en TradingView.',
         youtube: 'uF7UbG9czMQ',
       },
+      {
+        id: 'patrones-tecnicos',
+        titulo: 'Patrones Técnicos',
+        descripcion: 'Los patrones técnicos del gráfico y cómo usarlos.',
+        youtube: '8wwK9dOlQy8',
+      },
     ],
   },
 ];
