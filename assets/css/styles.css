@@ -11186,3 +11186,156 @@ a.news__title:hover {
     animation: none;
   }
 }
+
+/* Estrategia + Indicador Japonés (/socios/estrategia/) */
+.strat {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.strat__video {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(139, 123, 255, 0.22), transparent 60%),
+    linear-gradient(180deg, #121218, #08080b);
+}
+
+.strat__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.strat__soon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.strat__soon strong {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.strat__soon small {
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.strat__play {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border: 1px solid var(--violet-line);
+  border-radius: 50%;
+  background: rgba(139, 123, 255, 0.14);
+  color: var(--violet-hi);
+  box-shadow: 0 0 40px var(--violet-glow);
+}
+
+.strat__play svg {
+  width: 26px;
+  height: 26px;
+}
+
+.strat__card {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.strat__kicker {
+  margin: 0;
+  color: var(--violet-hi);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.strat__name {
+  margin: -8px 0 0;
+  color: var(--text);
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.strat__steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strat__steps li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.strat__steps b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--violet-line);
+  border-radius: 50%;
+  color: var(--violet-hi);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.strat__steps span {
+  display: grid;
+  gap: 2px;
+}
+
+.strat__steps strong {
+  color: var(--text);
+  font-size: 14.5px;
+}
+
+.strat__steps small {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.strat__btn {
+  justify-content: center;
+}
+
+.strat__alt {
+  justify-self: center;
+  font-size: 13.5px;
+}
+
+@media (max-width: 900px) {
+  .strat {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Menú del móvil: un grupo de 4 va en 2 × 2 */
+.mmenu__grid:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(2, 1fr);
+}

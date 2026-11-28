@@ -421,6 +421,7 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // derecha). El mismo nombre en escritorio y en móvil.
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
+  { page: 'estrategia', href: '/socios/estrategia/', label: 'Estrategia', icon: 'i-target' },
   { page: 'ventajas', href: '/socios/ventajas/', label: 'Ventajas', icon: 'i-shield' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
   { page: 'premios', href: '/socios/premios/', label: 'Premios', icon: 'i-gift' },
@@ -464,7 +465,7 @@ function fitMemberNav() {
 // Escritorio: menú lateral por grupos, como un terminal; arriba, el título de la
 // página. En móvil y tableta sigue la barra de abajo.
 const SIDE_GROUPS = [
-  ['General', ['panel']],
+  ['General', ['panel', 'estrategia']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
   ['Mercado', ['tradingview', 'liquidaciones', 'noticias', 'calendario']],
@@ -472,6 +473,7 @@ const SIDE_GROUPS = [
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
+  estrategia: ['Estrategia + Indicador Japonés', 'El scalping japonés en vídeo y el indicador para TradingView'],
   ventajas: ['Ventajas', 'Lo que ya tienes y lo que desbloqueas con tu nivel'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   premios: ['Premios', 'Lo que has ganado y lo que puedes ganar'],
@@ -577,9 +579,9 @@ function buildSide(page) {
 const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
-  ['Ganar', ['premios', 'torneos', 'beneficios']],
+  ['Ganar', ['premios', 'torneos', 'beneficios', 'ventajas']],
+  ['Trading', ['estrategia', 'tradingview', 'indicadores']],
   ['Mercado', ['noticias', 'calendario', 'liquidaciones']],
-  ['Trading', ['tradingview', 'indicadores', 'ventajas']],
 ];
 
 function tabLabel(tab) {
@@ -1054,8 +1056,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'academia', 'notificaciones'];
-const GATED_PAGES = { premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'la estrategia y el indicador japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -1079,7 +1081,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (ventajas, indicadores, academia, premios, torneo, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, ventajas, indicadores, academia, premios, torneo, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -4092,6 +4094,24 @@ function initNews() {
   schedule();
 }
 
+/* Estrategia + Indicador Japonés (/socios/estrategia/): el vídeo de YouTube
+   sale del atributo data-strat-video de la página (el ID del vídeo). Vacío,
+   se queda el aviso de «Vídeo en preparación». */
+function initStrategy() {
+  const box = document.querySelector('[data-strat-video]');
+  const id = box?.dataset.stratVideo?.trim();
+  if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  const frame = document.createElement('iframe');
+  frame.className = 'strat__frame';
+  frame.title = 'Estrategia de scalping japonés de XZ TRADERS';
+  frame.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+  frame.allowFullscreen = true;
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;
+  box.replaceChildren(frame);
+  box.classList.add('has-video');
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -4116,6 +4136,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'tradingview' && !GATED) initTradingView();
   if (PAGE === 'calendario' && !GATED) initCalendar();
   if (PAGE === 'noticias' && !GATED) initNews();
+  if (PAGE === 'estrategia' && !GATED) initStrategy();
 }
 initYear();
 initVipDate();
