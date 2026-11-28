@@ -585,6 +585,7 @@ describe('/api', () => {
     assert.ok(Array.isArray(data.modulos));
     assert.equal(data.modulos[0].clases[0].titulo, 'Introducción a la Formación de XZ TRADERS');
     assert.equal(data.modulos[0].clases[0].youtube, 'htSv8wdtvSk');
+    assert.deepEqual(data.modulos[0].clases.map((c) => c.youtube), ['htSv8wdtvSk', 'uF7UbG9czMQ']);
     const anon = await handleApi(request('/api/academia'), ENV, { now: NOW });
     assert.deepEqual(await anon.json(), { ok: false, code: 'no_session' });
   });

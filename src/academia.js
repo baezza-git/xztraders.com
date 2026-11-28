@@ -35,6 +35,12 @@ export const ACADEMIA = [
         descripcion: 'Empieza aquí: la bienvenida a la formación de XZ TRADERS.',
         youtube: 'htSv8wdtvSk',
       },
+      {
+        id: 'analisis-tradingview',
+        titulo: 'Análisis en TradingView',
+        descripcion: 'Cómo analizar el gráfico en TradingView.',
+        youtube: 'uF7UbG9czMQ',
+      },
     ],
   },
 ];
