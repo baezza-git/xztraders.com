@@ -3441,7 +3441,7 @@ function acPlayer(lesson, autoplay) {
 function acRender() {
   const lesson = ac.current;
   const index = ac.lessons.indexOf(lesson);
-  setText('[data-ac-module]', `${lesson.modulo} · Clase ${lesson.numero} de ${lesson.total}${lesson.duracion ? ` · ${lesson.duracion}` : ''}`);
+  setText('[data-ac-module]', `${lesson.modulo} · Capítulo ${lesson.numero} de ${lesson.total}${lesson.duracion ? ` · ${lesson.duracion}` : ''}`);
   setText('[data-ac-title]', lesson.titulo);
   setText('[data-ac-text]', lesson.descripcion);
   const seen = ac.seen.has(lesson.id);

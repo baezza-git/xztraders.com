@@ -23,7 +23,21 @@
    }
    ========================================================================== */
 
-export const ACADEMIA = [];
+export const ACADEMIA = [
+  {
+    id: 'formacion',
+    titulo: 'Formación XZ TRADERS',
+    descripcion: 'La formación de XZ TRADERS, capítulo a capítulo.',
+    clases: [
+      {
+        id: 'introduccion',
+        titulo: 'Introducción a la Formación de XZ TRADERS',
+        descripcion: 'Empieza aquí: la bienvenida a la formación de XZ TRADERS.',
+        youtube: 'udPhmtCB64I',
+      },
+    ],
+  },
+];
 
 // ID de YouTube válido (11 caracteres): lo que no lo es no se envía.
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
