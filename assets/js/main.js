@@ -3542,8 +3542,8 @@ async function initAcademia() {
    - XZ Scalping (por defecto, en 1 minuto): velas e indicador «XZ TRADERS
      Scalping 1m/5m» calculados en la API (/api/mercado/scalping: la lógica no
      está en la web), pintados con TradingView Lightweight Charts
-     (assets/vendor): banda EMA 9/21, cruces, zonas TP/SL de las últimas 5
-     operaciones con su resultado y la operación abierta. Se actualiza cada 15 s
+     (assets/vendor): banda EMA 9/21, cruces, zona TP/SL de la última
+     operación con su resultado y la operación abierta. Se actualiza cada 15 s
      (1m) o 30 s (5m) mientras la pestaña está a la vista.
    - TradingView: el gráfico oficial («Advanced Chart») en un iframe de
      tradingview-widget.com, con los futuros perpetuos de LBANK. Sin el script

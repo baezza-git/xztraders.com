@@ -55,7 +55,7 @@ export const SCALPING = {
   velaMax: 3.0,
   cooldown: 3,
   // Visual
-  nOps: 5,
+  nOps: 1, // en el gráfico de la web, solo la última operación
 };
 
 export const SCALPING_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];

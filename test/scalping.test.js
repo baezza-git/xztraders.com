@@ -94,7 +94,7 @@ describe('/api/mercado/scalping', () => {
     assert.equal(s.velas.length, 600);
     assert.equal(s.emaR.length, 600);
     assert.ok(s.cruces.length > 0);
-    assert.ok(s.ops.length > 0 && s.ops.length <= 5);
+    assert.equal(s.ops.length, 1); // solo la última operación
     assert.deepEqual(Object.keys(s.stats), ['hoy', 'total']);
     assert.equal(s.config.apal, 52);
   });
