@@ -421,7 +421,8 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // derecha). El mismo nombre en escritorio y en móvil.
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
-  { page: 'estrategia', href: '/socios/estrategia/', label: 'Estrategia', icon: 'i-target' },
+  // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés. HOT para destacarla.
+  { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target', hot: true },
   { page: 'ventajas', href: '/socios/ventajas/', label: 'Ventajas', icon: 'i-shield' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
   { page: 'premios', href: '/socios/premios/', label: 'Premios', icon: 'i-gift' },
@@ -473,7 +474,7 @@ const SIDE_GROUPS = [
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
-  estrategia: ['Estrategia + Indicador Japonés', 'El scalping japonés en vídeo y el indicador para TradingView'],
+  estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   ventajas: ['Ventajas', 'Lo que ya tienes y lo que desbloqueas con tu nivel'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   premios: ['Premios', 'Lo que has ganado y lo que puedes ganar'],
@@ -1057,7 +1058,7 @@ const MIN_DEPOSIT = 100;
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
 const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'la estrategia y el indicador japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -4103,7 +4104,7 @@ function initStrategy() {
   if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
   const frame = document.createElement('iframe');
   frame.className = 'strat__frame';
-  frame.title = 'Estrategia de scalping japonés de XZ TRADERS';
+  frame.title = 'Mi Estrategia: tutorial de scalping japonés de XZ TRADERS';
   frame.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';
   frame.allowFullscreen = true;
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
