@@ -20,8 +20,8 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 | Nivel       | Volumen acumulado (USDT)     | Desbloquea                             |
 | ----------- | ---------------------------- | -------------------------------------- |
 | XZ SOCIO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS e Indicador JAPONÉS (el de la estrategia, `/socios/estrategia/`) |
-| XZ BRONCE   | 100.000                      | (primer nivel; sin ventaja propia)     |
-| XZ PLATA    | 1.000.000                    | Oscilador XZ TRADERS                   |
+| XZ BRONCE   | 100.000                      | Oscilador XZ TRADERS                   |
+| XZ PLATA    | 1.000.000                    | Soportes y Resistencias XZ TRADERS     |
 | XZ ORO      | 2.500.000                    | Volume Profile XZ TRADERS              |
 | XZ ESMERALDA | 10.000.000                  | Mapa de liquidaciones (XZ TRADERS Heatmap, TradingView) |
 | XZ PLATINO  | 50.000.000                    | Señales XZ TRADERS                     |

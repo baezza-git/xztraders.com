@@ -272,19 +272,19 @@ describe('niveles', () => {
   it('indicadores: categoría y cuánto falta para los bloqueados', () => {
     const profile = buildProfile({ uid: 'LBA1', stats: { lifetime: 120_000 } }, ENV);
     const ind = profile.benefits.filter((b) => b.category === 'indicador');
-    assert.deepEqual(ind.map((b) => [b.id, b.tier.id, b.unlocked]), [['indicador', 'socio', true], ['oscilador', 'plata', false], ['soportes-resistencias', 'plata', false], ['volume-profile', 'oro', false], ['mapa-liquidaciones', 'esmeralda', false], ['senales', 'platino', false]]);
-    assert.equal(ind[1].left, 880_000); // 1.000.000 − 120.000
-    assert.equal(ind[1].trades, 85);
-    assert.equal(ind[2].left, 880_000); // Soportes y Resistencias, también en XZ PLATA
+    assert.deepEqual(ind.map((b) => [b.id, b.tier.id, b.unlocked]), [['indicador', 'socio', true], ['oscilador', 'bronce', true], ['soportes-resistencias', 'plata', false], ['volume-profile', 'oro', false], ['mapa-liquidaciones', 'esmeralda', false], ['senales', 'platino', false]]);
+    assert.equal(ind[2].left, 880_000); // Soportes y Resistencias (XZ PLATA): 1.000.000 − 120.000
+    assert.equal(ind[2].trades, 85);
   });
 
-  it('XZ PLATA da el Oscilador y Soportes y Resistencias y XZ PLATINO las Señales, con su enlace de TradingView al desbloquearlos', () => {
+  it('XZ BRONCE da el Oscilador, XZ PLATA Soportes y Resistencias y XZ PLATINO las Señales, con su enlace de TradingView al desbloquearlos', () => {
     const at = (lifetime) => Object.fromEntries(buildProfile({ uid: 'LBA1', stats: { lifetime } }, ENV).benefits.map((b) => [b.id, b]));
-    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'plata').map((b) => b.id), ['oscilador', 'soportes-resistencias']);
+    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'bronce').map((b) => b.id), ['oscilador']);
+    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'plata').map((b) => b.id), ['soportes-resistencias']);
     assert.deepEqual(BENEFITS.filter((b) => b.tier === 'platino').map((b) => b.id), ['senales']);
     assert.deepEqual(BENEFITS.filter((b) => b.tier === 'diamante').map((b) => b.id), ['mentoria']);
-    assert.equal(at(999_999).oscilador.url, undefined);
-    assert.equal(at(1_000_000).oscilador.url, 'https://es.tradingview.com/script/1eGHEyv3/');
+    assert.equal(at(99_999).oscilador.url, undefined);
+    assert.equal(at(100_000).oscilador.url, 'https://es.tradingview.com/script/1eGHEyv3/');
     assert.equal(at(999_999)['soportes-resistencias'].url, undefined);
     assert.equal(at(1_000_000)['soportes-resistencias'].url, 'https://es.tradingview.com/script/e7Trtwx5/');
     assert.equal(at(49_999_999).senales.url, undefined);

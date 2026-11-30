@@ -101,7 +101,7 @@ export const BENEFITS = [
   },
   {
     id: 'oscilador',
-    tier: 'plata',
+    tier: 'bronce',
     category: 'indicador',
     title: 'Oscilador XZ TRADERS',
     text: 'RSI, estocástico o MACD en un panel, con divergencias y un resumen de tendencia y momento.',
