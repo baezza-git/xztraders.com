@@ -10462,6 +10462,42 @@ a.hub-tile:hover {
   }
 }
 
+/* Escritorio: la marca va arriba, al lado de «Operar en LBANK» (.dash-nav__site),
+   y la flotante se quita. En el móvil y la tableta, al revés. */
+.dash-nav__site {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 0 1px rgba(139, 123, 255, 0.12);
+}
+
+.dash-nav__site svg {
+  width: 22px;
+  height: 16px;
+  fill: url(#mark-grad);
+}
+
+@media (min-width: 1021px) {
+  .watermark__tag {
+    display: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .dash-nav__site {
+    display: none;
+  }
+}
+
 /* Con el panel «Menú» abierto, la etiqueta no tapa el panel */
 body.menu-open .watermark__tag {
   display: none;

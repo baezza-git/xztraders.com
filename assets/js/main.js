@@ -820,6 +820,12 @@ function initMemberNav() {
   trade.rel = 'noopener';
   trade.append(icon('i-arrow-up'));
   document.querySelector('.dash-nav')?.prepend(trade);
+  // Marca para los streams, en escritorio: «xztraders.com» al lado de «Operar»
+  // (en el móvil va la etiqueta flotante, .watermark__tag).
+  const site = el('span', 'dash-nav__site');
+  site.setAttribute('aria-hidden', 'true');
+  site.append(icon('logo-mark'), el('span', '', 'xztraders.com'));
+  trade.before(site);
   currentUid = sessionUid();
   renderUid();
   // Se vuelve a ajustar si cambia el ancho de la ventana o de cualquier parte
