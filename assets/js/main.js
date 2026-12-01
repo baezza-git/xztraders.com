@@ -1904,7 +1904,7 @@ const LIQ_MIN = 50;
 const liq = { items: [], seen: new Set(), contracts: {}, filter: 'all', frame: 0, firstLive: Infinity };
 
 const usdShort = (n) => `${formatCompact(n)} $`;
-const pricePrecision = (n) => (n >= 1000 ? 1 : n >= 1 ? 2 : 5);
+const pricePrecision = (n) => (n >= 1000 ? 1 : n >= 1 ? 2 : n >= 0.01 ? 5 : Math.min(10, Math.ceil(-Math.log10(n)) + 3));
 const formatPrice = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: pricePrecision(n), useGrouping: 'always' }).format(n);
 
 function liqAdd(instId, details, live) {
@@ -2285,6 +2285,7 @@ function initHeatmap() {
       document.querySelectorAll(`[data-hm-${attr}]`).forEach((b) => b.classList.toggle('is-on', b === button));
       loadHeatmap();
     });
+  initCoinMore(document.querySelector('[data-hm-coins]'), 'data-hm-coin');
   pick('coin', 'coin');
   pick('range', 'range');
   // Pantalla completa: la del navegador si se puede; si no (iPhone), el mapa
@@ -3561,7 +3562,55 @@ async function initAcademia() {
    modo XZ Scalping en 1 minuto es siempre el de entrada.
    ========================================================================== */
 const TV_KEY = 'xz_tv';
-const TV_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
+// Monedas de los gráficos (la API tiene la misma lista: src/monedas.js). Las 5
+// primeras van en botones; el resto, en el desplegable «Más monedas».
+const XZ_COINS = [
+  'BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'ADA', 'TRX', 'LINK', 'AVAX', 'SUI', 'LTC',
+  'DOT', 'BCH', 'NEAR', 'APT', 'UNI', 'PEPE', 'SHIB', 'WIF', 'ARB', 'OP', 'ATOM', 'ETC',
+  'FIL', 'INJ', 'HYPE', 'ENA', 'AAVE', 'XLM', 'HBAR', 'ONDO', 'TAO', 'TIA', 'ZEC', 'WLD',
+];
+const XZ_QUICK = XZ_COINS.slice(0, 5);
+const TV_COINS = XZ_COINS;
+// En BingX, PEPE y SHIB cotizan por 1.000 unidades en TradingView.
+const TV_BINGX_SYMBOL = { PEPE: '1000PEPE', SHIB: '1000SHIB' };
+
+// Decimales del precio según su tamaño (BTC 1, ETH 2, XRP 4, DOGE 5, PEPE 9…).
+const decimalsFor = (p) => (p >= 1000 ? 1 : p >= 100 ? 2 : p >= 10 ? 3 : p >= 1 ? 4 : Math.min(10, Math.ceil(-Math.log10(p)) + 3));
+
+/* Botones de moneda + desplegable «Más monedas». Al elegir una del
+   desplegable se añade su botón (data-<attr>) y se pulsa, así cada página
+   sigue con su manejador de siempre. ensureCoin pone el botón de una moneda
+   guardada que no está entre las rápidas. */
+function coinChip(group, attr, coin) {
+  const key = attr.replace(/^data-/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+  let chip = [...group.querySelectorAll(`[${attr}]`)].find((b) => b.dataset[key] === coin);
+  if (chip) return chip;
+  group.querySelector('.is-extra')?.remove();
+  chip = el('button', 'is-extra', coin);
+  chip.type = 'button';
+  chip.setAttribute(attr, coin);
+  group.querySelector('.coin-more')?.before(chip);
+  return chip;
+}
+
+function initCoinMore(group, attr) {
+  if (!group || group.querySelector('.coin-more')) return;
+  const select = el('select', 'coin-more');
+  select.setAttribute('aria-label', 'Más monedas');
+  const first = el('option', '', 'Más monedas');
+  first.value = '';
+  select.append(first, ...XZ_COINS.filter((c) => !XZ_QUICK.includes(c)).map((c) => {
+    const o = el('option', '', c);
+    o.value = c;
+    return o;
+  }));
+  group.append(select);
+  select.addEventListener('change', () => {
+    const coin = select.value;
+    select.value = '';
+    if (coin) coinChip(group, attr, coin).click();
+  });
+}
 const TV_INTERVALS = ['1', '5', '15', '60', '240', 'D'];
 const XZ_TFS = ['1', '5'];
 const XZ_REFRESH = { 1: 15_000, 5: 30_000 };
@@ -3577,7 +3626,7 @@ function tvUrl({ coin, interval }) {
   } catch {}
   const config = {
     autosize: true,
-    symbol: `${IS_BINGX ? 'BINGX' : 'LBANK'}:${coin}USDT.P`,
+    symbol: IS_BINGX ? `BINGX:${TV_BINGX_SYMBOL[coin] || coin}USDT.P` : `LBANK:${coin}USDT.P`,
     interval,
     timezone,
     theme: 'dark',
@@ -3766,6 +3815,7 @@ function xzReset() {
 
 function xzRender(d, fresh) {
   const coin = d.coin;
+  if (XZ_DECIMALS[coin] === undefined && d.velas.length) XZ_DECIMALS[coin] = decimalsFor(d.velas.at(-1)[4]);
   const tfSec = d.tf === '5' ? 300 : 60;
   const bars = d.velas.map(([t, o, h, l, c]) => ({ time: xzLocal(t), open: o, high: h, low: l, close: c }));
   const first = d.velas[0][0];
@@ -3837,6 +3887,9 @@ function initTradingView() {
     if (TV_COINS.includes(saved.coin)) state.coin = saved.coin;
     if (TV_INTERVALS.includes(saved.interval)) state.interval = saved.interval;
   } catch {}
+  // Más monedas en un desplegable; si la guardada no está entre las rápidas, su botón.
+  initCoinMore(document.querySelector('[data-tv-coins]'), 'data-tv-coin');
+  if (!XZ_QUICK.includes(state.coin)) coinChip(document.querySelector('[data-tv-coins]'), 'data-tv-coin', state.coin);
   xz.state = state;
   const frameBox = document.querySelector('[data-tv-frame]');
   const xzBox = document.querySelector('[data-xz-chart]');
@@ -4961,6 +5014,9 @@ async function vpLoad({ fresh = false } = {}) {
     if (seq !== vp.seq) return;
     if (!bars.length) throw new Error('vacío');
     vp.bars = bars;
+    if (XZ_DECIMALS[vp.coin] === undefined) XZ_DECIMALS[vp.coin] = decimalsFor(bars.at(-1).c);
+    const dec = XZ_DECIMALS[vp.coin];
+    vp.candles.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
     msg.hidden = true;
     vpRender({ fit: fresh });
     status.textContent = `${vp.coin}/USDT · ${vp.tf === '1H' ? '1h' : vp.tf === '4H' ? '4h' : vp.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
@@ -5009,7 +5065,12 @@ function initVolumeProfile() {
         apply(b);
       })
     );
-  pick('data-vp-coin', (b) => {
+  const coins = document.querySelector('[data-vp-coins]');
+  initCoinMore(coins, 'data-vp-coin');
+  coins.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-vp-coin]');
+    if (!b || b.dataset.vpCoin === vp.coin) return;
+    coins.querySelectorAll('[data-vp-coin]').forEach((x) => x.classList.toggle('is-on', x === b));
     vp.coin = b.dataset.vpCoin;
     vp.bars = [];
     vp.anchor = null;

@@ -12,7 +12,9 @@
    Es un modelo: indica dónde es probable que haya liquidaciones, no las garantiza.
    ========================================================================== */
 
-export const HEATMAP_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
+import { COINS } from './monedas.js';
+
+export const HEATMAP_COINS = COINS;
 export const HEATMAP_RANGES = {
   '12h': { bar: '5m', period: '5m', count: 144 },
   '24h': { bar: '5m', period: '5m', count: 288 },
@@ -117,7 +119,7 @@ export function buildHeatmap({ candles, oi }, bins = BINS) {
   const below = clusters.filter((x) => x.price < price).sort((a, b) => b.size - a.size).slice(0, 4).sort((a, b) => b.price - a.price);
   const shorts = active.filter((x) => !x.long).reduce((a, x) => a + x.size, 0);
   const longs = active.filter((x) => x.long).reduce((a, x) => a + x.size, 0);
-  const round = (x) => x && { price: Math.round(x.price * 1e6) / 1e6, size: Math.round(x.size), pct: Math.round(pct(x.price) * 100) / 100 };
+  const round = (x) => x && { price: Number(x.price.toPrecision(8)), size: Math.round(x.size), pct: Math.round(pct(x.price) * 100) / 100 };
   // Imán: el precio suele ir a por la zona con más liquidaciones que tiene cerca.
   // Puntuación = tamaño / (distancia en % + 1): pesa más el tamaño, y lo que
   // está pegado al precio (menos de un 0,3 %) no cuenta, porque ya está ahí.

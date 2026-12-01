@@ -42,7 +42,7 @@ describe('mapa de calor de liquidaciones', () => {
     const call = (q, token) => handleApi(new Request(`https://xztraders-socios.netlify.app/api/mercado/mapa${q}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }), ENV, { fetchImpl: async () => Response.json({ code: '1', msg: 'no' }) });
     assert.equal((await (await call('?moneda=BTC&rango=24h')).json()).code, 'no_session');
     const token = createSession({ uid: 'LBA1', stats: {} }, ENV.SESSION_SECRET, Date.now());
-    assert.equal((await call('?moneda=PEPE&rango=24h', token)).status, 400);
+    assert.equal((await call('?moneda=FOO&rango=24h', token)).status, 400);
     assert.equal((await call('?moneda=BTC&rango=1y', token)).status, 400);
     assert.equal((await call('?moneda=BTC&rango=24h', token)).status, 503); // OKX falla y no hay caché
   });

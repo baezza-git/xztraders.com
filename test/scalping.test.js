@@ -84,7 +84,7 @@ describe('/api/mercado/scalping', () => {
   it('pide sesión y el depósito mínimo', async () => {
     assert.deepEqual(await call(null), { ok: false, code: 'no_session' });
     assert.deepEqual(await call(token({ ok: false, amount: 0 })), { ok: false, code: 'no_deposit' });
-    assert.equal((await call(token({ ok: true }), '?moneda=PEPE&tf=1')).code, 'bad_request');
+    assert.equal((await call(token({ ok: true }), '?moneda=FOO&tf=1')).code, 'bad_request');
   });
 
   it('da velas, EMAs, cruces y operaciones, sin la lógica', async () => {

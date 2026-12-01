@@ -18,6 +18,8 @@
    Velas: futuros perpetuos de OKX (LBANK no publica las velas de sus futuros).
    ========================================================================== */
 
+import { COINS } from './monedas.js';
+
 export const SCALPING = {
   zona: 'Europe/Madrid',
   emaRapida: 9,
@@ -58,7 +60,7 @@ export const SCALPING = {
   nOps: 1, // en el gráfico de la web, solo la última operación
 };
 
-export const SCALPING_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
+export const SCALPING_COINS = COINS;
 export const SCALPING_TFS = { 1: { bar: '1m', ms: 60_000 }, 5: { bar: '5m', ms: 300_000 } };
 const HISTORY = 1200; // velas para calcular (las primeras sirven de arranque de EMAs y ATR)
 const SHOWN = 600; // velas que se envían a la web
@@ -262,7 +264,8 @@ export async function fetchCandles(coin, tf, previous = null, fetchImpl = fetch)
   return [...byTime.values()].sort((a, b) => a.t - b.t).slice(-HISTORY);
 }
 
-const round = (x, d = 6) => (x === null ? null : Math.round(x * 10 ** d) / 10 ** d);
+// 8 cifras significativas: vale para BTC (60.000) y para PEPE (0,0000036).
+const round = (x) => (x === null || x === 0 ? x : Number(x.toPrecision(8)));
 
 // Lo que se manda a la web: las últimas SHOWN velas y lo que cae dentro.
 export function scalpingView(coin, tf, candles, now = Date.now()) {
