@@ -272,9 +272,9 @@ describe('niveles', () => {
   it('indicadores: categoría y cuánto falta para los bloqueados', () => {
     const profile = buildProfile({ uid: 'LBA1', stats: { lifetime: 120_000 } }, ENV);
     const ind = profile.benefits.filter((b) => b.category === 'indicador');
-    assert.deepEqual(ind.map((b) => [b.id, b.tier.id, b.unlocked]), [['indicador', 'socio', true], ['oscilador', 'bronce', true], ['soportes-resistencias', 'plata', false], ['volume-profile', 'oro', false], ['mapa-liquidaciones', 'esmeralda', false], ['senales', 'platino', false]]);
-    assert.equal(ind[2].left, 880_000); // Soportes y Resistencias (XZ PLATA): 1.000.000 − 120.000
-    assert.equal(ind[2].trades, 85);
+    assert.deepEqual(ind.map((b) => [b.id, b.tier.id, b.unlocked]), [['indicador', 'socio', true], ['bollinger', 'socio', true], ['oscilador', 'bronce', true], ['soportes-resistencias', 'plata', false], ['volume-profile', 'oro', false], ['mapa-liquidaciones', 'esmeralda', false], ['senales', 'platino', false]]);
+    assert.equal(ind[3].left, 880_000); // Soportes y Resistencias (XZ PLATA): 1.000.000 − 120.000
+    assert.equal(ind[3].trades, 85);
   });
 
   it('XZ BRONCE da el Oscilador, XZ PLATA Soportes y Resistencias y XZ PLATINO las Señales, con su enlace de TradingView al desbloquearlos', () => {
@@ -303,8 +303,8 @@ describe('niveles', () => {
     assert.equal(at100M().mentoria.url, ENV.URL_MENTORIA);
   });
 
-  it('XZ SOCIO tiene el grupo VIP y el Indicador JAPONÉS', () => {
-    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio').map((b) => b.id), ['grupo-vip', 'indicador']);
+  it('XZ SOCIO tiene el grupo VIP, el Indicador JAPONÉS y las Bandas de Bollinger', () => {
+    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio').map((b) => b.id), ['grupo-vip', 'indicador', 'bollinger']);
   });
 
   it('el grupo VIP se abre con el depósito mínimo, sin volumen', () => {
@@ -320,7 +320,10 @@ describe('niveles', () => {
   });
 
   it('el Indicador JAPONÉS es de todos los socios con depósito, con su enlace de TradingView', () => {
-    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio' && b.category === 'indicador').map((b) => b.title), ['Indicador JAPONÉS']);
+    assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio' && b.category === 'indicador').map((b) => b.title), ['Indicador JAPONÉS', 'Bandas de Bollinger XZ TRADERS']);
+    const bb = buildProfile({ uid: 'LBA1', stats: { lifetime: 0, deposit: { ok: true, amount: 100 } } }, {}).benefits.find((b) => b.id === 'bollinger');
+    assert.equal(bb.unlocked, true);
+    assert.equal(bb.url, 'https://es.tradingview.com/script/sotiocT3/');
     const at = (deposit) => buildProfile({ uid: 'LBA1', stats: { lifetime: 0, deposit } }, {}).benefits.find((b) => b.id === 'indicador');
     assert.equal(at({ ok: true, amount: 100 }).unlocked, true);
     assert.equal(at({ ok: true, amount: 100 }).url, 'https://es.tradingview.com/script/stIGX5O9/');
@@ -614,7 +617,7 @@ describe('/api', () => {
     assert.equal(p.exchange, 'bingx');
     assert.equal(p.prizes, false);
     const open = p.benefits.filter((b) => b.unlocked).map((b) => b.id);
-    assert.deepEqual(open, ['indicador', 'oscilador', 'soportes-resistencias', 'volume-profile']);
+    assert.deepEqual(open, ['indicador', 'bollinger', 'oscilador', 'soportes-resistencias', 'volume-profile']);
     const vip = p.benefits.find((b) => b.id === 'grupo-vip');
     assert.equal(vip.unlocked, false);
     assert.equal(vip.lbankOnly, true);

@@ -100,6 +100,17 @@ export const BENEFITS = [
     url: 'https://es.tradingview.com/script/stIGX5O9/',
   },
   {
+    // XZ TRADERS <> Bandas de Bollinger: para todos los socios con depósito (LBANK o BingX).
+    id: 'bollinger',
+    tier: 'socio',
+    category: 'indicador',
+    title: 'Bandas de Bollinger XZ TRADERS',
+    text: 'Las Bandas de Bollinger de XZ TRADERS en tu gráfico de TradingView.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_BOLLINGER',
+    url: 'https://es.tradingview.com/script/sotiocT3/',
+  },
+  {
     id: 'oscilador',
     tier: 'bronce',
     category: 'indicador',

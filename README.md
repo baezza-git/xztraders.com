@@ -19,7 +19,7 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 | Nivel       | Volumen acumulado (USDT)     | Desbloquea                             |
 | ----------- | ---------------------------- | -------------------------------------- |
-| XZ SOCIO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS e Indicador JAPONÉS (el de la estrategia, `/socios/estrategia/`) |
+| XZ SOCIO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS, Indicador JAPONÉS (el de la estrategia, `/socios/estrategia/`) y Bandas de Bollinger XZ TRADERS |
 | XZ BRONCE   | 100.000                      | Oscilador XZ TRADERS                   |
 | XZ PLATA    | 1.000.000                    | Soportes y Resistencias XZ TRADERS     |
 | XZ ORO      | 2.500.000                    | Volume Profile XZ TRADERS              |
@@ -167,6 +167,7 @@ Se configuran en Netlify, en *Site configuration → Environment variables*. Nun
 | `CONTACT_URL`           | No (`https://t.me/baezza`) | Adónde lleva una ventaja desbloqueada que no tiene enlace propio |
 | `URL_GRUPO_VIP`         | No          | Grupo VIP (desde el registro). Sin él, lleva al bot `@xztraders_aibot` |
 | `URL_INDICADOR`         | No          | Otro enlace para el Indicador JAPONÉS (por defecto, `tradingview.com/script/stIGX5O9`; desde XZ SOCIO, con depósito) |
+| `URL_BOLLINGER`         | No          | Otro enlace para las Bandas de Bollinger (por defecto, `tradingview.com/script/sotiocT3`) |
 | `URL_OSCILADOR`         | No          | Otro enlace para el Oscilador (por defecto, `tradingview.com/script/1eGHEyv3`) |
 | `URL_SENALES`           | No          | Otro enlace para las Señales (por defecto, `tradingview.com/script/v5SOXPAv`)  |
 | `URL_MENTORIA`          | No          | Reserva de la mentoría 1 a 1                                           |
