@@ -10435,25 +10435,6 @@ a.hub-tile:hover {
   position: relative;
 }
 
-.tv:fullscreen::after,
-.tv.is-full::after,
-.hm__main:fullscreen::after,
-.hm__main.is-full::after {
-  content: "xztraders.com";
-  position: absolute;
-  right: 22px;
-  bottom: 20px;
-  z-index: 5;
-  padding: 7px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  background: rgba(8, 8, 11, 0.72);
-}
 
 /* ==========================================================================
    Portada: 3 pasos (lp-flow) y escaparate visual (lp-show: scalping japonés,
@@ -12190,12 +12171,18 @@ a.news__title:hover {
   position: relative;
 }
 
+/* Marca de agua en pantalla completa (todos los gráficos): flotando abajo a
+   la izquierda, por encima del eje de fechas y del logo de TradingView. */
+.tv:fullscreen::after,
+.tv.is-full::after,
+.hm__main:fullscreen::after,
+.hm__main.is-full::after,
 .fs-box:fullscreen::after,
 .fs-box.is-full::after {
   content: "xztraders.com";
   position: absolute;
-  right: 22px;
-  bottom: 20px;
+  left: 72px;
+  bottom: 70px;
   z-index: 5;
   padding: 7px 14px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -12206,6 +12193,25 @@ a.news__title:hover {
   letter-spacing: 0.02em;
   pointer-events: none;
   background: rgba(8, 8, 11, 0.72);
+  box-shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(139, 123, 255, 0.12);
+  animation: wm-float 6s ease-in-out infinite;
+}
+
+@keyframes wm-float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv:fullscreen::after,
+  .tv.is-full::after,
+  .hm__main:fullscreen::after,
+  .hm__main.is-full::after,
+  .fs-box:fullscreen::after,
+  .fs-box.is-full::after {
+    animation: none;
+  }
 }
 
 .cy-panel__head .hm__full {
