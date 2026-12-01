@@ -435,6 +435,7 @@ const MEMBER_TABS = [
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
+  { page: 'ema', href: '/socios/ema/', label: 'EMA 200', icon: 'i-ema' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
@@ -477,7 +478,7 @@ const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia']],
 ];
 const PAGE_META = {
@@ -490,6 +491,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  ema: ['EMA 200', 'La EMA de 200 en dorado: la tendencia de un vistazo'],
   fibonacci: ['Fibonacci', 'El Fibonacci XZ TRADERS, dentro del gráfico'],
   volumen: ['Volume Profile', 'El perfil de volumen anclado, en un gráfico de TradingView'],
   miedo: ['Miedo y codicia', 'El sentimiento del mercado cripto, de 0 a 100'],
@@ -592,7 +594,7 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'beneficios', 'ventajas']],
-  ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'indicadores']],
+  ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'ema', 'indicadores']],
   ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
 
@@ -1070,8 +1072,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'volumen', 'fibonacci', 'ema', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -4967,7 +4969,7 @@ class VpPrimitive {
   }
 }
 
-async function vpFetch(coin, tf, tfs = VP_TFS) {
+async function vpFetch(coin, tf, tfs = VP_TFS, morePages = 3) {
   const inst = `${coin}-USDT-SWAP`;
   const bar = tfs[tf].bar;
   const get = async (path) => {
@@ -4978,7 +4980,7 @@ async function vpFetch(coin, tf, tfs = VP_TFS) {
   };
   let rows = await get(`candles?instId=${inst}&bar=${bar}&limit=300`);
   // Más historia (hasta ~600 velas): history-candles da 100 por consulta.
-  for (let i = 0; i < 3 && rows.length; i++) {
+  for (let i = 0; i < morePages && rows.length; i++) {
     const older = await get(`history-candles?instId=${inst}&bar=${bar}&limit=100&after=${rows.at(-1)[0]}`).catch(() => []);
     if (!older.length) break;
     rows = rows.concat(older);
@@ -5408,6 +5410,139 @@ function initFibonacci() {
   fibLoad({ fresh: true });
 }
 
+/* ==========================================================================
+   EMA 200 (/socios/ema/): velas de OKX (vpFetch, ~1.200 para que la EMA
+   salga como en TradingView) y la EMA de 200 cierres en dorado. Arranca con
+   la media simple de las 200 primeras, como TradingView. Al lado: tendencia,
+   distancia del precio, pendiente y último cruce.
+   ========================================================================== */
+const EMA_LEN = 200;
+const ema200 = { chart: null, candles: null, line: null, bars: [], coin: 'BTC', tf: '15m', seq: 0, timer: null };
+
+function emaOf(values, len) {
+  const out = new Array(values.length).fill(null);
+  if (values.length < len) return out;
+  let sum = 0;
+  for (let i = 0; i < len; i++) sum += values[i];
+  let prev = sum / len;
+  out[len - 1] = prev;
+  const k = 2 / (len + 1);
+  for (let i = len; i < values.length; i++) {
+    prev = values[i] * k + prev * (1 - k);
+    out[i] = prev;
+  }
+  return out;
+}
+
+function emaRender({ fit = false } = {}) {
+  const bars = ema200.bars;
+  if (!bars.length) return;
+  const fmt = (n) => xzPrice(n, ema200.coin);
+  const e = emaOf(bars.map((b) => b.c), EMA_LEN);
+  ema200.candles.setData(bars.map((b) => ({ time: xzLocal(b.t), open: b.o, high: b.h, low: b.l, close: b.c })));
+  ema200.line.setData(bars.map((b, i) => (e[i] === null ? { time: xzLocal(b.t) } : { time: xzLocal(b.t), value: e[i] })));
+  if (fit) ema200.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 300), to: bars.length + 6 });
+  const n = bars.length - 1;
+  const last = bars[n].c;
+  const v = e[n];
+  if (v === null) {
+    setText('[data-ema-trend]', `Hacen falta ${EMA_LEN} velas para la EMA 200.`);
+    return;
+  }
+  const above = last >= v;
+  const trend = document.querySelector('[data-ema-trend]');
+  trend.textContent = above ? `▲ Alcista: ${ema200.coin} está por encima de la EMA 200` : `▼ Bajista: ${ema200.coin} está por debajo de la EMA 200`;
+  trend.className = `ema-trend ${above ? 'is-up' : 'is-down'}`;
+  setText('[data-ema-value]', fmt(v));
+  setText('[data-ema-price]', fmt(last));
+  setText('[data-ema-dist]', cyPct(((last - v) / v) * 100));
+  const back = Math.max(EMA_LEN - 1, n - 10);
+  const slope = ((v - e[back]) / e[back]) * 100;
+  setText('[data-ema-slope]', `${slope >= 0 ? '▲ sube' : '▼ baja'} ${cyPct(slope)} (10 velas)`);
+  // Último cruce del cierre con la EMA.
+  let cross = null;
+  for (let i = n; i > EMA_LEN - 1; i--) {
+    const a = bars[i].c >= e[i];
+    const b = bars[i - 1].c >= e[i - 1];
+    if (a !== b) {
+      cross = { i, up: a };
+      break;
+    }
+  }
+  setText('[data-ema-cross]', cross ? `${cross.up ? '▲ al alza' : '▼ a la baja'} · ${new Date(bars[cross.i].t * 1000).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} (hace ${formatNumber(n - cross.i)} velas)` : 'sin cruces en lo cargado');
+}
+
+async function emaLoad({ fresh = false } = {}) {
+  clearTimeout(ema200.timer);
+  const seq = ++ema200.seq;
+  const msg = document.querySelector('[data-ema-msg]');
+  const status = document.querySelector('[data-ema-status]');
+  const dot = document.querySelector('[data-ema-dot]');
+  if (fresh) msg.hidden = false;
+  try {
+    // Al refrescar, solo las últimas 300 velas (se unen con las que ya hay).
+    const fetched = await vpFetch(ema200.coin, ema200.tf, FIB_TFS, fresh || !ema200.bars.length ? 9 : 0);
+    if (seq !== ema200.seq) return;
+    if (!fetched.length) throw new Error('vacío');
+    const map = new Map(ema200.bars.map((b) => [b.t, b]));
+    for (const b of fetched) map.set(b.t, b);
+    ema200.bars = [...map.values()].sort((a, b) => a.t - b.t);
+    if (XZ_DECIMALS[ema200.coin] === undefined) XZ_DECIMALS[ema200.coin] = decimalsFor(ema200.bars.at(-1).c);
+    const dec = XZ_DECIMALS[ema200.coin];
+    for (const s of [ema200.candles, ema200.line]) s.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
+    msg.hidden = true;
+    emaRender({ fit: fresh });
+    status.textContent = `${ema200.coin}/USDT · ${ema200.tf === '1H' ? '1h' : ema200.tf === '4H' ? '4h' : ema200.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+    dot.dataset.state = 'on';
+  } catch {
+    if (seq !== ema200.seq) return;
+    if (!ema200.bars.length) msg.textContent = 'No hemos podido cargar las velas. Inténtalo en unos minutos.';
+    status.textContent = 'Sin conexión, reintentando…';
+    dot.dataset.state = 'wait';
+  }
+  ema200.timer = setTimeout(() => (document.hidden ? (ema200.timer = setTimeout(() => emaLoad(), 30_000)) : emaLoad()), 30_000);
+}
+
+function initEma() {
+  const box = document.querySelector('[data-ema-chart]');
+  const L = window.LightweightCharts;
+  if (!box || !L || !session.get()) return;
+  const grid = 'rgba(255, 255, 255, 0.04)';
+  ema200.chart = L.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true, secondsVisible: false, rightOffset: 6 },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    localization: { locale: 'es-ES', priceFormatter: (price) => xzPrice(price, ema200.coin) },
+  });
+  ema200.candles = ema200.chart.addSeries(L.CandlestickSeries, { upColor: '#22c98a', downColor: '#f05252', borderVisible: false, wickUpColor: '#22c98a', wickDownColor: '#f05252' });
+  ema200.line = ema200.chart.addSeries(L.LineSeries, { color: '#F5C542', lineWidth: 3, title: 'EMA 200', priceLineVisible: false, crosshairMarkerVisible: false });
+  const coins = document.querySelector('[data-ema-coins]');
+  initCoinMore(coins, 'data-ema-coin');
+  coins.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-ema-coin]');
+    if (!b || b.dataset.emaCoin === ema200.coin) return;
+    coins.querySelectorAll('[data-ema-coin]').forEach((x) => x.classList.toggle('is-on', x === b));
+    ema200.coin = b.dataset.emaCoin;
+    ema200.bars = [];
+    emaLoad({ fresh: true });
+  });
+  document.querySelector('[data-ema-tfs]').addEventListener('click', (event) => {
+    const b = event.target.closest('[data-ema-tf]');
+    if (!b || b.dataset.emaTf === ema200.tf) return;
+    document.querySelectorAll('[data-ema-tf]').forEach((x) => x.classList.toggle('is-on', x === b));
+    ema200.tf = b.dataset.emaTf;
+    ema200.bars = [];
+    emaLoad({ fresh: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ema200.bars.length) emaLoad();
+  });
+  emaLoad({ fresh: true });
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -5437,6 +5572,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'miedo' && !GATED) initFear();
   if (PAGE === 'volumen' && !GATED) initVolumeProfile();
   if (PAGE === 'fibonacci' && !GATED) initFibonacci();
+  if (PAGE === 'ema' && !GATED) initEma();
 }
 initYear();
 initVipDate();

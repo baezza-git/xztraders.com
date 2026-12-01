@@ -12217,3 +12217,24 @@ a.news__title:hover {
 .cy-panel__head .hm__full {
   margin-left: auto;
 }
+
+/* EMA 200 (/socios/ema/) */
+.ema-trend {
+  margin: -4px 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ema-trend.is-up {
+  background: rgba(34, 201, 138, 0.12);
+  color: var(--up);
+}
+
+.ema-trend.is-down {
+  background: rgba(240, 82, 82, 0.12);
+  color: var(--down);
+}
