@@ -31,6 +31,7 @@ const API = {
   scalping: `${API_BASE}/api/mercado/scalping`,
   academia: `${API_BASE}/api/academia`,
   noticias: `${API_BASE}/api/mercado/noticias`,
+  ciclo: `${API_BASE}/api/mercado/ciclo`,
 };
 
 // La sesión es un token firmado por la API. Se guarda en este navegador
@@ -432,6 +433,7 @@ const MEMBER_TABS = [
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
+  { page: 'ciclo', href: '/socios/ciclo/', label: 'Ciclo BTC', icon: 'i-cycle' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   // hot: etiqueta HOT para destacar la pestaña (campaña de LBANK en curso).
@@ -469,7 +471,7 @@ const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'liquidaciones', 'noticias', 'calendario']],
+  ['Mercado', ['tradingview', 'liquidaciones', 'noticias', 'calendario', 'ciclo']],
   ['Aprender', ['academia']],
 ];
 const PAGE_META = {
@@ -482,6 +484,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['TradingView', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
@@ -582,7 +585,7 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'beneficios', 'ventajas']],
   ['Trading', ['estrategia', 'tradingview', 'indicadores']],
-  ['Mercado', ['noticias', 'calendario', 'liquidaciones']],
+  ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo']],
 ];
 
 function tabLabel(tab) {
@@ -1063,8 +1066,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -4119,6 +4122,407 @@ function initStrategy() {
   box.classList.add('has-video');
 }
 
+/* ==========================================================================
+   Ciclo de Bitcoin (/socios/ciclo/): el análisis llega hecho de
+   /api/mercado/ciclo (src/ciclo.js). Aquí se pinta: tarjetas del ciclo
+   actual, el gráfico (escala logarítmica) con las fases de colores, halvings,
+   techos, suelos y la proyección, y las tablas.
+   ========================================================================== */
+const CY_DAY = 86_400;
+const CY_COLORS = {
+  alcista: [34, 201, 138],
+  bajista: [240, 82, 82],
+  lateral: [245, 197, 66],
+  suelo: [240, 82, 82],
+  techo: [34, 201, 138],
+};
+const CY_NAMES = { alcista: 'Alcista', bajista: 'Bajista', lateral: 'Lateral' };
+const cyRgba = (tipo, a) => `rgba(${CY_COLORS[tipo].join(', ')}, ${a})`;
+const cyUsd = (n) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: n < 1000 ? 2 : 0, useGrouping: 'always' }).format(n)} $`;
+const cyDate = (t) => new Date(t * 1000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const cyMonth = (t) => new Date(t * 1000).toLocaleDateString('es-ES', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const cyPct = (n) => `${n > 0 ? '+' : ''}${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n)} %`;
+const cyDays = (n) => `${formatNumber(n)} días`;
+
+class CyclePrimitive {
+  constructor() {
+    this.d = null;
+    this.views = [
+      { zOrder: () => 'bottom', renderer: () => ({ draw: (target) => this.drawBack(target) }) },
+      { zOrder: () => 'top', renderer: () => ({ draw: (target) => this.drawTop(target) }) },
+    ];
+  }
+
+  attached({ chart, series, requestUpdate }) {
+    this.chart = chart;
+    this.series = series;
+    this.requestUpdate = requestUpdate;
+  }
+
+  detached() {
+    this.chart = null;
+  }
+
+  paneViews() {
+    return this.views;
+  }
+
+  set(d) {
+    this.d = d;
+    this.requestUpdate?.();
+  }
+
+  x(t) {
+    return this.chart.timeScale().logicalToCoordinate((t - this.d.t0) / CY_DAY);
+  }
+
+  y(price) {
+    return this.series.priceToCoordinate(price);
+  }
+
+  band(ctx, h, from, to, fill, { dashed = false, label = '', sub = '', color = '', y0 = 16, always = false } = {}) {
+    const a = this.x(from);
+    const b = this.x(to);
+    if (a === null || b === null || b - a < 0.5) return;
+    ctx.fillStyle = fill;
+    ctx.fillRect(a, 0, b - a, h);
+    if (dashed) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      for (const x of [a, b]) {
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x) + 0.5, 0);
+        ctx.lineTo(Math.round(x) + 0.5, h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.font = '600 11px Geist, system-ui, sans-serif';
+    const fits = ctx.measureText(label).width + 8 <= b - a;
+    ctx.restore();
+    if (label && (always || fits)) {
+      ctx.save();
+      ctx.font = '600 11px Geist, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = color || 'rgba(255,255,255,0.7)';
+      let mid = (a + b) / 2;
+      const narrow = (this.W || 1000) < 600;
+      if (always) {
+        // Ventanas estrechas: la etiqueta con fondo, aunque se salga de la banda (pero no del gráfico).
+        const w = Math.max(ctx.measureText(label).width, sub && !narrow ? ctx.measureText(sub).width : 0) + 12;
+        mid = Math.max(w / 2 + 2, Math.min((this.W || Infinity) - w / 2 - 2, mid));
+        ctx.fillStyle = 'rgba(10, 10, 15, 0.85)';
+        ctx.fillRect(mid - w / 2, y0 - 13, w, sub && !narrow ? 32 : 18);
+        ctx.fillStyle = color;
+      }
+      ctx.fillText(label, mid, y0);
+      if (sub && (always ? !narrow : b - a > 60)) {
+        ctx.font = '500 10.5px Geist, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.fillText(sub, mid, y0 + 14);
+      }
+      ctx.restore();
+    }
+  }
+
+  drawBack(target) {
+    if (!this.d) return;
+    const { fases, proy } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const h = mediaSize.height;
+      this.W = mediaSize.width;
+      for (const f of fases) {
+        const dias = Math.round((f.hasta - f.desde) / CY_DAY);
+        this.band(ctx, h, f.desde, f.hasta, cyRgba(f.tipo, 0.1), { label: CY_NAMES[f.tipo], sub: `${formatNumber(dias)} d${f.enCurso ? '…' : ''}`, color: cyRgba(f.tipo, 0.95) });
+      }
+      for (const s of proy) {
+        if (s.tipo === 'suelo' || s.tipo === 'techo') {
+          this.band(ctx, h, s.desde, s.hasta, cyRgba(s.tipo, 0.16), { dashed: true, color: cyRgba(s.tipo, 0.95), label: s.tipo === 'suelo' ? 'Suelo estimado' : 'Techo estimado', sub: `${cyMonth(s.desde)} – ${cyMonth(s.hasta)}`, y0: s.tipo === 'suelo' ? 58 : 92, always: true });
+        } else {
+          this.band(ctx, h, s.desde, s.hasta, cyRgba(s.tipo, 0.05), { label: `${CY_NAMES[s.tipo]} (proy.)`, color: cyRgba(s.tipo, 0.7) });
+        }
+      }
+    });
+  }
+
+  drawTop(target) {
+    if (!this.d) return;
+    const { halvings, next, techos, suelos, hoy } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const h = mediaSize.height;
+      const vline = (t, color, dash, label) => {
+        const x = this.x(t);
+        if (x === null) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x) + 0.5, 40);
+        ctx.lineTo(Math.round(x) + 0.5, h);
+        ctx.stroke();
+        ctx.restore();
+        if (label) {
+          ctx.save();
+          ctx.font = '600 10.5px Geist, system-ui, sans-serif';
+          ctx.fillStyle = color;
+          ctx.textAlign = 'center';
+          ctx.fillText(label, x, h - 8);
+          ctx.restore();
+        }
+      };
+      for (const hv of halvings) vline(hv.t, 'rgba(195, 193, 255, 0.75)', [3, 3], `Halving ${new Date(hv.t * 1000).getUTCFullYear()}`);
+      vline(next.t, 'rgba(195, 193, 255, 0.9)', [6, 4], `Halving ${new Date(next.t * 1000).getUTCFullYear()} (est.)`);
+      vline(hoy, 'rgba(255, 255, 255, 0.55)', [2, 3], 'Hoy');
+      // Años en la parte proyectada (el eje de abajo solo llega hasta hoy).
+      ctx.save();
+      ctx.font = '600 11px Geist, system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.textAlign = 'center';
+      for (let y = new Date(hoy * 1000).getUTCFullYear() + 1; y <= new Date(this.d.end * 1000).getUTCFullYear(); y++) {
+        const x = this.x(Date.UTC(y, 0, 1) / 1000);
+        if (x !== null) ctx.fillText(String(y), x, h - 26);
+      }
+      ctx.restore();
+
+      const dot = (t, price, color, up, label) => {
+        const x = this.x(t);
+        const y = this.y(price);
+        if (x === null || y === null) return;
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#0a0a0f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '600 11px Geist, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const ty = up ? y - 10 : y + 18;
+        const w = ctx.measureText(label).width + 10;
+        ctx.fillStyle = 'rgba(10, 10, 15, 0.8)';
+        ctx.fillRect(x - w / 2, ty - 12, w, 16);
+        ctx.fillStyle = color;
+        ctx.fillText(label, x, ty);
+        ctx.restore();
+      };
+      for (const t of techos) dot(t.t, t.precio, t.confirmado ? '#22c98a' : 'rgba(34,201,138,0.6)', true, cyUsd(t.precio));
+      for (const s of suelos) dot(s.t, s.precio, s.confirmado ? '#f05252' : 'rgba(240,82,82,0.75)', false, s.confirmado ? cyUsd(s.precio) : `${cyUsd(s.precio)} (mín.)`);
+    });
+  }
+}
+
+function cyCard(kicker, value, sub, extra = '') {
+  const card = el('article', `cy-card${extra ? ` ${extra}` : ''}`);
+  card.append(el('p', 'cy-card__k', kicker));
+  if (value instanceof Node) card.append(value);
+  else card.append(el('strong', 'cy-card__v', value));
+  if (sub) card.append(el('small', 'cy-card__s', sub));
+  return card;
+}
+
+function cyGauge(valor, label) {
+  const box = el('div', 'cy-gauge');
+  const bar = el('div', 'cy-gauge__bar');
+  const fill = el('i');
+  fill.style.width = `${Math.max(0, Math.min(100, valor))}%`;
+  bar.append(fill);
+  const head = el('div', 'cy-gauge__head');
+  head.append(el('strong', 'cy-card__v', `${valor}`), el('span', 'cy-gauge__of', '/100'), el('span', 'cy-gauge__label', label));
+  box.append(head, bar);
+  return box;
+}
+
+function cyRenderCards(c) {
+  const box = document.querySelector('[data-cy-cards]');
+  const a = c.actual;
+  const m = c.medias;
+  const cards = [];
+  // Fase actual
+  const faseV = el('strong', `cy-card__v cy-fase cy-fase--${a.fase}`, CY_NAMES[a.fase]);
+  const faseSub =
+    a.fase === 'bajista'
+      ? `Día ${formatNumber(a.diasEnFase)} desde el techo (${cyDate(a.techo.t)}). Los bajistas anteriores duraron ${m.bajista.min}–${m.bajista.max} días.`
+      : a.fase === 'alcista'
+        ? `Día ${formatNumber(a.diasEnFase)} desde el halving. Los alcistas anteriores duraron ${m.alcista.min}–${m.alcista.max} días.`
+        : `Desde el suelo (${cyDate(a.faseDesde)}). Faltan ${formatNumber(c.proximoHalving.dias)} días para el halving.`;
+  cards.push(cyCard('Fase actual', faseV, faseSub, 'cy-card--fase'));
+  // Suelo
+  const s = a.indicadorSuelo;
+  if (s) {
+    const label = s.marcado ? 'Suelo marcado' : s.valor >= 80 ? 'Zona de suelo' : s.valor >= 50 ? 'Acercándose' : 'Aún lejos';
+    const sub = s.marcado
+      ? `El suelo del ciclo ya está: ${cyUsd(c.ciclos.at(-1).suelo.precio)} (${cyDate(c.ciclos.at(-1).suelo.t)}).`
+      : a.fase === 'bajista'
+        ? `Por tiempo ${s.tiempo} y por caída ${s.precio}. Mínimo actual: ${cyUsd(c.proyeccion.suelo.minimoActual.precio)} (${cyDate(c.proyeccion.suelo.minimoActual.t)}).`
+        : 'Se calcula cuando empiece el bajista.';
+    cards.push(cyCard('Indicador de suelo', cyGauge(s.valor, label), sub, 'cy-card--suelo'));
+  }
+  // Próximo halving
+  const nh = c.proximoHalving;
+  cards.push(cyCard('Próximo halving', cyMonth(nh.t), `${cyDate(nh.t)} aprox. · faltan ${formatNumber(nh.dias)} días · bloque ${formatNumber(nh.bloque)}`));
+  // Próximo techo
+  const tp = c.proyeccion.techo;
+  if (tp) cards.push(cyCard(a.fase === 'alcista' ? 'Techo estimado' : 'Próximo techo estimado', cyMonth(tp.media), `Entre ${cyMonth(tp.desde)} y ${cyMonth(tp.hasta)}, si dura como los alcistas anteriores. Indicador de techo: ${a.indicadorTecho?.valor ?? 0}/100.`));
+  box.replaceChildren(...cards);
+}
+
+function cyRenderPhases(c) {
+  const box = document.querySelector('[data-cy-phases]');
+  const rows = [
+    ['alcista', 'Alcista', 'Del halving al techo', (x) => x.dias.alcista, (x) => x.techo.confirmado],
+    ['bajista', 'Bajista', 'Del techo al suelo', (x) => x.dias.bajista, (x) => x.suelo?.confirmado],
+    ['lateral', 'Lateral', 'Del suelo al siguiente halving', (x) => x.dias.lateral, (x) => x.cerrado],
+  ];
+  box.replaceChildren(
+    ...rows.map(([tipo, name, what, get, ok]) => {
+      const st = c.medias[tipo];
+      const row = el('div', `cy-phase cy-phase--${tipo}`);
+      const head = el('div', 'cy-phase__head');
+      head.append(el('strong', '', name), el('span', '', what));
+      const nums = el('div', 'cy-phase__nums');
+      nums.append(el('b', '', st ? `${formatNumber(st.media)} días` : '—'), el('span', '', st ? `de media · ${st.min}–${st.max}` : ''));
+      const chips = el('div', 'cy-phase__chips');
+      for (const x of c.ciclos) {
+        const v = get(x);
+        if (v == null) continue;
+        chips.append(el('span', ok(x) ? '' : 'is-live', `${new Date(x.halving.t * 1000).getUTCFullYear()}: ${formatNumber(v)}${ok(x) ? '' : '…'}`));
+      }
+      row.append(head, nums, chips);
+      return row;
+    })
+  );
+}
+
+function cyRenderScenarios(c) {
+  const box = document.querySelector('[data-cy-scen]');
+  const title = document.querySelector('[data-cy-scen-title]');
+  const a = c.actual;
+  const rows = [];
+  const row = (name, value, sub, cls = '') => {
+    const r = el('div', `cy-scen__row${cls ? ` ${cls}` : ''}`);
+    const left = el('div', '');
+    left.append(el('strong', '', name), el('span', '', sub));
+    r.append(left, el('b', '', value));
+    return r;
+  };
+  if (a.fase === 'bajista' && c.proyeccion.suelo) {
+    title.textContent = 'Escenarios de suelo';
+    const ps = c.proyeccion.suelo;
+    rows.push(row('Mínimo actual', cyUsd(ps.minimoActual.precio), `${cyDate(ps.minimoActual.t)} · ${cyPct(ps.minimoActual.caida)} desde el techo`, 'is-now'));
+    for (const e of ps.escenarios) rows.push(row(e.id === 'tendencia' ? 'Si sigue la tendencia' : 'Si cae como la media', cyUsd(e.precio), `${cyPct(e.caida)} desde el techo · ${e.id === 'tendencia' ? 'cada ciclo cae menos' : 'media de los ciclos anteriores'}`));
+    if (ps.ventana) rows.push(row('Ventana por tiempo', `${cyMonth(ps.ventana.desde)} – ${cyMonth(ps.ventana.hasta)}`, `${c.medias.bajista.min}–${c.medias.bajista.max} días tras el techo`));
+  } else {
+    title.textContent = 'Fechas clave';
+    rows.push(row('Próximo halving', cyDate(c.proximoHalving.t), `bloque ${formatNumber(c.proximoHalving.bloque)}`));
+    if (c.proyeccion.techo) rows.push(row('Ventana del techo', `${cyMonth(c.proyeccion.techo.desde)} – ${cyMonth(c.proyeccion.techo.hasta)}`, 'por lo que duraron los alcistas'));
+  }
+  rows.push(row('Precio de BTC', cyUsd(c.precio.precio), `${cyDate(c.precio.t)} · ${cyPct(a.caidaDesdeTecho)} desde el último techo`));
+  box.replaceChildren(...rows);
+}
+
+function cyRenderTable(c) {
+  const table = document.querySelector('[data-cy-table]');
+  const thead = el('thead');
+  const hr = el('tr');
+  for (const h of ['Ciclo', 'Halving', 'Techo', 'Suelo', 'Alcista', 'Bajista', 'Lateral', 'Subida']) hr.append(el('th', '', h));
+  thead.append(hr);
+  const tbody = el('tbody');
+  for (const x of c.ciclos) {
+    const tr = el('tr', x.cerrado ? '' : 'is-live');
+    const cell = (main, sub, cls = '') => {
+      const td = el('td', cls);
+      td.append(el('strong', '', main));
+      if (sub) td.append(el('small', '', sub));
+      return td;
+    };
+    tr.append(
+      cell(`${new Date(x.halving.t * 1000).getUTCFullYear()}`, x.cerrado ? '' : 'en curso'),
+      cell(cyDate(x.halving.t), `bloque ${formatNumber(x.halving.bloque)}`),
+      cell(cyUsd(x.techo.precio), cyDate(x.techo.t), 'is-up'),
+      x.suelo ? cell(cyUsd(x.suelo.precio), `${cyDate(x.suelo.t)}${x.suelo.confirmado ? '' : ' · sin confirmar'}`, 'is-down') : cell('—', ''),
+      cell(cyDays(x.dias.alcista), ''),
+      x.dias.bajista != null ? cell(cyDays(x.dias.bajista), cyPct(x.caida), 'is-down') : cell('—', ''),
+      x.dias.lateral != null ? cell(cyDays(x.dias.lateral), '') : cell('—', ''),
+      cell(`×${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(x.subida)}`, 'desde el suelo anterior', 'is-up')
+    );
+    tbody.append(tr);
+  }
+  table.replaceChildren(thead, tbody);
+}
+
+function cyRenderChart(c) {
+  const L = window.LightweightCharts;
+  const box = document.querySelector('[data-cy-chart]');
+  if (!L || !box) return;
+  const grid = 'rgba(255, 255, 255, 0.04)';
+  const chart = L.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)', mode: L.PriceScaleMode.Logarithmic, scaleMargins: { top: 0.12, bottom: 0.1 } },
+    // Sin el mínimo de separación entre velas: así cabe todo, de 2011 a la proyección.
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', rightOffset: 0, minBarSpacing: 0.01 },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    localization: { locale: 'es-ES', priceFormatter: (p) => cyUsd(p), timeFormatter: (t) => cyDate(t) },
+  });
+  const series = chart.addSeries(L.LineSeries, { color: '#ececf2', lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
+  // Un punto por día hasta hoy; la proyección se pinta a la derecha, en el
+  // espacio libre del eje (índice lógico = días desde el primer día).
+  const t0 = c.serie[0][0];
+  const end = Math.max(...c.proyeccion.segmentos.map((s) => s.hasta), c.proximoHalving.t) + 120 * CY_DAY;
+  series.setData(c.serie.map(([time, value]) => ({ time, value })));
+  const lastIndex = (end - t0) / CY_DAY;
+  const prim = new CyclePrimitive();
+  series.attachPrimitive(prim);
+  prim.set({
+    t0,
+    fases: c.fases,
+    proy: c.proyeccion.segmentos,
+    halvings: c.halvings,
+    next: c.proximoHalving,
+    hoy: c.precio.t,
+    end,
+    techos: c.ciclos.map((x) => x.techo),
+    suelos: c.ciclos.filter((x) => x.suelo).map((x) => x.suelo),
+  });
+  // Todo (de 2011 al final de la proyección) o el ciclo actual (desde un año antes del último halving).
+  const ranges = { all: [0, lastIndex], now: [Math.max(0, (c.halvings.at(-1).t - 365 * CY_DAY - t0) / CY_DAY), lastIndex] };
+  const show = (id) => {
+    chart.timeScale().setVisibleLogicalRange({ from: ranges[id][0], to: ranges[id][1] });
+    document.querySelectorAll('[data-cy-range]').forEach((b) => b.classList.toggle('is-on', b.dataset.cyRange === id));
+  };
+  document.querySelectorAll('[data-cy-range]').forEach((b) => b.addEventListener('click', () => show(b.dataset.cyRange)));
+  show(window.matchMedia('(max-width: 760px)').matches ? 'now' : 'all');
+}
+
+async function initCycle() {
+  const msg = document.querySelector('[data-cy-msg]');
+  if (!msg || !session.get()) return;
+  let c;
+  try {
+    const res = await fetch(API.ciclo, { headers: { Authorization: `Bearer ${session.get()}` } });
+    const body = await res.json();
+    if (body.code === 'no_session') return logout();
+    if (!body.ok) throw new Error(body.code);
+    c = body.ciclo;
+  } catch (err) {
+    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el ciclo de Bitcoin.` : 'No hemos podido calcular el ciclo. Inténtalo en unos minutos.';
+    return;
+  }
+  msg.hidden = true;
+  document.querySelector('[data-cy]').hidden = false;
+  cyRenderCards(c);
+  cyRenderPhases(c);
+  cyRenderScenarios(c);
+  cyRenderTable(c);
+  cyRenderChart(c);
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -4144,6 +4548,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'calendario' && !GATED) initCalendar();
   if (PAGE === 'noticias' && !GATED) initNews();
   if (PAGE === 'estrategia' && !GATED) initStrategy();
+  if (PAGE === 'ciclo' && !GATED) initCycle();
 }
 initYear();
 initVipDate();

@@ -22,6 +22,7 @@ import { academiaForMembers } from './academia.js';
 import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } from './bingx.js';
 import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
+import { loadCycle } from './ciclo.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -49,6 +50,7 @@ export function resetState() {
   scalpingCache.clear();
   newsCache.clear();
   clearTranslations();
+  cycleCache = null;
 }
 
 async function cachedResult(uid, now, store) {
@@ -321,6 +323,26 @@ async function news(request, env, { now, fetchImpl }) {
   return json({ ok: true, noticias: { feed, items: entry.items, updated: entry.at } }, 200);
 }
 
+// Ciclo de Bitcoin (src/ciclo.js): solo con sesión de socio y depósito. Una
+// hora de caché: el precio diario y la altura de bloque cambian despacio.
+const CYCLE_CACHE_MS = 60 * 60_000;
+let cycleCache = null; // { data, at }
+
+async function cycle(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  if (!cycleCache || now - cycleCache.at > CYCLE_CACHE_MS) {
+    try {
+      cycleCache = { data: await loadCycle(fetchImpl, now), at: now };
+    } catch (err) {
+      console.error(`Ciclo: ${err.message}`);
+      if (!cycleCache) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, ciclo: cycleCache.data }, 200);
+}
+
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
@@ -393,7 +415,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -403,6 +425,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/ciclo') response = await cycle(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });

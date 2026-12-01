@@ -11375,3 +11375,407 @@ a.news__title:hover {
 .mmenu__grid:has(> :nth-child(4):last-child) {
   grid-template-columns: repeat(2, 1fr);
 }
+
+/* ==========================================================================
+   Ciclo de Bitcoin (/socios/ciclo/): tarjetas, gráfico y tablas
+   ========================================================================== */
+.cy-msg {
+  padding: 40px 10px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.cy-msg[hidden] {
+  display: none;
+}
+
+.cy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.cy-panel {
+  min-width: 0;
+}
+
+.cy-range {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.cy[hidden] {
+  display: none;
+}
+
+.cy-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cy-card,
+.cy-panel {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cy-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.cy-card__k {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cy-card__v {
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.cy-card__s {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cy-fase--bajista {
+  color: var(--down);
+}
+
+.cy-fase--alcista {
+  color: var(--up);
+}
+
+.cy-fase--lateral {
+  color: #f5c542;
+}
+
+.cy-gauge {
+  display: grid;
+  gap: 8px;
+}
+
+.cy-gauge__head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.cy-gauge__of {
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.cy-gauge__label {
+  margin-left: auto;
+  color: var(--violet-hi);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cy-gauge__bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cy-gauge__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f5c542, var(--down));
+}
+
+.cy-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cy-panel__head h2,
+.cy-panel__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.cy-panel__title {
+  margin-bottom: 14px;
+}
+
+.cy-panel__head h2 small {
+  margin-left: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.cy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  list-style: none;
+}
+
+.cy-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cy-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.cy-legend .is-up {
+  background: rgba(34, 201, 138, 0.45);
+}
+
+.cy-legend .is-down {
+  background: rgba(240, 82, 82, 0.45);
+}
+
+.cy-legend .is-flat {
+  background: rgba(245, 197, 66, 0.45);
+}
+
+.cy-legend .is-proj {
+  border: 1px dashed rgba(255, 255, 255, 0.6);
+}
+
+.cy-legend .is-halving {
+  width: 2px;
+  height: 14px;
+  border-radius: 0;
+  background: #c3c1ff;
+}
+
+.cy-chart {
+  height: 520px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.cy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.cy-phases,
+.cy-scen {
+  display: grid;
+  gap: 12px;
+}
+
+.cy-phase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  border-left: 3px solid;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cy-phase--alcista {
+  border-color: var(--up);
+}
+
+.cy-phase--bajista {
+  border-color: var(--down);
+}
+
+.cy-phase--lateral {
+  border-color: #f5c542;
+}
+
+.cy-phase__head {
+  display: grid;
+  gap: 2px;
+}
+
+.cy-phase__head strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.cy-phase__head span,
+.cy-phase__nums span {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.cy-phase__nums {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.cy-phase__nums b {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.cy-phase__chips {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+.cy-phase__chips span {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.cy-phase__chips .is-live {
+  border-color: var(--violet-line);
+  color: var(--violet-hi);
+}
+
+.cy-scen__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cy-scen__row div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cy-scen__row strong {
+  color: var(--text);
+  font-size: 14.5px;
+}
+
+.cy-scen__row span {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.cy-scen__row b {
+  color: var(--text);
+  font-size: 17px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cy-scen__row.is-now {
+  box-shadow: inset 0 0 0 1px var(--violet-line);
+}
+
+.cy-table-wrap {
+  overflow-x: auto;
+}
+
+.cy-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.cy-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.cy-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.cy-table td strong {
+  display: block;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.cy-table td small {
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cy-table td.is-up strong {
+  color: var(--up);
+}
+
+.cy-table td.is-down strong {
+  color: var(--down);
+}
+
+.cy-table tr.is-live td:first-child strong {
+  color: var(--violet-hi);
+}
+
+@media (max-width: 1100px) {
+  .cy-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .cy-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cy-chart {
+    height: 400px;
+  }
+}
+
+@media (max-width: 520px) {
+  .cy-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .cy-card,
+  .cy-panel {
+    padding: 14px;
+  }
+
+  .cy-card__v {
+    font-size: 23px;
+  }
+}
