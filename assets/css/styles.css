@@ -12075,3 +12075,82 @@ a.news__title:hover {
 .liq-filters:has(.coin-more) {
   flex-wrap: wrap;
 }
+
+/* Fibonacci (/socios/fibonacci/): ajustes y lista de niveles */
+.fib-opts {
+  gap: 10px 16px;
+}
+
+.fib-num,
+.fib-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fib-num input {
+  width: 72px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--mono);
+  background: transparent;
+}
+
+.fib-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #8b7bff;
+}
+
+.fib-levels {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fib-levels li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+}
+
+.fib-levels li span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.fib-levels li i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.fib-levels li b {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13.5px;
+}
+
+.fib-levels li.is-gold {
+  background: rgba(255, 214, 0, 0.1);
+}
+
+.fib-levels li.is-gold span,
+.fib-levels li.is-gold b {
+  color: #ffd600;
+}

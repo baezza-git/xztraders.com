@@ -434,6 +434,7 @@ const MEMBER_TABS = [
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy' },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
+  { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
@@ -476,7 +477,7 @@ const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'volumen', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia']],
 ];
 const PAGE_META = {
@@ -489,6 +490,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  fibonacci: ['Fibonacci', 'El Fibonacci XZ TRADERS, dentro del gráfico'],
   volumen: ['Volume Profile', 'El perfil de volumen anclado, en un gráfico de TradingView'],
   miedo: ['Miedo y codicia', 'El sentimiento del mercado cripto, de 0 a 100'],
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
@@ -590,7 +592,7 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'beneficios', 'ventajas']],
-  ['Trading', ['estrategia', 'tradingview', 'volumen', 'indicadores']],
+  ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'indicadores']],
   ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
 
@@ -1068,8 +1070,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'volumen', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -4929,9 +4931,9 @@ class VpPrimitive {
   }
 }
 
-async function vpFetch(coin, tf) {
+async function vpFetch(coin, tf, tfs = VP_TFS) {
   const inst = `${coin}-USDT-SWAP`;
-  const bar = VP_TFS[tf].bar;
+  const bar = tfs[tf].bar;
   const get = async (path) => {
     const res = await fetch(`${VP_OKX}/${path}`);
     const body = await res.json();
@@ -5097,6 +5099,279 @@ function initVolumeProfile() {
   vpLoad({ fresh: true });
 }
 
+/* ==========================================================================
+   Fibonacci (/socios/fibonacci/): el indicador «XZ TRADERS <> Fibonacci» de
+   TradingView (Pine v6), traducido. En la última vela: máximo y mínimo de
+   las últimas `lookback` velas; si el máximo es más reciente, impulso
+   alcista y el retroceso se mide desde arriba (precio = máx − rango × r);
+   si no, desde abajo (mín + rango × r). Líneas desde el swing más antiguo
+   hasta `extendR` velas a la derecha, zona dorada 0,618–0,65, extensiones
+   1,272 / 1,618 opcionales y la línea punteada del mínimo al máximo.
+   Velas de OKX (vpFetch) y Lightweight Charts.
+   ========================================================================== */
+const FIB_TFS = { '1m': { bar: '1m', sec: 60 }, ...VP_TFS };
+const fib = { chart: null, candles: null, prim: null, bars: [], coin: 'BTC', tf: '15m', lookback: 150, extendR: 30, showGP: true, showExt: false, showPrice: true, seq: 0, timer: null };
+
+function fibColor(r) {
+  if (r === 0.618 || r === 0.65) return '#FFD600';
+  if (r === 0.5) return '#FFFFFF';
+  if (r === 0 || r === 1) return '#9E9E9E';
+  if (r > 1) return '#FF6D00';
+  return '#2962FF';
+}
+
+// La lógica del Pine, sobre la última vela.
+function fibCompute(bars, { lookback, showExt }) {
+  const n = bars.length;
+  if (!n) return null;
+  const len = Math.min(lookback, n);
+  const last = n - 1;
+  let hi = last;
+  let lo = last;
+  // ta.highest/lowestbars: la vela más reciente gana en empate (se recorre de la última hacia atrás).
+  for (let i = last; i > last - len; i--) {
+    if (bars[i].h > bars[hi].h) hi = i;
+    if (bars[i].l < bars[lo].l) lo = i;
+  }
+  const hh = bars[hi].h;
+  const ll = bars[lo].l;
+  const upSwing = hi > lo;
+  const rng = hh - ll;
+  const ratios = [0, 0.236, 0.382, 0.5, 0.618, 0.65, 0.786, 1];
+  if (showExt) ratios.push(1.272, 1.618);
+  return {
+    hi,
+    lo,
+    hh,
+    ll,
+    upSwing,
+    x1: Math.min(hi, lo),
+    levels: ratios.map((r) => ({ r, price: upSwing ? hh - rng * r : ll + rng * r, color: fibColor(r) })),
+    gp: [upSwing ? hh - rng * 0.618 : ll + rng * 0.618, upSwing ? hh - rng * 0.65 : ll + rng * 0.65],
+  };
+}
+
+class FibPrimitive {
+  constructor() {
+    this.d = null;
+    this.views = [
+      { zOrder: () => 'bottom', renderer: () => ({ draw: (target) => this.drawBack(target) }) },
+      { zOrder: () => 'top', renderer: () => ({ draw: (target) => this.drawTop(target) }) },
+    ];
+  }
+
+  attached({ chart, series, requestUpdate }) {
+    this.chart = chart;
+    this.series = series;
+    this.requestUpdate = requestUpdate;
+  }
+
+  detached() {
+    this.chart = null;
+  }
+
+  paneViews() {
+    return this.views;
+  }
+
+  set(d) {
+    this.d = d;
+    this.requestUpdate?.();
+  }
+
+  x(i) {
+    return this.chart.timeScale().logicalToCoordinate(i);
+  }
+
+  drawBack(target) {
+    const f = this.d?.f;
+    if (!f || !this.d.showGP) return;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const a = this.x(f.x1);
+      const b = this.x(this.d.x2);
+      const y1 = this.series.priceToCoordinate(Math.max(...f.gp));
+      const y2 = this.series.priceToCoordinate(Math.min(...f.gp));
+      if (a === null || b === null || y1 === null || y2 === null) return;
+      ctx.fillStyle = 'rgba(255, 214, 0, 0.15)';
+      ctx.fillRect(a, y1, b - a, y2 - y1);
+      ctx.strokeStyle = 'rgba(255, 214, 0, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(a + 0.5, y1 + 0.5, b - a - 1, y2 - y1 - 1);
+    });
+  }
+
+  drawTop(target) {
+    const f = this.d?.f;
+    if (!f) return;
+    const { x2, fmt, showPrice } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const a = this.x(f.x1);
+      const b = this.x(x2);
+      if (a === null || b === null) return;
+      ctx.save();
+      ctx.font = '600 11px Geist, system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      for (const lv of f.levels) {
+        const y = this.series.priceToCoordinate(lv.price);
+        if (y === null) continue;
+        ctx.strokeStyle = lv.color;
+        ctx.lineWidth = lv.r === 0.618 ? 2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(a, Math.round(y) + 0.5);
+        ctx.lineTo(b, Math.round(y) + 0.5);
+        ctx.stroke();
+        const text = `${String(lv.r)}${showPrice ? `  (${fmt(lv.price)})` : ''}`;
+        const w = ctx.measureText(text).width;
+        const tx = Math.min(b + 6, mediaSize.width - w - 4);
+        ctx.fillStyle = 'rgba(10, 10, 15, 0.7)';
+        ctx.fillRect(tx - 3, y - 8, w + 6, 16);
+        ctx.fillStyle = lv.color;
+        ctx.fillText(text, tx, y);
+      }
+      // Línea punteada del mínimo al máximo
+      const xl = this.x(f.lo);
+      const xh = this.x(f.hi);
+      const yl = this.series.priceToCoordinate(f.ll);
+      const yh = this.series.priceToCoordinate(f.hh);
+      if (xl !== null && xh !== null && yl !== null && yh !== null) {
+        ctx.strokeStyle = 'rgba(158, 158, 158, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(xl, yl);
+        ctx.lineTo(xh, yh);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+}
+
+function fibRender({ fit = false } = {}) {
+  const bars = fib.bars;
+  if (!bars.length) return;
+  const f = fibCompute(bars, fib);
+  const fmt = (n) => xzPrice(n, fib.coin);
+  const x2 = bars.length - 1 + fib.extendR;
+  fib.candles.setData(bars.map((b) => ({ time: xzLocal(b.t), open: b.o, high: b.h, low: b.l, close: b.c })));
+  fib.prim.set({ f, x2, fmt, showGP: fib.showGP, showPrice: fib.showPrice });
+  // Sitio a la derecha para las líneas extendidas y sus etiquetas.
+  fib.chart.timeScale().applyOptions({ rightOffset: fib.extendR + 14 });
+  if (fit) fib.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(f.x1 - 15, bars.length - 120)), to: x2 + 14 });
+  const last = bars.at(-1).c;
+  setText('[data-fib-title]', `Niveles · ${f.upSwing ? 'impulso alcista' : 'impulso bajista'}`);
+  const list = document.querySelector('[data-fib-levels]');
+  list.replaceChildren(
+    ...[...f.levels]
+      .sort((a, b) => b.price - a.price)
+      .map((lv) => {
+        const li = el('li', lv.r === 0.618 || lv.r === 0.65 ? 'is-gold' : '');
+        const dot = el('i');
+        dot.style.background = lv.color;
+        const name = el('span', '', String(lv.r).replace('.', ','));
+        name.prepend(dot);
+        li.append(name, el('b', '', fmt(lv.price)));
+        return li;
+      })
+  );
+  // Dónde está el precio respecto a los niveles.
+  const sorted = [...f.levels].sort((a, b) => a.price - b.price);
+  const below = [...sorted].reverse().find((lv) => lv.price <= last);
+  const above = sorted.find((lv) => lv.price > last);
+  const inGold = last <= Math.max(...f.gp) && last >= Math.min(...f.gp);
+  const when = (i) => new Date(bars[i].t * 1000).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const swing = f.upSwing ? `Swing alcista: del mínimo ${fmt(f.ll)} (${when(f.lo)}) al máximo ${fmt(f.hh)} (${when(f.hi)}).` : `Swing bajista: del máximo ${fmt(f.hh)} (${when(f.hi)}) al mínimo ${fmt(f.ll)} (${when(f.lo)}).`;
+  const pos = inGold ? `${fib.coin} está en la zona dorada (${fmt(last)}).` : below && above ? `${fib.coin} (${fmt(last)}) está entre ${String(below.r).replace('.', ',')} y ${String(above.r).replace('.', ',')}.` : `${fib.coin} (${fmt(last)}) está fuera del swing.`;
+  setText('[data-fib-read]', `${swing} ${pos}`);
+}
+
+async function fibLoad({ fresh = false } = {}) {
+  clearTimeout(fib.timer);
+  const seq = ++fib.seq;
+  const msg = document.querySelector('[data-fib-msg]');
+  const status = document.querySelector('[data-fib-status]');
+  const dot = document.querySelector('[data-fib-dot]');
+  if (fresh) msg.hidden = false;
+  try {
+    const bars = await vpFetch(fib.coin, fib.tf, FIB_TFS);
+    if (seq !== fib.seq) return;
+    if (!bars.length) throw new Error('vacío');
+    fib.bars = bars;
+    if (XZ_DECIMALS[fib.coin] === undefined) XZ_DECIMALS[fib.coin] = decimalsFor(bars.at(-1).c);
+    const dec = XZ_DECIMALS[fib.coin];
+    fib.candles.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
+    msg.hidden = true;
+    fibRender({ fit: fresh });
+    status.textContent = `${fib.coin}/USDT · ${fib.tf === '1H' ? '1h' : fib.tf === '4H' ? '4h' : fib.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+    dot.dataset.state = 'on';
+  } catch {
+    if (seq !== fib.seq) return;
+    if (!fib.bars.length) msg.textContent = 'No hemos podido cargar las velas. Inténtalo en unos minutos.';
+    status.textContent = 'Sin conexión, reintentando…';
+    dot.dataset.state = 'wait';
+  }
+  fib.timer = setTimeout(() => (document.hidden ? (fib.timer = setTimeout(() => fibLoad(), 30_000)) : fibLoad()), 30_000);
+}
+
+function initFibonacci() {
+  const box = document.querySelector('[data-fib-chart]');
+  const L = window.LightweightCharts;
+  if (!box || !L || !session.get()) return;
+  const grid = 'rgba(255, 255, 255, 0.04)';
+  fib.chart = L.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true, secondsVisible: false, rightOffset: 44 },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    localization: { locale: 'es-ES', priceFormatter: (price) => xzPrice(price, fib.coin) },
+  });
+  fib.candles = fib.chart.addSeries(L.CandlestickSeries, { upColor: '#22c98a', downColor: '#f05252', borderVisible: false, wickUpColor: '#22c98a', wickDownColor: '#f05252' });
+  fib.prim = new FibPrimitive();
+  fib.candles.attachPrimitive(fib.prim);
+
+  const coins = document.querySelector('[data-fib-coins]');
+  initCoinMore(coins, 'data-fib-coin');
+  coins.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-fib-coin]');
+    if (!b || b.dataset.fibCoin === fib.coin) return;
+    coins.querySelectorAll('[data-fib-coin]').forEach((x) => x.classList.toggle('is-on', x === b));
+    fib.coin = b.dataset.fibCoin;
+    fib.bars = [];
+    fibLoad({ fresh: true });
+  });
+  document.querySelector('[data-fib-tfs]').addEventListener('click', (event) => {
+    const b = event.target.closest('[data-fib-tf]');
+    if (!b || b.dataset.fibTf === fib.tf) return;
+    document.querySelectorAll('[data-fib-tf]').forEach((x) => x.classList.toggle('is-on', x === b));
+    fib.tf = b.dataset.fibTf;
+    fib.bars = [];
+    fibLoad({ fresh: true });
+  });
+  const num = (sel, key, min, max) => {
+    const input = document.querySelector(sel);
+    input.addEventListener('change', () => {
+      const v = Math.round(Number(input.value));
+      fib[key] = Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fib[key];
+      input.value = fib[key];
+      fibRender({ fit: true });
+    });
+  };
+  num('[data-fib-lookback]', 'lookback', 10, 600);
+  num('[data-fib-extend]', 'extendR', 0, 400);
+  for (const [sel, key] of [['[data-fib-gp]', 'showGP'], ['[data-fib-ext]', 'showExt'], ['[data-fib-price]', 'showPrice']]) {
+    document.querySelector(sel).addEventListener('change', (event) => {
+      fib[key] = event.target.checked;
+      fibRender();
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && fib.bars.length) fibLoad();
+  });
+  fibLoad({ fresh: true });
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -5125,6 +5400,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'ciclo' && !GATED) initCycle();
   if (PAGE === 'miedo' && !GATED) initFear();
   if (PAGE === 'volumen' && !GATED) initVolumeProfile();
+  if (PAGE === 'fibonacci' && !GATED) initFibonacci();
 }
 initYear();
 initVipDate();
