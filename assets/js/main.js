@@ -431,6 +431,7 @@ const MEMBER_TABS = [
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy' },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
+  { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
@@ -473,7 +474,7 @@ const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
   ['Ganar', ['premios', 'torneos', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Mercado', ['tradingview', 'volumen', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia']],
 ];
 const PAGE_META = {
@@ -486,6 +487,7 @@ const PAGE_META = {
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
+  volumen: ['Volume Profile', 'El perfil de volumen anclado, en un gráfico de TradingView'],
   miedo: ['Miedo y codicia', 'El sentimiento del mercado cripto, de 0 a 100'],
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
@@ -586,8 +588,8 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'beneficios', 'ventajas']],
-  ['Trading', ['estrategia', 'tradingview', 'indicadores', 'liquidaciones']],
-  ['Mercado', ['noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Trading', ['estrategia', 'tradingview', 'volumen', 'indicadores']],
+  ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping 1min → Scalping).
@@ -1064,8 +1066,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'volumen', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -4692,6 +4694,346 @@ async function initFear() {
   fgRenderChart(m);
 }
 
+/* ==========================================================================
+   Volume Profile anclado (/socios/volumen/): velas de futuros de OKX desde el
+   navegador (volumen en USDT) y, desde la vela del ancla hasta la última, el
+   volumen repartido por niveles de precio: POC (el nivel con más volumen) y
+   área de valor (el 70 % del volumen alrededor del POC: VAH y VAL). Se ancla
+   con los botones o pulsando una vela. Gráfico: Lightweight Charts.
+   ========================================================================== */
+const VP_OKX = 'https://www.okx.com/api/v5/market';
+const VP_TFS = { '5m': { bar: '5m', sec: 300 }, '15m': { bar: '15m', sec: 900 }, '1H': { bar: '1H', sec: 3600 }, '4H': { bar: '4H', sec: 14_400 }, '1D': { bar: '1Dutc', sec: 86_400 } };
+const VP_DEFAULT_ANCHOR = { '5m': 'hoy', '15m': 'semana', '1H': 'semana', '4H': 'mes', '1D': 'maximo' };
+const VP_ROWS = 70;
+const VP_VALUE_AREA = 0.7;
+const vp = { chart: null, candles: null, prim: null, bars: [], coin: 'BTC', tf: '15m', anchor: null, anchorMode: null, seq: 0, timer: null };
+
+// Reparte el volumen de cada vela entre los niveles de precio que toca.
+function vpCompute(bars, rows = VP_ROWS, va = VP_VALUE_AREA) {
+  if (!bars.length) return null;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const b of bars) {
+    lo = Math.min(lo, b.l);
+    hi = Math.max(hi, b.h);
+  }
+  if (!(hi > lo)) hi = lo * 1.001 + 1e-9;
+  const step = (hi - lo) / rows;
+  const up = new Array(rows).fill(0);
+  const dn = new Array(rows).fill(0);
+  for (const b of bars) {
+    const side = b.c >= b.o ? up : dn;
+    const range = b.h - b.l;
+    if (range <= 0) {
+      side[Math.min(rows - 1, Math.floor((b.c - lo) / step))] += b.v;
+      continue;
+    }
+    const i0 = Math.max(0, Math.floor((b.l - lo) / step));
+    const i1 = Math.min(rows - 1, Math.floor((b.h - lo) / step));
+    for (let i = i0; i <= i1; i++) {
+      const a = Math.max(b.l, lo + i * step);
+      const z = Math.min(b.h, lo + (i + 1) * step);
+      if (z > a) side[i] += (b.v * (z - a)) / range;
+    }
+  }
+  const total = up.map((u, i) => u + dn[i]);
+  const sum = total.reduce((s, v) => s + v, 0);
+  let poc = 0;
+  for (let i = 1; i < rows; i++) if (total[i] > total[poc]) poc = i;
+  // Área de valor: desde el POC, se suma el lado (arriba o abajo) con más volumen.
+  let a = poc;
+  let z = poc;
+  let acc = total[poc];
+  while (acc < sum * va && (a > 0 || z < rows - 1)) {
+    const below = a > 0 ? total[a - 1] : -1;
+    const above = z < rows - 1 ? total[z + 1] : -1;
+    if (above >= below) acc += total[++z];
+    else acc += total[--a];
+  }
+  return { lo, hi, step, up, dn, total, sum, poc, val: a, vah: z, pocPrice: lo + (poc + 0.5) * step, vahPrice: lo + (z + 1) * step, valPrice: lo + a * step, max: Math.max(...total) };
+}
+
+class VpPrimitive {
+  constructor() {
+    this.d = null;
+    this.views = [
+      { zOrder: () => 'bottom', renderer: () => ({ draw: (target) => this.drawBack(target) }) },
+      { zOrder: () => 'top', renderer: () => ({ draw: (target) => this.drawTop(target) }) },
+    ];
+  }
+
+  attached({ chart, series, requestUpdate }) {
+    this.chart = chart;
+    this.series = series;
+    this.requestUpdate = requestUpdate;
+  }
+
+  detached() {
+    this.chart = null;
+  }
+
+  paneViews() {
+    return this.views;
+  }
+
+  set(d) {
+    this.d = d;
+    this.requestUpdate?.();
+  }
+
+  geometry(W) {
+    const xa = this.chart.timeScale().logicalToCoordinate(this.d.anchorIndex);
+    if (xa === null) return null;
+    const left = Math.max(0, xa);
+    const width = Math.max(0, W - left);
+    return { xa, left, maxW: Math.min(width, Math.max(140, width * 0.55)) };
+  }
+
+  drawBack(target) {
+    if (!this.d?.p) return;
+    const { p } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const g = this.geometry(mediaSize.width);
+      if (!g) return;
+      // Área de valor de fondo
+      const yVah = this.series.priceToCoordinate(p.vahPrice);
+      const yVal = this.series.priceToCoordinate(p.valPrice);
+      if (yVah !== null && yVal !== null) {
+        ctx.fillStyle = 'rgba(139, 123, 255, 0.07)';
+        ctx.fillRect(g.left, yVah, mediaSize.width - g.left, yVal - yVah);
+      }
+      for (let i = 0; i < p.total.length; i++) {
+        if (!p.total[i]) continue;
+        const y0 = this.series.priceToCoordinate(p.lo + (i + 1) * p.step);
+        const y1 = this.series.priceToCoordinate(p.lo + i * p.step);
+        if (y0 === null || y1 === null) continue;
+        const h = Math.max(1, y1 - y0 - 1);
+        const inVa = i >= p.val && i <= p.vah;
+        const wUp = (p.up[i] / p.max) * g.maxW;
+        const wDn = (p.dn[i] / p.max) * g.maxW;
+        ctx.fillStyle = i === p.poc ? 'rgba(245, 197, 66, 0.85)' : inVa ? 'rgba(34, 201, 138, 0.55)' : 'rgba(34, 201, 138, 0.22)';
+        ctx.fillRect(g.left, y0, wUp, h);
+        ctx.fillStyle = i === p.poc ? 'rgba(245, 197, 66, 0.6)' : inVa ? 'rgba(240, 82, 82, 0.55)' : 'rgba(240, 82, 82, 0.22)';
+        ctx.fillRect(g.left + wUp, y0, wDn, h);
+      }
+    });
+  }
+
+  drawTop(target) {
+    if (!this.d?.p) return;
+    const { p, fmt } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const g = this.geometry(mediaSize.width);
+      if (!g) return;
+      const W = mediaSize.width;
+      const line = (price, color, dash, label) => {
+        const y = this.series.priceToCoordinate(price);
+        if (y === null) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = dash.length ? 1 : 1.5;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(g.left, Math.round(y) + 0.5);
+        ctx.lineTo(W, Math.round(y) + 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '600 11px Geist, system-ui, sans-serif';
+        const text = `${label} ${fmt(price)}`;
+        const w = ctx.measureText(text).width + 10;
+        ctx.fillStyle = 'rgba(10, 10, 15, 0.85)';
+        ctx.fillRect(W - w - 4, y - 9, w, 18);
+        ctx.fillStyle = color;
+        ctx.textAlign = 'right';
+        ctx.fillText(text, W - 9, y + 4);
+        ctx.restore();
+      };
+      line(p.vahPrice, 'rgba(195, 193, 255, 0.95)', [5, 4], 'VAH');
+      line(p.valPrice, 'rgba(195, 193, 255, 0.95)', [5, 4], 'VAL');
+      line(p.pocPrice, '#f5c542', [], 'POC');
+      // Ancla
+      if (g.xa >= 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 197, 66, 0.8)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(Math.round(g.xa) + 0.5, 0);
+        ctx.lineTo(Math.round(g.xa) + 0.5, mediaSize.height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '700 11px Geist, system-ui, sans-serif';
+        const w = ctx.measureText('⚓ Ancla').width + 12;
+        ctx.fillStyle = 'rgba(245, 197, 66, 0.95)';
+        ctx.fillRect(g.xa - w / 2, 6, w, 18);
+        ctx.fillStyle = '#0a0a0f';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚓ Ancla', g.xa, 19);
+        ctx.restore();
+      }
+    });
+  }
+}
+
+async function vpFetch(coin, tf) {
+  const inst = `${coin}-USDT-SWAP`;
+  const bar = VP_TFS[tf].bar;
+  const get = async (path) => {
+    const res = await fetch(`${VP_OKX}/${path}`);
+    const body = await res.json();
+    if (body.code !== '0' || !Array.isArray(body.data)) throw new Error('okx');
+    return body.data;
+  };
+  let rows = await get(`candles?instId=${inst}&bar=${bar}&limit=300`);
+  // Más historia (hasta ~600 velas): history-candles da 100 por consulta.
+  for (let i = 0; i < 3 && rows.length; i++) {
+    const older = await get(`history-candles?instId=${inst}&bar=${bar}&limit=100&after=${rows.at(-1)[0]}`).catch(() => []);
+    if (!older.length) break;
+    rows = rows.concat(older);
+  }
+  const map = new Map();
+  for (const r of rows) {
+    const b = { t: Number(r[0]) / 1000, o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), v: Number(r[7]) };
+    if ([b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) && b.v >= 0) map.set(b.t, b);
+  }
+  return [...map.values()].sort((a, b) => a.t - b.t);
+}
+
+// Índice de la vela del ancla según el botón (o el de antes, si se pulsó una vela).
+function vpAnchorIndex(mode) {
+  const bars = vp.bars;
+  if (!bars.length) return 0;
+  const firstFrom = (t) => {
+    const i = bars.findIndex((b) => b.t >= t);
+    return i < 0 ? bars.length - 1 : i;
+  };
+  // Hoy, esta semana o este mes; si acaba de empezar (menos de 12 velas), el anterior.
+  const start = (back) => {
+    const now = new Date();
+    if (mode === 'hoy') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+    if (mode === 'semana') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 7 * back);
+    return new Date(now.getFullYear(), now.getMonth() - back, 1);
+  };
+  if (mode === 'hoy' || mode === 'semana' || mode === 'mes') {
+    let i = firstFrom(start(0).getTime() / 1000);
+    if (bars.length - i < 12) i = firstFrom(start(1).getTime() / 1000);
+    return i;
+  }
+  const recent = Math.max(0, bars.length - 200);
+  let best = recent;
+  for (let i = recent; i < bars.length; i++) {
+    if (mode === 'maximo' ? bars[i].h > bars[best].h : bars[i].l < bars[best].l) best = i;
+  }
+  return best;
+}
+
+function vpRender({ fit = false } = {}) {
+  const bars = vp.bars;
+  if (!bars.length) return;
+  let idx = vp.anchor !== null ? bars.findIndex((b) => b.t >= vp.anchor) : -1;
+  if (idx < 0) idx = vpAnchorIndex(vp.anchorMode || VP_DEFAULT_ANCHOR[vp.tf]);
+  vp.anchor = bars[idx].t;
+  const p = vpCompute(bars.slice(idx));
+  const fmt = (n) => xzPrice(n, vp.coin);
+  vp.candles.setData(bars.map((b) => ({ time: xzLocal(b.t), open: b.o, high: b.h, low: b.l, close: b.c })));
+  vp.prim.set({ p, anchorIndex: idx, fmt });
+  if (fit) vp.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(idx - 20, bars.length - 160)), to: bars.length + 4 });
+  document.querySelectorAll('[data-vp-anchor]').forEach((b) => b.classList.toggle('is-on', b.dataset.vpAnchor === vp.anchorMode));
+  const last = bars.at(-1).c;
+  setText('[data-vp-poc]', fmt(p.pocPrice));
+  setText('[data-vp-vah]', fmt(p.vahPrice));
+  setText('[data-vp-val]', fmt(p.valPrice));
+  setText('[data-vp-price]', fmt(last));
+  setText('[data-vp-vol]', p.sum >= 1e6 ? `${formatNumber(Math.round(p.sum / 1e6))} M USDT` : `${formatNumber(Math.round(p.sum))} USDT`);
+  setText('[data-vp-anchor-at]', `${new Date(bars[idx].t * 1000).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${formatNumber(bars.length - idx)} velas`);
+  const where = last > p.vahPrice ? 'por encima del área de valor: fuerza compradora; el VAH puede hacer de soporte.' : last < p.valPrice ? 'por debajo del área de valor: fuerza vendedora; el VAL puede hacer de resistencia.' : `dentro del área de valor, ${last >= p.pocPrice ? 'por encima' : 'por debajo'} del POC.`;
+  setText('[data-vp-read]', `${vp.coin} está ${where}`);
+}
+
+async function vpLoad({ fresh = false } = {}) {
+  clearTimeout(vp.timer);
+  const seq = ++vp.seq;
+  const msg = document.querySelector('[data-vp-msg]');
+  const status = document.querySelector('[data-vp-status]');
+  const dot = document.querySelector('[data-vp-dot]');
+  if (fresh) msg.hidden = false;
+  try {
+    const bars = await vpFetch(vp.coin, vp.tf);
+    if (seq !== vp.seq) return;
+    if (!bars.length) throw new Error('vacío');
+    vp.bars = bars;
+    msg.hidden = true;
+    vpRender({ fit: fresh });
+    status.textContent = `${vp.coin}/USDT · ${vp.tf === '1H' ? '1h' : vp.tf === '4H' ? '4h' : vp.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+    dot.dataset.state = 'on';
+  } catch {
+    if (seq !== vp.seq) return;
+    if (!vp.bars.length) msg.textContent = 'No hemos podido cargar las velas. Inténtalo en unos minutos.';
+    status.textContent = 'Sin conexión, reintentando…';
+    dot.dataset.state = 'wait';
+  }
+  vp.timer = setTimeout(() => {
+    if (!document.hidden) vpLoad();
+    else vp.timer = setTimeout(() => vpLoad(), 30_000);
+  }, 30_000);
+}
+
+function initVolumeProfile() {
+  const box = document.querySelector('[data-vp-chart]');
+  const L = window.LightweightCharts;
+  if (!box || !L || !session.get()) return;
+  const grid = 'rgba(255, 255, 255, 0.04)';
+  vp.chart = L.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true, secondsVisible: false, rightOffset: 4 },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    localization: { locale: 'es-ES', priceFormatter: (price) => xzPrice(price, vp.coin) },
+  });
+  vp.candles = vp.chart.addSeries(L.CandlestickSeries, { upColor: '#22c98a', downColor: '#f05252', borderVisible: false, wickUpColor: '#22c98a', wickDownColor: '#f05252' });
+  vp.prim = new VpPrimitive();
+  vp.candles.attachPrimitive(vp.prim);
+  // Pulsar una vela: el ancla pasa a esa vela.
+  vp.chart.subscribeClick((param) => {
+    if (param.logical == null || !vp.bars.length) return;
+    const i = Math.max(0, Math.min(vp.bars.length - 1, Math.round(param.logical)));
+    vp.anchor = vp.bars[i].t;
+    vp.anchorMode = null;
+    vpRender();
+  });
+  const pick = (attr, apply) =>
+    document.querySelectorAll(`[${attr}]`).forEach((b) =>
+      b.addEventListener('click', () => {
+        document.querySelectorAll(`[${attr}]`).forEach((x) => x.classList.toggle('is-on', x === b));
+        apply(b);
+      })
+    );
+  pick('data-vp-coin', (b) => {
+    vp.coin = b.dataset.vpCoin;
+    vp.bars = [];
+    vp.anchor = null;
+    vpLoad({ fresh: true });
+  });
+  pick('data-vp-tf', (b) => {
+    vp.tf = b.dataset.vpTf;
+    vp.bars = [];
+    vp.anchor = null;
+    vp.anchorMode = VP_DEFAULT_ANCHOR[vp.tf];
+    vpLoad({ fresh: true });
+  });
+  pick('data-vp-anchor', (b) => {
+    vp.anchorMode = b.dataset.vpAnchor;
+    vp.anchor = null;
+    vpRender({ fit: true });
+  });
+  vp.anchorMode = VP_DEFAULT_ANCHOR[vp.tf];
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && vp.bars.length) vpLoad();
+  });
+  vpLoad({ fresh: true });
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -4719,6 +5061,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'estrategia' && !GATED) initStrategy();
   if (PAGE === 'ciclo' && !GATED) initCycle();
   if (PAGE === 'miedo' && !GATED) initFear();
+  if (PAGE === 'volumen' && !GATED) initVolumeProfile();
 }
 initYear();
 initVipDate();
