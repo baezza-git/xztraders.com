@@ -529,9 +529,8 @@ function buildSide(page) {
   brand.href = PANEL_URL;
   const mark = icon('logo-mark');
   mark.setAttribute('class', 'side__mark');
-  const name = el('span', 'side__name', 'XZ TRADERS');
-  name.append(el('small', '', 'Socios'));
-  brand.append(mark, name);
+  // Marca de agua para los streams: «xztraders.com» en el sitio del logo.
+  brand.append(mark, el('span', 'side__name side__name--site', 'xztraders.com'));
 
   const nav = el('nav', 'side__nav');
   for (const [title, pages] of SIDE_GROUPS) {
@@ -823,12 +822,13 @@ function initMemberNav() {
   trade.rel = 'noopener';
   trade.append(icon('i-arrow-up'));
   document.querySelector('.dash-nav')?.prepend(trade);
-  // Marca para los streams, en escritorio: «xztraders.com» al lado de «Operar»
-  // (en el móvil va la etiqueta flotante, .watermark__tag).
-  const site = el('span', 'dash-nav__site');
-  site.setAttribute('aria-hidden', 'true');
-  site.append(icon('logo-mark'), el('span', '', 'xztraders.com'));
-  trade.before(site);
+  // Marca de agua para los streams: «xztraders.com» al lado del logo de
+  // arriba (móvil y tableta; en escritorio va en el menú lateral).
+  const brandName = document.querySelector('.nav__inner .brand .brand__name');
+  if (brandName) {
+    brandName.textContent = 'xztraders.com';
+    brandName.classList.add('brand__name--site');
+  }
   currentUid = sessionUid();
   renderUid();
   // Se vuelve a ajustar si cambia el ancho de la ventana o de cualquier parte
@@ -849,12 +849,6 @@ function initMemberNav() {
   document.fonts?.addEventListener?.('loadingdone', refit);
   // Móvil y tableta: barra de abajo con 5 botones y el resto en «Menú».
   document.body.append(buildMobileBar(page), buildMobileMenu(page));
-  // Marca de agua para los streams: una etiqueta flotante en la esquina.
-  const tag = el('div', 'watermark__tag');
-  tag.setAttribute('aria-hidden', 'true');
-  const mark = icon('logo-mark');
-  tag.append(mark, el('span', '', 'xztraders.com'));
-  document.body.append(tag);
   document.body.classList.add('has-tabbar');
   renderUid();
   document.querySelectorAll('.nav__links').forEach((n) => (n.hidden = true));
