@@ -111,6 +111,17 @@ export const BENEFITS = [
     url: 'https://es.tradingview.com/script/sotiocT3/',
   },
   {
+    // XZ TRADERS <> Fibonacci: para todos los socios con depósito (LBANK o BingX).
+    id: 'fibonacci',
+    tier: 'socio',
+    category: 'indicador',
+    title: 'Fibonacci XZ TRADERS',
+    text: 'Los niveles de Fibonacci de XZ TRADERS en tu gráfico de TradingView.',
+    cta: 'Abrir en TradingView',
+    urlEnv: 'URL_FIBONACCI',
+    url: 'https://es.tradingview.com/script/iMc5lpBV/',
+  },
+  {
     id: 'oscilador',
     tier: 'bronce',
     category: 'indicador',

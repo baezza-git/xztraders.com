@@ -104,6 +104,7 @@ const PERK_ICONS = {
   'grupo-vip': 'i-shield',
   indicador: 'i-indicator',
   bollinger: 'i-analysis',
+  fibonacci: 'i-indicator',
   'soportes-resistencias': 'i-indicator',
   oscilador: 'i-analysis',
   senales: 'i-indicator',
@@ -1010,7 +1011,7 @@ function perkCard(b) {
 }
 
 const TIER_LEADS = {
-  socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP, el Indicador JAPONÉS y las Bandas de Bollinger. Tu primera operación de futuros ya suma; en XZ BRONCE te espera el Oscilador XZ TRADERS.',
+  socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP, el Indicador JAPONÉS, las Bandas de Bollinger y el Fibonacci XZ TRADERS. Tu primera operación de futuros ya suma; en XZ BRONCE te espera el Oscilador XZ TRADERS.',
   bronce: 'El Oscilador XZ TRADERS ya es tuyo. Siguiente parada: XZ PLATA, con Soportes y Resistencias XZ TRADERS.',
   plata: 'Soportes y Resistencias XZ TRADERS ya es tuyo. En XZ ORO te espera el Volume Profile XZ TRADERS.',
   oro: 'Estás entre los socios que más operan: el Volume Profile XZ TRADERS ya es tuyo. En XZ ESMERALDA, el mapa de liquidaciones.',
