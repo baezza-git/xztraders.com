@@ -23,6 +23,7 @@ import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } fr
 import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
+import { loadFng } from './miedo.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -51,6 +52,7 @@ export function resetState() {
   newsCache.clear();
   clearTranslations();
   cycleCache = null;
+  fngCache = null;
 }
 
 async function cachedResult(uid, now, store) {
@@ -343,6 +345,27 @@ async function cycle(request, env, { now, fetchImpl }) {
   return json({ ok: true, ciclo: cycleCache.data }, 200);
 }
 
+// Índice de miedo y codicia (src/miedo.js): solo con sesión de socio y
+// depósito. 30 minutos de caché: el índice cambia una vez al día.
+const FNG_CACHE_MS = 30 * 60_000;
+let fngCache = null; // { data, at }
+
+async function fearGreed(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  if (!fngCache || now - fngCache.at > FNG_CACHE_MS) {
+    try {
+      fngCache = { data: await loadFng(fetchImpl, now), at: now };
+    } catch (err) {
+      console.error(`Miedo y codicia: ${err.message}`);
+      if (!fngCache) return json({ ok: false, code: 'unavailable' }, 503);
+      fngCache.at = now - FNG_CACHE_MS + 60_000; // reintenta en 1 minuto, con lo de antes
+    }
+  }
+  return json({ ok: true, miedo: fngCache.data }, 200);
+}
+
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
@@ -415,7 +438,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -425,6 +448,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/miedo') response = await fearGreed(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ciclo') response = await cycle(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });

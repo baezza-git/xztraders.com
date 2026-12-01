@@ -11705,3 +11705,169 @@ a.news__title:hover {
     font-size: 23px;
   }
 }
+
+/* ==========================================================================
+   Miedo y codicia (/socios/miedo/)
+   ========================================================================== */
+.fg-top {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.6fr);
+  gap: 14px;
+}
+
+.fg-now {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+}
+
+.fg-gauge__box {
+  position: relative;
+  width: min(100%, 320px);
+}
+
+.fg-gauge__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.fg-gauge__val {
+  display: grid;
+  justify-items: center;
+  margin-top: -6px;
+}
+
+.fg-gauge__val strong {
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.fg-gauge__val span {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.fg-now__sub {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.fg-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.fg-card .cy-card__v {
+  font-size: 30px;
+}
+
+.fg-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.fg-dot--miedo-extremo {
+  background: #f05252;
+}
+
+.fg-dot--miedo {
+  background: #f59e42;
+}
+
+.fg-dot--neutral {
+  background: #f5c542;
+}
+
+.fg-dot--codicia {
+  background: #9bd85a;
+}
+
+.fg-dot--codicia-extrema {
+  background: #22c98a;
+}
+
+.fg-dot--btc {
+  width: 14px;
+  height: 2px;
+  border-radius: 0;
+  background: rgba(236, 236, 242, 0.7);
+}
+
+.cy-legend .fg-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.cy-legend .fg-dot--btc {
+  width: 14px;
+  height: 2px;
+}
+
+.fg-chart {
+  height: 460px;
+}
+
+.fg-note {
+  margin: -6px 0 14px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.fg-table {
+  min-width: 620px;
+}
+
+.fg-zone {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.fg-table td strong.is-up {
+  color: var(--up);
+}
+
+.fg-table td strong.is-down {
+  color: var(--down);
+}
+
+.fg-table tr.is-now td {
+  background: rgba(139, 123, 255, 0.08);
+}
+
+.fg-table tr.is-now td small {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(139, 123, 255, 0.18);
+  color: var(--violet-hi);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 1020px) {
+  .fg-top {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .fg-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fg-chart {
+    height: 380px;
+  }
+}
