@@ -24,11 +24,11 @@
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201m" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201n" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
     <!-- TradingView Lightweight Charts v5.3.0 (Apache 2.0): el gráfico del ciclo -->
     <script src="/assets/vendor/lightweight-charts.standalone.production.js?v=5.3.0" defer></script>
-    <script src="/assets/js/main.js?v=20261201m" defer></script>
+    <script src="/assets/js/main.js?v=20261201n" defer></script>
       </head>
 
   <body data-page="ciclo">
@@ -136,13 +136,17 @@
           <div class="cy" data-cy hidden>
             <div class="cy-cards" data-cy-cards></div>
 
-            <article class="cy-panel">
+            <article class="cy-panel fs-box" data-fs>
               <header class="cy-panel__head">
                 <h2>BTC desde 2011 <small>escala logarítmica</small></h2>
                 <div class="liq-filters cy-range" role="group" aria-label="Rango del gráfico">
                   <button type="button" class="is-on" data-cy-range="all">Todo</button>
                   <button type="button" data-cy-range="now">Ciclo actual</button>
                 </div>
+                <button type="button" class="hm__full" data-fs-btn aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  <span>Pantalla completa</span>
+                </button>
                 <ul class="cy-legend" aria-label="Leyenda">
                   <li><i class="is-up"></i>Alcista</li>
                   <li><i class="is-down"></i>Bajista</li>
@@ -151,7 +155,7 @@
                   <li><i class="is-halving"></i>Halving</li>
                 </ul>
               </header>
-              <div class="cy-chart" data-cy-chart></div>
+              <div class="cy-chart" data-cy-chart data-fs-chart></div>
             </article>
 
             <div class="cy-grid">

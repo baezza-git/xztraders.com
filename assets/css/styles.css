@@ -12154,3 +12154,60 @@ a.news__title:hover {
 .fib-levels li.is-gold b {
   color: #ffd600;
 }
+
+/* Pantalla completa de los gráficos de Ciclo BTC, Volume Profile y Fibonacci
+   (main.js, initFullscreenBoxes): el bloque ocupa toda la pantalla y el
+   gráfico crece hasta abajo. */
+.fs-box:fullscreen,
+.fs-box.is-full {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+  background: #08080b;
+  overflow: auto;
+}
+
+.fs-box.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  height: 100dvh;
+}
+
+.fs-box:fullscreen [data-fs-chart],
+.fs-box.is-full [data-fs-chart] {
+  flex: 1;
+  height: auto;
+  min-height: 280px;
+}
+
+.fs-box {
+  position: relative;
+}
+
+.fs-box:fullscreen::after,
+.fs-box.is-full::after {
+  content: "xztraders.com";
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+  z-index: 5;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  background: rgba(8, 8, 11, 0.72);
+}
+
+.cy-panel__head .hm__full {
+  margin-left: auto;
+}

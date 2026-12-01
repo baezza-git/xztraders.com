@@ -4001,6 +4001,42 @@ function initTradingView() {
   });
 }
 
+/* Pantalla completa de un bloque con gráfico ([data-fs] con su botón
+   [data-fs-btn]): la del navegador o, si no se puede (iPhone), por encima de
+   todo. Ciclo de Bitcoin, Volume Profile y Fibonacci. */
+function initFullscreenBoxes() {
+  document.querySelectorAll('[data-fs]').forEach((box) => {
+    const btn = box.querySelector('[data-fs-btn]');
+    if (!btn) return;
+    const refresh = () => {
+      const on = document.fullscreenElement === box || box.classList.contains('is-full');
+      btn.querySelector('span').textContent = on ? 'Salir' : 'Pantalla completa';
+      btn.setAttribute('aria-pressed', String(on));
+      document.body.classList.toggle('hm-lock', box.classList.contains('is-full'));
+    };
+    btn.addEventListener('click', async () => {
+      if (document.fullscreenElement) return document.exitFullscreen();
+      if (box.classList.contains('is-full')) {
+        box.classList.remove('is-full');
+        return refresh();
+      }
+      if (document.fullscreenEnabled && box.requestFullscreen) {
+        try {
+          await box.requestFullscreen();
+          return;
+        } catch {}
+      }
+      box.classList.add('is-full');
+      refresh();
+    });
+    document.addEventListener('fullscreenchange', refresh);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && box.classList.contains('is-full')) btn.click();
+    });
+  });
+}
+initFullscreenBoxes();
+
 applyLinks();
 initTradeLinks();
 initNav();

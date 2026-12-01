@@ -24,11 +24,11 @@
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201m" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201n" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
     <!-- TradingView Lightweight Charts v5.3.0 (Apache 2.0): el gráfico del Fibonacci -->
     <script src="/assets/vendor/lightweight-charts.standalone.production.js?v=5.3.0" defer></script>
-    <script src="/assets/js/main.js?v=20261201m" defer></script>
+    <script src="/assets/js/main.js?v=20261201n" defer></script>
       </head>
 
   <body data-page="fibonacci">
@@ -132,7 +132,7 @@
 
       <section class="dash-sec dash-sec--tight">
         <div class="container vp">
-          <article class="cy-panel vp-main">
+          <article class="cy-panel vp-main fs-box" data-fs>
             <div class="vp-bar">
               <div class="liq-filters" role="group" aria-label="Moneda" data-fib-coins>
                 <button type="button" class="is-on" data-fib-coin="BTC">BTC</button>
@@ -149,6 +149,10 @@
                 <button type="button" data-fib-tf="4H">4h</button>
                 <button type="button" data-fib-tf="1D">1D</button>
               </div>
+              <button type="button" class="hm__full" data-fs-btn aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span>Pantalla completa</span>
+              </button>
             </div>
             <div class="vp-bar vp-bar--anchor fib-opts">
               <label class="fib-num">Velas del swing <input type="number" min="10" max="600" step="10" value="150" data-fib-lookback inputmode="numeric" /></label>
@@ -157,7 +161,7 @@
               <label class="fib-check"><input type="checkbox" data-fib-ext /> Extensiones</label>
               <label class="fib-check"><input type="checkbox" checked data-fib-price /> Precio</label>
             </div>
-            <div class="vp-chart" data-fib-chart>
+            <div class="vp-chart" data-fib-chart data-fs-chart>
               <p class="vp-msg" data-fib-msg>Cargando velas…</p>
             </div>
             <p class="liq-status"><span class="liq-dot" data-fib-dot></span> <span data-fib-status>Conectando…</span></p>

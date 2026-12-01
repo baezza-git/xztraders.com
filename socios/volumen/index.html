@@ -24,11 +24,11 @@
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201m" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201n" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
     <!-- TradingView Lightweight Charts v5.3.0 (Apache 2.0): el gráfico del Volume Profile -->
     <script src="/assets/vendor/lightweight-charts.standalone.production.js?v=5.3.0" defer></script>
-    <script src="/assets/js/main.js?v=20261201m" defer></script>
+    <script src="/assets/js/main.js?v=20261201n" defer></script>
       </head>
 
   <body data-page="volumen">
@@ -132,7 +132,7 @@
 
       <section class="dash-sec dash-sec--tight">
         <div class="container vp">
-          <article class="cy-panel vp-main">
+          <article class="cy-panel vp-main fs-box" data-fs>
             <div class="vp-bar">
               <div class="liq-filters" role="group" aria-label="Moneda" data-vp-coins>
                 <button type="button" class="is-on" data-vp-coin="BTC">BTC</button>
@@ -148,6 +148,10 @@
                 <button type="button" data-vp-tf="4H">4h</button>
                 <button type="button" data-vp-tf="1D">1D</button>
               </div>
+              <button type="button" class="hm__full" data-fs-btn aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span>Pantalla completa</span>
+              </button>
             </div>
             <div class="vp-bar vp-bar--anchor">
               <span class="vp-bar__label">Anclar en</span>
@@ -160,7 +164,7 @@
               </div>
               <span class="vp-bar__hint">o pulsa en una vela</span>
             </div>
-            <div class="vp-chart" data-vp-chart>
+            <div class="vp-chart" data-vp-chart data-fs-chart>
               <p class="vp-msg" data-vp-msg>Cargando velas…</p>
             </div>
             <p class="liq-status"><span class="liq-dot" data-vp-dot></span> <span data-vp-status>Conectando…</span></p>
