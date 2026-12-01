@@ -429,7 +429,7 @@ const MEMBER_TABS = [
   { page: 'premios', href: '/socios/premios/', label: 'Premios', icon: 'i-gift' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy' },
-  { page: 'tradingview', href: '/socios/tradingview/', label: 'TradingView', short: 'Gráfico', icon: 'i-tv' },
+  { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
@@ -482,7 +482,7 @@ const PAGE_META = {
   premios: ['Premios', 'Lo que has ganado y lo que puedes ganar'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
-  tradingview: ['TradingView', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
+  tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
@@ -587,8 +587,9 @@ const MOBILE_GROUPS = [
   ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo']],
 ];
 
-function tabLabel(tab) {
-  return tab.page === 'tradingview' ? 'Gráfico' : tab.label;
+// En la barra de abajo, el nombre corto si lo hay (Scalping 1min → Scalping).
+function tabLabel(tab, bar = false) {
+  return bar && tab.short ? tab.short : tab.label;
 }
 
 function buildMobileBar(page) {
@@ -619,7 +620,7 @@ function buildMobileBar(page) {
       a = el('a', 'tabbar__link');
       a.href = tab.href;
       if (id === page) a.setAttribute('aria-current', 'page');
-      a.append(icon(tab.icon), el('span', '', tabLabel(tab)));
+      a.append(icon(tab.icon), el('span', '', tabLabel(tab, true)));
       if (pageLocked(id)) {
         const lock = icon('i-lock');
         lock.setAttribute('class', 'tabbar__lock');
@@ -1061,7 +1062,7 @@ const MIN_DEPOSIT = 100;
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
 const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'tradingview', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el gráfico de TradingView', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', tradingview: 'el Scalping 1min', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
