@@ -6799,10 +6799,9 @@ svg {
   background: #0a0a0f;
 }
 
-.hm__chart canvas {
+.hm__lwc {
   position: absolute;
   inset: 0;
-  display: block;
 }
 
 .hm__msg {
@@ -12237,4 +12236,17 @@ a.news__title:hover {
 .ema-trend.is-down {
   background: rgba(240, 82, 82, 0.12);
   color: var(--down);
+}
+
+/* El mapa de liquidaciones tiene la leyenda debajo: la marca, un poco más arriba */
+.hm__main:fullscreen::after,
+.hm__main.is-full::after {
+  bottom: 104px;
+}
+
+@media (max-width: 640px) {
+  .hm__main:fullscreen::after,
+  .hm__main.is-full::after {
+    bottom: 160px;
+  }
 }

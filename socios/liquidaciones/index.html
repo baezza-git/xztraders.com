@@ -5,7 +5,7 @@
     <!-- Seguridad: solo se cargan recursos de este mismo dominio (ver README) -->
     <!-- Página de socio: sin sesión, lleva a la portada antes de pintar nada -->
     <script src="/assets/js/member-guard.js"></script>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CLjJbbnO/7hJ0pf2nbtT8/rXA+VrFtyqzruFkGOxZ20='; style-src 'self' 'sha256-27SLwcnOOeBnxt2+FEVfE3JV7ZuXmNnakmoEEdbksvI='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app https://www.okx.com wss://ws.okx.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CLjJbbnO/7hJ0pf2nbtT8/rXA+VrFtyqzruFkGOxZ20='; style-src 'self' 'sha256-27SLwcnOOeBnxt2+FEVfE3JV7ZuXmNnakmoEEdbksvI=' 'sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app https://www.okx.com wss://ws.okx.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
@@ -24,9 +24,11 @@
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261201q" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261202c" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.js?v=20261201q" defer></script>
+    <!-- TradingView Lightweight Charts v5.3.0 (Apache 2.0): el mapa de calor, con zoom y desplazamiento -->
+    <script src="/assets/vendor/lightweight-charts.standalone.production.js?v=5.3.0" defer></script>
+    <script src="/assets/js/main.js?v=20261202c" defer></script>
       </head>
 
   <body data-page="liquidaciones">
@@ -158,7 +160,7 @@
                 </div>
               </header>
               <div class="hm__chart" data-hm-chart>
-                <canvas data-hm-canvas aria-label="Mapa de calor de liquidaciones estimadas"></canvas>
+                <div class="hm__lwc" data-hm-lwc aria-label="Mapa de calor de liquidaciones estimadas"></div>
                 <div class="hm__tip" data-hm-tip hidden></div>
                 <p class="hm__msg" data-hm-msg>Cargando el mapa…</p>
               </div>

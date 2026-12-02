@@ -2092,149 +2092,159 @@ function heatmapLut() {
   return lut;
 }
 
-const AXIS_R = 64;
-const AXIS_B = 22;
+/* El mapa sobre Lightweight Charts (como el Volume Profile): las velas son la
+   serie y la rejilla, las zonas y sus etiquetas las pinta HeatPrimitive. Así
+   se puede ampliar y mover (rueda, pellizco, arrastrar, y la escala de precio
+   arrastrando el eje). Columna t de la rejilla = vela t = índice lógico t. */
+class HeatPrimitive {
+  constructor() {
+    this.d = null;
+    this.img = null;
+    this.views = [
+      { zOrder: () => 'bottom', renderer: () => ({ draw: (target) => this.drawBack(target) }) },
+      { zOrder: () => 'top', renderer: () => ({ draw: (target) => this.drawTop(target) }) },
+    ];
+  }
 
-function drawHeatmap() {
-  const d = hm.data;
-  const canvas = document.querySelector('[data-hm-canvas]');
-  if (!d || !canvas) return;
-  const box = canvas.parentElement.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  const W = Math.max(300, box.width);
-  const H = Math.max(260, box.height);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  canvas.style.width = `${W}px`;
-  canvas.style.height = `${H}px`;
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const cw = W - AXIS_R;
-  const ch = H - AXIS_B;
-  ctx.fillStyle = '#0a0a0f';
-  ctx.fillRect(0, 0, W, H);
+  attached({ chart, series, requestUpdate }) {
+    this.chart = chart;
+    this.series = series;
+    this.requestUpdate = requestUpdate;
+  }
 
-  // Rejilla: una imagen de cols × bins (fila de arriba = precio más alto) escalada al gráfico.
-  hm.lut ||= heatmapLut();
-  const raw = hm.raw;
-  const off = document.createElement('canvas');
-  off.width = d.cols;
-  off.height = d.bins;
-  const img = off.getContext('2d').createImageData(d.cols, d.bins);
-  for (let t = 0; t < d.cols; t++) {
-    for (let b = 0; b < d.bins; b++) {
-      const v = raw[t * d.bins + b];
-      const o = ((d.bins - 1 - b) * d.cols + t) * 4;
-      img.data[o] = hm.lut[v * 3];
-      img.data[o + 1] = hm.lut[v * 3 + 1];
-      img.data[o + 2] = hm.lut[v * 3 + 2];
-      img.data[o + 3] = 255;
+  detached() {
+    this.chart = null;
+  }
+
+  paneViews() {
+    return this.views;
+  }
+
+  // La rejilla en una imagen de cols × bins (fila de arriba = precio más alto).
+  set(d, raw) {
+    this.d = d;
+    hm.lut ||= heatmapLut();
+    const off = document.createElement('canvas');
+    off.width = d.cols;
+    off.height = d.bins;
+    const g = off.getContext('2d');
+    const img = g.createImageData(d.cols, d.bins);
+    for (let t = 0; t < d.cols; t++) {
+      for (let b = 0; b < d.bins; b++) {
+        const v = raw[t * d.bins + b];
+        const o = ((d.bins - 1 - b) * d.cols + t) * 4;
+        img.data[o] = hm.lut[v * 3];
+        img.data[o + 1] = hm.lut[v * 3 + 1];
+        img.data[o + 2] = hm.lut[v * 3 + 2];
+        img.data[o + 3] = 255;
+      }
     }
+    g.putImageData(img, 0, 0);
+    this.img = off;
+    this.requestUpdate?.();
   }
-  off.getContext('2d').putImageData(img, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(off, 0, 0, cw, ch);
 
-  const y = (p) => ch - ((p - d.lo) / (d.hi - d.lo)) * ch;
-  const colW = cw / d.cols;
-  // Velas
-  d.candles.forEach(([, o, h, l, c], i) => {
-    const x = i * colW + colW / 2;
-    ctx.strokeStyle = ctx.fillStyle = c >= o ? '#26c69a' : '#ef5350';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, y(h));
-    ctx.lineTo(x, y(l));
-    ctx.stroke();
-    const top = y(Math.max(o, c));
-    ctx.fillRect(x - Math.max(0.5, colW * 0.35), top, Math.max(1, colW * 0.7), Math.max(1, y(Math.min(o, c)) - top));
+  drawBack(target) {
+    const d = this.d;
+    if (!d || !this.img) return;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      // logicalToCoordinate solo acepta índices enteros: el medio hueco a cada lado, con la distancia entre velas.
+      const ts = this.chart.timeScale();
+      const a = ts.logicalToCoordinate(0);
+      const z = ts.logicalToCoordinate(d.cols - 1);
+      const step = d.cols > 1 && a !== null && z !== null ? (z - a) / (d.cols - 1) : 0;
+      const x0 = a === null ? null : a - step / 2;
+      const x1 = z === null ? null : z + step / 2;
+      const y0 = this.series.priceToCoordinate(d.hi);
+      const y1 = this.series.priceToCoordinate(d.lo);
+      if ([x0, x1, y0, y1].some((v) => v === null)) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.img, x0, y0, x1 - x0, y1 - y0);
+    });
+  }
+
+  drawTop(target) {
+    const d = this.d;
+    if (!d) return;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const W = mediaSize.width;
+      const zones = d.zones || {};
+      const band = Math.abs(this.series.priceToCoordinate(d.lo) - this.series.priceToCoordinate(d.lo + ((d.hi - d.lo) / d.bins) * 3));
+      for (const [key, color] of [
+        ['above', '#f87171'],
+        ['below', '#34d399'],
+      ]) {
+        const zn = zones[key];
+        if (!zn) continue;
+        const zy = this.series.priceToCoordinate(zn.price);
+        if (zy === null) continue;
+        const isTarget = zones.target && zones.target.price === zn.price;
+        ctx.fillStyle = `${color}${isTarget ? '40' : '26'}`;
+        ctx.fillRect(0, zy - band / 2, W, band);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isTarget ? 2.5 : 1.5;
+        ctx.setLineDash(isTarget ? [] : [6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, zy);
+        ctx.lineTo(W, zy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const label = `${isTarget ? '🎯 Imán · ' : ''}${key === 'above' ? 'Cortos' : 'Largos'} ${usdShort(zn.size)}`;
+        ctx.font = `${isTarget ? 700 : 600} 12px Geist, system-ui, sans-serif`;
+        const w = ctx.measureText(label).width + 14;
+        const ly = key === 'above' ? zy - 24 : zy + 6;
+        ctx.fillStyle = 'rgba(10,10,15,0.85)';
+        ctx.fillRect(W - w - 8, ly, w, 18);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(W - w - 8, ly, w, 18);
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, W - w - 1, ly + 9);
+      }
+    });
+  }
+}
+
+function hmChartCreate() {
+  const box = document.querySelector('[data-hm-lwc]');
+  const L = window.LightweightCharts;
+  if (!box || !L) return false;
+  const grid = 'rgba(255, 255, 255, 0.03)';
+  hm.chart = L.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#8b8b96', fontFamily: getComputedStyle(document.body).fontFamily },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)', scaleMargins: { top: 0.02, bottom: 0.02 } },
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true, secondsVisible: false, rightOffset: 2, minBarSpacing: 0.5 },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    localization: { locale: 'es-ES', priceFormatter: (p) => formatPrice(p) },
   });
-  // Precio actual
-  const py = y(d.price);
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-  ctx.beginPath();
-  ctx.moveTo(0, py);
-  ctx.lineTo(cw, py);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  hm.series = hm.chart.addSeries(L.CandlestickSeries, {
+    upColor: '#26c69a',
+    downColor: '#ef5350',
+    borderVisible: false,
+    wickUpColor: '#26c69a',
+    wickDownColor: '#ef5350',
+    priceLineColor: 'rgba(255, 255, 255, 0.75)',
+    // La escala abarca todo el mapa (no solo las velas).
+    autoscaleInfoProvider: () => (hm.data ? { priceRange: { minValue: hm.data.lo, maxValue: hm.data.hi } } : null),
+  });
+  hm.prim = new HeatPrimitive();
+  hm.series.attachPrimitive(hm.prim);
+  return true;
+}
 
-  // Zonas destacadas: cortos (arriba, rojo), largos (abajo, verde) y el imán (más grueso).
-  const zones = d.zones || {};
-  const band = (ch / d.bins) * 3;
-  const tags = [];
-  for (const [key, color] of [
-    ['above', '#f87171'],
-    ['below', '#34d399'],
-  ]) {
-    const zn = zones[key];
-    if (!zn) continue;
-    const isTarget = zones.target && zones.target.price === zn.price;
-    const zy = y(zn.price);
-    ctx.fillStyle = `${color}${isTarget ? '40' : '26'}`;
-    ctx.fillRect(0, zy - band / 2, cw, band);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = isTarget ? 2.5 : 1.5;
-    ctx.setLineDash(isTarget ? [] : [6, 4]);
-    ctx.beginPath();
-    ctx.moveTo(0, zy);
-    ctx.lineTo(cw, zy);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // Etiqueta dentro del gráfico
-    const label = `${isTarget ? '🎯 Imán · ' : ''}${key === 'above' ? 'Cortos' : 'Largos'} ${usdShort(zn.size)}`;
-    ctx.font = `${isTarget ? 700 : 600} 12px Geist, system-ui, sans-serif`;
-    const w = ctx.measureText(label).width + 14;
-    const ly = key === 'above' ? zy - 24 : zy + 6;
-    ctx.fillStyle = 'rgba(10,10,15,0.85)';
-    ctx.fillRect(cw - w - 8, ly, w, 18);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cw - w - 8, ly, w, 18);
-    ctx.fillStyle = color;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, cw - w - 1, ly + 9);
-    tags.push([zy, zn.price, color]);
-  }
-
-  // Eje de precios
-  ctx.fillStyle = '#0a0a0f';
-  ctx.fillRect(cw, 0, AXIS_R, H);
-  ctx.fillRect(0, ch, W, AXIS_B);
-  ctx.font = '11px Geist, system-ui, sans-serif';
-  ctx.fillStyle = '#8b8b96';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 1;
-  const span = d.hi - d.lo;
-  const raw10 = Math.pow(10, Math.floor(Math.log10(span / 6)));
-  const tick = [1, 2, 2.5, 5, 10].map((m) => m * raw10).find((s) => span / s <= 7);
-  // Sin pisar las etiquetas del precio actual y de las zonas.
-  const taken = [py, ...tags.map((tg) => tg[0])];
-  for (let p = Math.ceil(d.lo / tick) * tick; p <= d.hi; p += tick) {
-    if (!taken.some((ty) => Math.abs(ty - y(p)) < 16)) ctx.fillText(formatPrice(p), cw + 8, y(p));
-  }
-  // Etiquetas de las zonas en el eje
-  for (const [zy, p, color] of tags) {
-    ctx.fillStyle = color;
-    ctx.fillRect(cw + 2, zy - 9, AXIS_R - 4, 18);
-    ctx.fillStyle = '#0a0a0f';
-    ctx.fillText(formatPrice(p), cw + 6, zy);
-  }
-  // Etiqueta del precio actual
-  ctx.fillStyle = '#fafafa';
-  ctx.fillRect(cw + 2, py - 9, AXIS_R - 4, 18);
-  ctx.fillStyle = '#0a0a0f';
-  ctx.fillText(formatPrice(d.price), cw + 6, py);
-  // Eje de tiempo
-  ctx.fillStyle = '#8b8b96';
-  ctx.textBaseline = 'alphabetic';
-  const long = d.range === '3d' || d.range === '7d';
-  for (let k = 0; k <= 5; k++) {
-    const i = Math.min(d.cols - 1, Math.round((k / 5) * (d.cols - 1)));
-    const t = new Date(d.candles[i][0]);
-    const label = long ? t.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-    const w = ctx.measureText(label).width;
-    ctx.fillText(label, Math.min(cw - w, Math.max(0, i * colW - w / 2)), H - 6);
+function drawHeatmap({ fit = false } = {}) {
+  const d = hm.data;
+  if (!d || (!hm.chart && !hmChartCreate())) return;
+  const dec = pricePrecision(d.price);
+  hm.series.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
+  hm.series.setData(d.candles.map(([t, o, h, l, c]) => ({ time: xzLocal(Math.round(t / 1000)), open: o, high: h, low: l, close: c })));
+  hm.prim.set(d, hm.raw);
+  if (fit) {
+    hm.chart.priceScale('right').applyOptions({ autoScale: true });
+    hm.chart.timeScale().fitContent();
   }
 }
 
@@ -2270,10 +2280,11 @@ async function loadHeatmap() {
     const body = await res.json();
     if (seq !== hm.seq) return; // llegó tarde: ya se pidió otra moneda o rango
     if (!body.ok) throw new Error(body.code);
+    const fit = !hm.data || hm.data.coin !== body.mapa.coin || hm.data.range !== body.mapa.range;
     hm.data = body.mapa;
     hm.raw = Uint8Array.from(atob(body.mapa.grid), (c) => c.charCodeAt(0));
     msg.hidden = true;
-    drawHeatmap();
+    drawHeatmap({ fit });
     renderHeatmapSide();
   } catch (err) {
     if (!hm.data) msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el mapa.` : 'No hemos podido cargar el mapa. Inténtalo en unos minutos.';
@@ -2304,7 +2315,6 @@ function initHeatmap() {
     full.querySelector('span').textContent = on ? 'Salir' : 'Pantalla completa';
     full.setAttribute('aria-pressed', String(on));
     document.body.classList.toggle('hm-lock', box.classList.contains('is-full'));
-    requestAnimationFrame(drawHeatmap);
   };
   full.addEventListener('click', async () => {
     if (document.fullscreenElement) return document.exitFullscreen();
@@ -2325,34 +2335,24 @@ function initHeatmap() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && box.classList.contains('is-full')) full.click();
   });
-  // Al pasar por encima: precio y liquidaciones estimadas en ese punto.
+  // Al pasar por encima: hora, precio y liquidaciones estimadas en ese punto.
   const tip = document.querySelector('[data-hm-tip]');
-  chart.addEventListener('mousemove', (event) => {
-    const d = hm.data;
-    if (!d) return;
-    const r = chart.getBoundingClientRect();
-    const x = event.clientX - r.left;
-    const yy = event.clientY - r.top;
-    const cw = r.width - AXIS_R;
-    const ch = r.height - AXIS_B;
-    if (x < 0 || x > cw || yy < 0 || yy > ch) return (tip.hidden = true);
-    const col = Math.min(d.cols - 1, Math.floor((x / cw) * d.cols));
-    const bin = Math.min(d.bins - 1, Math.floor(((ch - yy) / ch) * d.bins));
-    const value = hm.raw[col * d.bins + bin];
-    const price = d.lo + ((bin + 0.5) / d.bins) * (d.hi - d.lo);
-    tip.textContent = `${new Date(d.candles[col][0]).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${formatPrice(price)} · ≈ ${usdShort((value / 255) * d.max)}`;
-    tip.style.left = `${Math.min(x + 12, cw - 220)}px`;
-    tip.style.top = `${Math.max(0, yy - 34)}px`;
-    tip.hidden = false;
-  });
-  chart.addEventListener('mouseleave', () => (tip.hidden = true));
-  // Se vuelve a pintar cada vez que cambia el tamaño del mapa (ventana, pantalla completa…).
-  const redraw = () => {
-    cancelAnimationFrame(hm.timer);
-    hm.timer = requestAnimationFrame(drawHeatmap);
-  };
-  if ('ResizeObserver' in window) new ResizeObserver(redraw).observe(chart);
-  else window.addEventListener('resize', redraw);
+  if (hmChartCreate()) {
+    hm.chart.subscribeCrosshairMove((param) => {
+      const d = hm.data;
+      if (!d || !param.point || param.logical == null) return (tip.hidden = true);
+      const col = Math.round(param.logical);
+      const price = hm.series.coordinateToPrice(param.point.y);
+      if (col < 0 || col >= d.cols || price === null || price < d.lo || price > d.hi) return (tip.hidden = true);
+      const bin = Math.min(d.bins - 1, Math.floor(((price - d.lo) / (d.hi - d.lo)) * d.bins));
+      const value = hm.raw[col * d.bins + bin];
+      tip.textContent = `${new Date(d.candles[col][0]).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${formatPrice(price)} · ≈ ${usdShort((value / 255) * d.max)}`;
+      const w = chart.getBoundingClientRect().width;
+      tip.style.left = `${Math.min(param.point.x + 12, w - 230)}px`;
+      tip.style.top = `${Math.max(0, param.point.y - 34)}px`;
+      tip.hidden = false;
+    });
+  }
   loadHeatmap();
   // Cada minuto, el mapa al día.
   setInterval(() => !document.hidden && loadHeatmap(), 60_000);
