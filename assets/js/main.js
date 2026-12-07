@@ -444,6 +444,8 @@ const MEMBER_TABS = [
   { page: 'ciclo', href: '/socios/ciclo/', label: 'Ciclo BTC', icon: 'i-cycle' },
   { page: 'miedo', href: '/socios/miedo/', label: 'Miedo y codicia', short: 'Miedo', icon: 'i-gauge' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
+  // soon: etiqueta PRONTO (aún no ha empezado).
+  { page: 'reto10k', href: '/socios/reto-10k/', label: 'Reto 1K → 10K', short: 'Reto 10K', icon: 'i-rocket', soon: true },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   // hot: etiqueta HOT para destacar la pestaña (campaña de LBANK en curso).
   { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles', hot: true },
@@ -481,7 +483,7 @@ const SIDE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'ranking', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
-  ['Aprender', ['academia']],
+  ['Aprender', ['academia', 'reto10k']],
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
@@ -501,6 +503,7 @@ const PAGE_META = {
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
+  reto10k: ['Reto 1K → 10K', 'De 1.000 a 10.000 USDT en LBANK, en directos privados · próximamente'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
 };
@@ -516,7 +519,7 @@ function pageButton(label, href, primary) {
   return a;
 }
 
-function sideLink(href, label, iconId, { current = false, external = false, hot = false, locked = false, extra = '' } = {}) {
+function sideLink(href, label, iconId, { current = false, external = false, hot = false, soon = false, locked = false, extra = '' } = {}) {
   const a = el('a', `side__link${extra ? ` ${extra}` : ''}`);
   a.href = href;
   if (external) {
@@ -526,6 +529,7 @@ function sideLink(href, label, iconId, { current = false, external = false, hot 
   if (current) a.setAttribute('aria-current', 'page');
   a.append(icon(iconId), el('span', '', label));
   if (hot) a.append(el('span', 'side__hot', 'HOT'));
+  if (soon) a.append(el('span', 'side__hot side__soon', 'PRONTO'));
   if (locked) {
     a.classList.add('is-locked');
     const lock = icon('i-lock');
@@ -551,7 +555,7 @@ function buildSide(page) {
     nav.append(el('p', 'side__group', title));
     for (const id of pages) {
       const tab = MEMBER_TABS.find((t) => t.page === id);
-      nav.append(sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, locked: pageLocked(id) }));
+      nav.append(sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, soon: tab.soon, locked: pageLocked(id) }));
     }
   }
   nav.append(el('p', 'side__group', 'Comunidad'));
@@ -686,7 +690,7 @@ function buildMobileMenu(page) {
     sheet.append(note);
   }
 
-  const tile = (href, label, iconId, { current = false, external = false, hot = false, lock = false } = {}) => {
+  const tile = (href, label, iconId, { current = false, external = false, hot = false, soon = false, lock = false } = {}) => {
     const a = el('a', `mmenu__tile${current ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
     a.href = href;
     if (external) {
@@ -696,6 +700,7 @@ function buildMobileMenu(page) {
     if (current) a.setAttribute('aria-current', 'page');
     a.append(icon(iconId), el('span', '', label));
     if (hot) a.append(el('span', 'mmenu__badge mmenu__badge--hot', 'HOT'));
+    if (soon) a.append(el('span', 'mmenu__badge mmenu__badge--hot mmenu__badge--soon', 'PRONTO'));
     if (lock) {
       const l = icon('i-lock');
       l.setAttribute('class', 'mmenu__badge mmenu__badge--lock');
@@ -726,6 +731,7 @@ function buildMobileMenu(page) {
     group('Comunidad', [
       tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
       tile(academia.href, academia.label, academia.icon, { current: page === 'academia', lock: pageLocked('academia') }),
+      tile('/socios/reto-10k/', 'Reto 10K', 'i-rocket', { current: page === 'reto10k', soon: true }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
     ])
   );

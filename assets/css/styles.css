@@ -12569,3 +12569,240 @@ a.news__title:hover {
     font-size: 34px;
   }
 }
+
+/* Etiqueta PRONTO en el menú (secciones que aún no han empezado) */
+.side__soon,
+.mmenu__badge--soon {
+  background: linear-gradient(135deg, #8b7bff, #5b4bd6) !important;
+  color: #fff !important;
+  box-shadow: 0 0 14px rgba(139, 123, 255, 0.45) !important;
+}
+
+/* ==========================================================================
+   Reto 1K → 10K (/socios/reto-10k/): próximamente
+   ========================================================================== */
+.r10-soon {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #8b7bff, #5b4bd6);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.r10 {
+  display: grid;
+  gap: 18px;
+}
+
+.r10-goal {
+  display: grid;
+  gap: 22px;
+  padding: 30px;
+  border: 1px solid var(--violet-line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(80% 120% at 0% 0%, rgba(139, 123, 255, 0.25), transparent 55%),
+    radial-gradient(70% 100% at 100% 100%, rgba(34, 201, 138, 0.16), transparent 60%),
+    linear-gradient(180deg, #13121c, #0b0b10);
+  box-shadow: 0 30px 80px -40px var(--violet-glow);
+}
+
+.r10-goal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.r10-goal__k {
+  margin: 0 0 4px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.r10-goal__now,
+.r10-goal__target {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.r10-goal__target {
+  background: linear-gradient(180deg, #dcffe9, #22c98a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.r10-goal__now small,
+.r10-goal__target small {
+  font-size: 0.35em;
+  font-weight: 600;
+  -webkit-text-fill-color: var(--text-2);
+}
+
+.r10-goal__end {
+  text-align: right;
+}
+
+.r10-goal__x {
+  padding: 10px 18px;
+  border: 1px solid rgba(245, 197, 66, 0.5);
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.12);
+  color: #f5d27a;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.r10-track {
+  position: relative;
+  height: 14px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.r10-track__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b7bff, #22c98a);
+  box-shadow: 0 0 18px rgba(139, 123, 255, 0.6);
+  animation: r10-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes r10-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.r10-mark {
+  position: absolute;
+  top: 22px;
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+
+.r10-mark::before {
+  content: "";
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  width: 2px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.r10-mark.is-2k {
+  left: 11.1%;
+}
+
+.r10-mark.is-5k {
+  left: 44.4%;
+}
+
+.r10-mark.is-10k {
+  left: 100%;
+  transform: translateX(-100%);
+}
+
+.r10-mark.is-10k::before {
+  left: auto;
+  right: 0;
+}
+
+.r10-goal__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.r10-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.r10-card h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.r10-card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.r10-card__ico {
+  font-size: 28px;
+}
+
+.r10-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.r10-cta h2 {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 19px;
+}
+
+.r10-cta p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .r10-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .r10-goal {
+    padding: 22px;
+  }
+
+  .r10-goal__x {
+    order: 3;
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r10-track__fill {
+    animation: none;
+  }
+}
