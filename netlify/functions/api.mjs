@@ -23,6 +23,9 @@ export default (request, context) =>
     limitStore: blobStore('socios-limites', { consistency: 'strong' }),
     // Torneo semanal (src/torneo/): semanas publicadas y estado.
     tournamentStore: tournamentStore(),
+    // Logros minteados (src/logros.js): consistencia fuerte, para que lo guardado
+    // se vea al momento y no se vuelva a mintear al entrar otra vez.
+    achievementStore: blobStore('socios-logros', { consistency: 'strong' }),
     // Botones de la página de administración: lanza la función de fondo del torneo.
     triggerJob: ({ action, force }) =>
       fetch(`${context.site?.url || process.env.URL}/api/torneo-job`, {

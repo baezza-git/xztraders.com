@@ -49,9 +49,9 @@ describe('/api/logros', () => {
     const map = new Map();
     return { map, get: async (k) => (map.has(k) ? structuredClone(map.get(k)) : null), set: async (k, v) => map.set(k, structuredClone(v)) };
   }
-  const call = (uid, stats, store) => {
+  const call = (uid, stats, store, achievementStore) => {
     const token = stats && createSession({ uid, at: NOW, stats }, ENV.SESSION_SECRET, NOW);
-    return handleApi(new Request('https://xztraders-socios.netlify.app/api/logros', { headers: { Origin: 'https://xztraders.com', ...(token ? { Authorization: `Bearer ${token}` } : {}) } }), ENV, { now: NOW, store }).then((r) => r.json());
+    return handleApi(new Request('https://xztraders-socios.netlify.app/api/logros', { headers: { Origin: 'https://xztraders.com', ...(token ? { Authorization: `Bearer ${token}` } : {}) } }), ENV, { now: NOW, store, achievementStore }).then((r) => r.json());
   };
 
   it('pide sesión y depósito', async () => {
@@ -79,5 +79,21 @@ describe('/api/logros', () => {
     assert.equal(club.serie, 2);
     assert.equal(club.socios, 2);
     assert.equal(b.logros.find((l) => l.id === 'racha-3').conseguido, false);
+  });
+
+  it('con almacén propio: lo guardado antes en el del volumen se copia y no se vuelve a mintear', async () => {
+    const volume = memoryStore();
+    const own = memoryStore();
+    volume.map.set('v1/1/LBA1', { days: { [day(2026, 12, 1)]: 150_000 } });
+    volume.map.set('v1/logros/LBA1', { 'primer-trade': { at: 1, serie: 7 }, 'vol-100k': { at: 1, serie: 3 } });
+    volume.map.set('v1/logros/_conteo', { 'primer-trade': 9, 'vol-100k': 4 });
+    const stats = { deposit: { ok: true }, since: day(2026, 11, 1) };
+    const a = await call('LBA1', stats, volume, own);
+    assert.deepEqual(a.nuevos, ['fundador']);
+    assert.equal(a.logros.find((l) => l.id === 'vol-100k').serie, 3);
+    assert.equal(own.map.get('v1/logros/LBA1')['primer-trade'].serie, 7);
+    assert.equal(own.map.get('v1/logros/_conteo')['vol-100k'], 4);
+    const again = await call('LBA1', stats, volume, own);
+    assert.deepEqual(again.nuevos, []);
   });
 });

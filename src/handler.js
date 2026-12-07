@@ -460,7 +460,7 @@ async function bestPlaces(tournamentStore, now) {
   return map;
 }
 
-async function achievements(request, env, { now, store, tournamentStore }) {
+async function achievements(request, env, { now, store, achievementStore = store, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
@@ -488,16 +488,28 @@ async function achievements(request, env, { now, store, tournamentStore }) {
       }
     }
     const ctx = achievementContext({ days, stats, tournamentBest, rankingPos, now });
-    const saved = (store && !demo && (await store.get(LOGROS_KEY(uid)))) || {};
+    // Los minteados antes del almacén propio estaban en el del volumen: se copian al leerlos.
+    const legacy = async (key) => (store && store !== achievementStore ? store.get(key) : null);
+    let saved = (achievementStore && !demo && (await achievementStore.get(LOGROS_KEY(uid)))) || null;
+    if (!saved && achievementStore && !demo) {
+      saved = await legacy(LOGROS_KEY(uid));
+      if (saved) await achievementStore.set(LOGROS_KEY(uid), saved);
+    }
+    saved ||= {};
     const { logros, nuevos } = evaluateAchievements(ctx, saved);
-    let counts = (store && (await store.get(LOGROS_COUNT))) || {};
-    if (nuevos.length && store && !demo) {
+    let counts = (achievementStore && (await achievementStore.get(LOGROS_COUNT))) || null;
+    if (!counts && achievementStore) {
+      counts = (await legacy(LOGROS_COUNT)) || {};
+      if (Object.keys(counts).length) await achievementStore.set(LOGROS_COUNT, counts);
+    }
+    counts ||= {};
+    if (nuevos.length && achievementStore && !demo) {
       for (const id of nuevos) {
         counts[id] = (counts[id] || 0) + 1;
         saved[id] = { at: now, serie: counts[id] };
       }
-      await store.set(LOGROS_COUNT, counts);
-      await store.set(LOGROS_KEY(uid), saved);
+      await achievementStore.set(LOGROS_KEY(uid), saved);
+      await achievementStore.set(LOGROS_COUNT, counts);
     }
     if (demo) counts = { ...counts };
     const list = logros.map((l) => ({
@@ -581,7 +593,7 @@ export async function handleApi(request, env, options = {}) {
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
   const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
@@ -592,7 +604,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (!allowed.includes(request.method)) response = json({ ok: false, code: 'method_not_allowed' }, 405, { Allow: allowed.join(', ') });
   else if (!originAllowed(request, env)) response = json({ ok: false, code: 'forbidden' }, 403);
   else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
-  else if (path === '/api/logros') response = await achievements(request, env, { now, store, tournamentStore });
+  else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store, tournamentStore });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });

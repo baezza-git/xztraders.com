@@ -5834,8 +5834,19 @@ async function initLogros() {
       return sec;
     })
   );
-  // Los nuevos, de menos a más raro: el mejor, el último.
-  const fresh = logros.filter((l) => body.nuevos.includes(l.id)).sort((a, b) => LG_ORDER.indexOf(b.rareza) - LG_ORDER.indexOf(a.rareza));
+  // Los nuevos, de menos a más raro: el mejor, el último. El navegador
+  // recuerda los que ya enseñó, para no repetir el minteo (la demo no guarda nada).
+  const seenKey = `xz_logros_${sessionUid() || 'demo'}`;
+  let seen = [];
+  try {
+    seen = JSON.parse(localStorage.getItem(seenKey) || '[]');
+  } catch {}
+  const fresh = logros
+    .filter((l) => body.nuevos.includes(l.id) && !seen.includes(l.id))
+    .sort((a, b) => LG_ORDER.indexOf(b.rareza) - LG_ORDER.indexOf(a.rareza));
+  try {
+    localStorage.setItem(seenKey, JSON.stringify([...new Set([...seen, ...logros.filter((l) => l.conseguido).map((l) => l.id)])]));
+  } catch {}
   if (fresh.length) lgMint(fresh);
 }
 
