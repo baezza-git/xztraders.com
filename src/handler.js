@@ -27,6 +27,7 @@ import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scal
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
 import { loadFng } from './miedo.js';
+import { fetchTopTraders } from './ballenas.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -56,6 +57,7 @@ export function resetState() {
   clearTranslations();
   cycleCache = null;
   fngCache = null;
+  whalesCache = null;
   rankingCache = null;
   bestPlaceCache = null;
 }
@@ -524,6 +526,25 @@ async function achievements(request, env, { now, store, achievementStore = store
   }
 }
 
+// Ballenas: los top traders de OKX (src/ballenas.js), 2 minutos de caché.
+const WHALES_CACHE_MS = 2 * 60_000;
+let whalesCache = null; // { data, at }
+
+async function whales(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  if (!whalesCache || now - whalesCache.at > WHALES_CACHE_MS) {
+    try {
+      whalesCache = { data: await fetchTopTraders(fetchImpl), at: now };
+    } catch (err) {
+      console.error(`Ballenas: ${err.message}`);
+      if (!whalesCache) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, topTraders: whalesCache.data }, 200);
+}
+
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
@@ -596,7 +617,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -608,6 +629,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/ballenas') response = await whales(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/miedo') response = await fearGreed(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ciclo') response = await cycle(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });

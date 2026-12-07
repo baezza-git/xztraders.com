@@ -33,6 +33,7 @@ const API = {
   ranking: `${API_BASE}/api/ranking`,
   logros: `${API_BASE}/api/logros`,
   noticias: `${API_BASE}/api/mercado/noticias`,
+  ballenas: `${API_BASE}/api/mercado/ballenas`,
   ciclo: `${API_BASE}/api/mercado/ciclo`,
   miedo: `${API_BASE}/api/mercado/miedo`,
 };
@@ -440,6 +441,7 @@ const MEMBER_TABS = [
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
   { page: 'ema', href: '/socios/ema/', label: 'EMA 200', icon: 'i-ema' },
+  { page: 'ballenas', href: '/socios/ballenas/', label: 'Ballenas', icon: 'i-whale', hot: true },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
@@ -484,7 +486,7 @@ const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
   ['Ganar', ['premios', 'torneos', 'ranking', 'logros', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia', 'reto10k']],
 ];
 const PAGE_META = {
@@ -502,6 +504,7 @@ const PAGE_META = {
   ema: ['EMA 200', 'La EMA de 200 en dorado: la tendencia de un vistazo'],
   fibonacci: ['Fibonacci', 'El Fibonacci XZ TRADERS, dentro del gráfico'],
   volumen: ['Volume Profile', 'El perfil de volumen anclado, en un gráfico de TradingView'],
+  ballenas: ['Ballenas', 'Lo que hacen las ballenas de BTC, en directo'],
   miedo: ['Miedo y codicia', 'El sentimiento del mercado cripto, de 0 a 100'],
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
@@ -605,7 +608,7 @@ const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
 const MOBILE_GROUPS = [
   ['Ganar', ['premios', 'torneos', 'ranking', 'logros', 'beneficios', 'ventajas']],
   ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'ema', 'indicadores']],
-  ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
+  ['Mercado', ['ballenas', 'noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping 1min → Scalping).
@@ -1084,8 +1087,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', ranking: 'el ranking', logros: 'tus logros', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'torneos', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', torneos: 'el torneo', ranking: 'el ranking', logros: 'tus logros', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -5850,6 +5853,382 @@ async function initLogros() {
   if (fresh.length) lgMint(fresh);
 }
 
+/* ==========================================================================
+   Ballenas (/socios/ballenas/): todo desde el navegador, con datos públicos.
+   - Órdenes grandes a mercado de BTC (las que empujan el precio) en OKX
+     (perpetuo y spot), Binance (futuros y spot) y Coinbase, por WebSocket.
+     Las ejecuciones de una misma orden se juntan (mismo exchange, lado y
+     milisegundo, u orden de Coinbase) antes de mirar su tamaño.
+   - Presión: compras contra ventas de ballenas en la ventana elegida, y el
+     neto por minuto en el gráfico (con el precio).
+   - Grandes traders (top traders de OKX y Binance), muros del libro de OKX y
+     transferencias on-chain grandes (blockchain.info).
+   La última hora se guarda en el navegador para no empezar de cero al volver.
+   ========================================================================== */
+const WH_KEY = 'xz_ballenas';
+const WH_KEEP_MS = 60 * 60_000;
+const WH_FLOOR = 100_000; // lo mínimo que se guarda (el filtro decide qué se ve)
+const WH_EX = { okx: 'OKX', okxs: 'OKX spot', bnf: 'Binance', bns: 'Binance spot', cb: 'Coinbase' };
+const wh = { events: [], win: 15, min: 250_000, prices: new Map(), buf: new Map(), conn: {}, chart: null, hist: null, line: null, chain: [] };
+const whUsd = (n) => (n >= 1e6 ? `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n / 1e6)} M$` : `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n / 1e3)}K $`);
+const whBtc = (n) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n)} BTC`;
+
+function whSave() {
+  try {
+    localStorage.setItem(WH_KEY, JSON.stringify(wh.events.slice(-400)));
+  } catch {}
+}
+
+function whLoad() {
+  try {
+    const list = JSON.parse(localStorage.getItem(WH_KEY) || '[]');
+    const from = Date.now() - WH_KEEP_MS;
+    wh.events = list.filter((e) => e && e.t > from && Number.isFinite(e.usd) && WH_EX[e.ex] && (e.side === 'buy' || e.side === 'sell'));
+  } catch {}
+}
+
+// Una ejecución: se junta con las de la misma orden y, al cerrarse (300 ms), se mira el tamaño.
+function whFill(ex, key, side, btc, px, t) {
+  if (!(btc > 0 && px > 0)) return;
+  const minute = Math.floor(t / 60_000) * 60_000;
+  wh.prices.set(minute, px);
+  const k = `${ex}:${key}:${side}`;
+  const cur = wh.buf.get(k) || { ex, side, btc: 0, usd: 0, px, t, at: Date.now() };
+  cur.btc += btc;
+  cur.usd += btc * px;
+  cur.px = px;
+  wh.buf.set(k, cur);
+}
+
+function whFlush() {
+  const now = Date.now();
+  let added = false;
+  for (const [k, o] of wh.buf) {
+    if (now - o.at < 300) continue;
+    wh.buf.delete(k);
+    if (o.usd < WH_FLOOR) continue;
+    wh.events.push({ ex: o.ex, side: o.side, btc: Math.round(o.btc * 1000) / 1000, usd: Math.round(o.usd), px: o.px, t: o.t });
+    added = true;
+  }
+  if (added) {
+    const from = now - WH_KEEP_MS;
+    wh.events = wh.events.filter((e) => e.t > from).sort((a, b) => a.t - b.t);
+    whSave();
+    whRender();
+  }
+}
+
+function whConn(id, state) {
+  wh.conn[id] = state;
+  const names = { okx: 'OKX', bn: 'Binance', cb: 'Coinbase', chain: 'Blockchain' };
+  const el2 = document.querySelector('[data-wh-conn]');
+  if (!el2) return;
+  el2.replaceChildren(
+    ...Object.entries(names).map(([k, n]) => {
+      const s = el('span', `wh-conn__i is-${wh.conn[k] || 'wait'}`);
+      s.append(el('i'), document.createTextNode(n));
+      return s;
+    })
+  );
+}
+
+// WebSocket con reconexión.
+function whSocket(id, url, { onOpen, onMessage, ping }) {
+  let tries = 0;
+  const open = () => {
+    let ws;
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      whConn(id, 'off');
+      return;
+    }
+    let timer = null;
+    ws.onopen = () => {
+      tries = 0;
+      whConn(id, 'on');
+      onOpen?.(ws);
+      if (ping) timer = setInterval(() => ws.readyState === 1 && ws.send(ping), 25_000);
+    };
+    ws.onmessage = (event) => {
+      try {
+        onMessage(event.data);
+      } catch {}
+    };
+    ws.onclose = () => {
+      clearInterval(timer);
+      whConn(id, 'off');
+      tries += 1;
+      if (tries <= 8) setTimeout(open, Math.min(30_000, 1500 * tries));
+    };
+  };
+  open();
+}
+
+function whConnect() {
+  // OKX: perpetuo (contratos de 0,01 BTC) y spot. El canal trades ya agrupa por orden.
+  whSocket('okx', OKX_WS, {
+    onOpen: (ws) => ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'trades', instId: 'BTC-USDT-SWAP' }, { channel: 'trades', instId: 'BTC-USDT' }] })),
+    ping: 'ping',
+    onMessage: (data) => {
+      if (data === 'pong') return;
+      const m = JSON.parse(data);
+      for (const d of m.data || []) {
+        const swap = d.instId === 'BTC-USDT-SWAP';
+        whFill(swap ? 'okx' : 'okxs', d.tradeId, d.side, Number(d.sz) * (swap ? 0.01 : 1), Number(d.px), Number(d.ts));
+      }
+    },
+  });
+  // Binance: futuros y spot (aggTrade; m = el comprador puso la orden límite → la orden a mercado es una venta).
+  for (const [ex, url] of [
+    ['bnf', 'wss://fstream.binance.com/ws/btcusdt@aggTrade'],
+    ['bns', 'wss://stream.binance.com:9443/ws/btcusdt@aggTrade'],
+  ]) {
+    whSocket('bn', url, {
+      onMessage: (data) => {
+        const d = JSON.parse(data);
+        if (d.e !== 'aggTrade') return;
+        whFill(ex, d.T, d.m ? 'sell' : 'buy', Number(d.q), Number(d.p), Number(d.T));
+      },
+    });
+  }
+  // Coinbase: el lado que da es el de la orden límite; se juntan por la orden a mercado.
+  whSocket('cb', 'wss://ws-feed.exchange.coinbase.com', {
+    onOpen: (ws) => ws.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['matches'] })),
+    onMessage: (data) => {
+      const d = JSON.parse(data);
+      if (d.type !== 'match') return;
+      whFill('cb', d.taker_order_id || d.trade_id, d.side === 'sell' ? 'buy' : 'sell', Number(d.size), Number(d.price), Date.parse(d.time));
+    },
+  });
+  // On-chain: transferencias sin confirmar de 100 BTC o más.
+  whSocket('chain', 'wss://ws.blockchain.info/inv', {
+    onOpen: (ws) => ws.send(JSON.stringify({ op: 'unconfirmed_sub' })),
+    ping: JSON.stringify({ op: 'ping' }),
+    onMessage: (data) => {
+      const m = JSON.parse(data);
+      if (m.op === 'utx') whChainAdd(m.x);
+    },
+  });
+  setInterval(whFlush, 250);
+}
+
+function whChainAdd(x) {
+  if (!x || !/^[0-9a-f]{64}$/.test(String(x.hash))) return;
+  const btc = (x.out || []).reduce((s, o) => s + (Number(o.value) || 0), 0) / 1e8;
+  if (btc < 100 || wh.chain.some((c) => c.hash === x.hash)) return;
+  wh.chain.unshift({ hash: x.hash, btc, t: (Number(x.time) || Date.now() / 1000) * 1000 });
+  wh.chain = wh.chain.slice(0, 15);
+  whRenderChain();
+}
+
+function whRenderChain() {
+  const list = document.querySelector('[data-wh-chain]');
+  const px = wh.events.at(-1)?.px || [...wh.prices.values()].at(-1) || 0;
+  list.replaceChildren(
+    ...wh.chain.map((c) => {
+      const li = el('li', 'wh-chain__i');
+      const a = el('a', '', `🐋 ${whBtc(c.btc)}`);
+      a.href = `https://mempool.space/tx/${c.hash}`;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      li.append(a, el('span', '', px ? `≈ ${whUsd(c.btc * px)}` : ''), el('time', '', newsAgo(c.t)));
+      return li;
+    })
+  );
+  document.querySelector('[data-wh-chain-empty]').hidden = wh.chain.length > 0;
+}
+
+function whRender() {
+  const now = Date.now();
+  const shown = wh.events.filter((e) => e.usd >= wh.min);
+  const inWin = shown.filter((e) => e.t >= now - wh.win * 60_000);
+  const buy = inWin.filter((e) => e.side === 'buy').reduce((s, e) => s + e.usd, 0);
+  const sell = inWin.filter((e) => e.side === 'sell').reduce((s, e) => s + e.usd, 0);
+  const total = buy + sell;
+  const share = total ? buy / total : 0.5;
+  const verdict = document.querySelector('[data-wh-verdict]');
+  const hero = document.querySelector('[data-wh-hero]');
+  let state = 'flat';
+  if (!total) verdict.textContent = 'Escuchando…';
+  else if (share >= 0.58) {
+    verdict.textContent = '🐋 Comprando';
+    state = 'up';
+  } else if (share <= 0.42) {
+    verdict.textContent = '🐋 Vendiendo';
+    state = 'down';
+  } else verdict.textContent = '⚖️ Equilibrado';
+  verdict.className = `wh-verdict is-${state}`;
+  hero.dataset.state = state;
+  setText('[data-wh-sub]', total ? `Últimos ${wh.win === 60 ? '60' : wh.win} min · ${Math.round(share * 100)} % compras · ${inWin.length} ${inWin.length === 1 ? 'orden' : 'órdenes'} de ballena` : `Sin órdenes de ${whUsd(wh.min)} o más en los últimos ${wh.win} min. En cuanto entre una, la verás aquí.`);
+  setText('[data-wh-buy]', `Compras ${whUsd(buy)}`);
+  setText('[data-wh-sell]', `Ventas ${whUsd(sell)}`);
+  document.querySelector('[data-wh-bar]').style.width = `${total ? share * 100 : 50}%`;
+  // Feed
+  const feed = document.querySelector('[data-wh-feed]');
+  feed.replaceChildren(
+    ...shown
+      .slice(-40)
+      .reverse()
+      .map((e) => {
+        const li = el('li', `wh-feed__i is-${e.side}${e.usd >= 1e6 ? ' is-big' : ''}`);
+        li.append(
+          el('time', '', new Date(e.t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })),
+          el('span', 'wh-feed__ex', WH_EX[e.ex]),
+          el('b', 'wh-feed__side', e.side === 'buy' ? '▲ COMPRA' : '▼ VENTA'),
+          el('span', 'wh-feed__btc', whBtc(e.btc)),
+          el('strong', 'wh-feed__usd', whUsd(e.usd))
+        );
+        return li;
+      })
+  );
+  document.querySelector('[data-wh-feed-empty]').hidden = shown.length > 0;
+  whRenderChart(shown);
+}
+
+function whRenderChart(shown) {
+  if (!wh.chart) return;
+  const now = Math.floor(Date.now() / 60_000) * 60_000;
+  const from = now - 59 * 60_000;
+  const net = new Map();
+  for (const e of shown) {
+    const m = Math.floor(e.t / 60_000) * 60_000;
+    if (m < from) continue;
+    net.set(m, (net.get(m) || 0) + (e.side === 'buy' ? e.usd : -e.usd));
+  }
+  const bars = [];
+  const line = [];
+  let last = null;
+  for (let m = from; m <= now; m += 60_000) {
+    const v = net.get(m) || 0;
+    const time = xzLocal(m / 1000);
+    bars.push({ time, value: v, color: v >= 0 ? 'rgba(34, 201, 138, 0.85)' : 'rgba(240, 82, 82, 0.85)' });
+    const p = wh.prices.get(m) ?? last;
+    if (p) line.push({ time, value: p });
+    last = p;
+  }
+  wh.hist.setData(bars);
+  wh.line.setData(line);
+}
+
+// Grandes traders: los top traders de OKX, desde nuestra API (OKX no deja pedirlos desde el navegador).
+async function whTopTraders() {
+  const box = document.querySelector('[data-wh-top]');
+  const card = (name, x, note) => {
+    const d = el('div', 'wh-top__i');
+    const head = el('div', 'wh-top__head');
+    head.append(el('strong', '', name), el('span', x.largos >= 50 ? 'is-up' : 'is-down', `${formatNumber1(x.largos)} % largos`));
+    const bar = el('div', 'wh-top__bar');
+    const fill = el('i');
+    fill.style.width = `${x.largos}%`;
+    bar.append(fill);
+    const ch = x.hace1h == null ? null : Math.round((x.largos - x.hace1h) * 10) / 10;
+    d.append(head, bar, el('small', '', `${note}${ch == null ? '' : ` · ${ch >= 0 ? '▲' : '▼'} ${formatNumber1(Math.abs(ch))} pts en 1 h`}`));
+    return d;
+  };
+  try {
+    const res = await fetch(API.ballenas, { headers: { Authorization: `Bearer ${session.get()}` } });
+    const body = await res.json();
+    if (!body.ok) throw new Error(body.code);
+    const { posiciones, cuentas } = body.topTraders;
+    box.replaceChildren(card('Top traders OKX · por dinero', posiciones, 'Cuánto capital tienen en largos'), card('Top traders OKX · por cuentas', cuentas, 'Cuántos de ellos están largos'));
+  } catch {
+    box.replaceChildren(el('p', 'rk-empty', 'No hemos podido cargar los grandes traders.'));
+  }
+}
+
+async function whWalls() {
+  const box = document.querySelector('[data-wh-walls]');
+  try {
+    const [swap, spot] = await Promise.all(
+      [['BTC-USDT-SWAP', 0.01], ['BTC-USDT', 1]].map(([id, k]) =>
+        fetch(`https://www.okx.com/api/v5/market/books?instId=${id}&sz=400`)
+          .then((x) => x.json())
+          .then((r) => ({ k, book: r.data?.[0] }))
+      )
+    );
+    const buckets = { bids: new Map(), asks: new Map() };
+    let mid = 0;
+    for (const { k, book } of [swap, spot]) {
+      if (!book) continue;
+      mid ||= (Number(book.bids[0][0]) + Number(book.asks[0][0])) / 2;
+      for (const side of ['bids', 'asks']) {
+        for (const [p, sz] of book[side]) {
+          // Entre el perpetuo y el spot hay unos dólares de diferencia: solo compras por debajo del precio y ventas por encima.
+          if (side === 'bids' ? Number(p) > mid : Number(p) < mid) continue;
+          // Compras hacia abajo y ventas hacia arriba: un muro no cruza el precio.
+          const b = side === 'bids' ? Math.floor(Number(p) / 50) * 50 : Math.ceil(Number(p) / 50) * 50;
+          buckets[side].set(b, (buckets[side].get(b) || 0) + Number(sz) * k);
+        }
+      }
+    }
+    const top = (side) => [...buckets[side].entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).sort((a, b) => b[0] - a[0]);
+    const row = (p, btc, kind) => {
+      const li = el('li', `wh-wall is-${kind}`);
+      li.append(el('span', '', kind === 'ask' ? 'Venta' : 'Compra'), el('strong', '', formatPrice(p)), el('b', '', whBtc(btc)), el('small', '', `${((p / mid - 1) * 100).toFixed(2).replace('.', ',')} %`));
+      return li;
+    };
+    const asks = el('ol', 'wh-walls__list');
+    asks.append(...top('asks').map(([p, b]) => row(p, b, 'ask')));
+    const midEl = el('p', 'wh-walls__mid', `Precio ${formatPrice(mid)}`);
+    const bids = el('ol', 'wh-walls__list');
+    bids.append(...top('bids').map(([p, b]) => row(p, b, 'bid')));
+    box.replaceChildren(asks, midEl, bids, el('p', 'wh-walls__note', 'Las 3 zonas con más BTC esperando en el libro de OKX (perpetuo + spot), cerca del precio.'));
+  } catch {
+    box.replaceChildren(el('p', 'rk-empty', 'No hemos podido cargar el libro de órdenes.'));
+  }
+}
+
+async function whChainInit() {
+  try {
+    const r = await fetch('https://blockchain.info/unconfirmed-transactions?format=json&cors=true').then((x) => x.json());
+    for (const x of (r.txs || []).reverse()) whChainAdd(x);
+  } catch {}
+}
+
+function initWhales() {
+  if (!document.querySelector('[data-wh-feed]') || !session.get()) return;
+  whLoad();
+  const L = window.LightweightCharts;
+  const box = document.querySelector('[data-wh-chart]');
+  if (L && box) {
+    const grid = 'rgba(255, 255, 255, 0.04)';
+    wh.chart = L.createChart(box, {
+      autoSize: true,
+      layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      leftPriceScale: { visible: true, borderColor: 'rgba(255, 255, 255, 0.1)' },
+      rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+      timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true, secondsVisible: false, rightOffset: 1 },
+      localization: { locale: 'es-ES' },
+    });
+    wh.hist = wh.chart.addSeries(L.HistogramSeries, { priceScaleId: 'left', priceFormat: { type: 'custom', formatter: (v) => `${v < 0 ? '−' : ''}${whUsd(Math.abs(v))}`, minMove: 1 }, priceLineVisible: false, lastValueVisible: false });
+    wh.line = wh.chart.addSeries(L.LineSeries, { priceScaleId: 'right', color: '#ececf2', lineWidth: 2, priceLineVisible: false, priceFormat: { type: 'custom', formatter: (p) => formatPrice(p), minMove: 0.1 } });
+  }
+  const pick = (attr, key) =>
+    document.querySelector(`[${attr}s]`).addEventListener('click', (event) => {
+      const b = event.target.closest(`[${attr}]`);
+      if (!b) return;
+      document.querySelectorAll(`[${attr}]`).forEach((x) => x.classList.toggle('is-on', x === b));
+      wh[key] = Number(b.getAttribute(attr));
+      whRender();
+    });
+  pick('data-wh-win', 'win');
+  pick('data-wh-min', 'min');
+  whConn('okx', 'wait');
+  whRender();
+  whConnect();
+  whTopTraders();
+  whWalls();
+  whChainInit();
+  setInterval(() => !document.hidden && whTopTraders(), 5 * 60_000);
+  setInterval(() => !document.hidden && whWalls(), 15_000);
+  setInterval(() => {
+    whRender();
+    whRenderChain();
+  }, 15_000);
+}
+
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
@@ -5882,6 +6261,7 @@ else if (PAGE === 'ventajas') {
   if (PAGE === 'ema' && !GATED) initEma();
   if (PAGE === 'ranking' && !GATED) initRanking();
   if (PAGE === 'logros' && !GATED) initLogros();
+  if (PAGE === 'ballenas' && !GATED) initWhales();
 }
 initYear();
 initVipDate();

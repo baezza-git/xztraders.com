@@ -36,7 +36,7 @@ export default (request, context) =>
   });
 
 export const config = {
-  path: ['/api/login', '/api/me', '/api/torneo', '/api/ranking', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/academia', '/api/admin/torneo'],
+  path: ['/api/login', '/api/me', '/api/torneo', '/api/ranking', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/mercado/ballenas', '/api/academia', '/api/admin/torneo'],
   // Primera barrera, en el CDN de Netlify antes de ejecutar la función:
   // como mucho 30 peticiones por minuto desde la misma IP.
   rateLimit: { action: 'rate_limit', aggregateBy: ['ip', 'domain'], windowSize: 60, windowLimit: 30 },
