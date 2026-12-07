@@ -15,7 +15,8 @@ import { checkMember, parseUid, readConfig } from './member.js';
 import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession } from './session.js';
 import { adminFailure, adminLocked, checkLbankBudget, checkLoginLimits, resetLimits } from './limits.js';
 import { buildProfile, depositLocked, exchangeOf } from './tiers.js';
-import { markPaid, readAdmin, readRanking, readTournament } from './torneo/job.js';
+import { KEYS as TORNEO_KEYS, markPaid, readAdmin, readRanking, readTournament } from './torneo/job.js';
+import { achievementContext, evaluateAchievements } from './logros.js';
 import { maskUids } from './torneo/lib.js';
 import { monthStarts } from './history.js';
 import { DEMO_UID, demoStats, isDemoUid } from './demo.js';
@@ -56,6 +57,7 @@ export function resetState() {
   cycleCache = null;
   fngCache = null;
   rankingCache = null;
+  bestPlaceCache = null;
 }
 
 async function cachedResult(uid, now, store) {
@@ -433,6 +435,83 @@ async function ranking(request, env, { now, tournamentStore }) {
   return json({ ok: true, ranking: buildRanking(data, { uid: session.uid, volume: live, now }) }, 200);
 }
 
+// Logros (src/logros.js): con sesión de socio y depósito. Los conseguidos se
+// guardan (v1/logros/<uid>) con su fecha y número de serie, y v1/logros/_conteo
+// lleva cuántos socios tiene cada uno. La cuenta demo no guarda nada.
+const LOGROS_KEY = (uid) => `v1/logros/${uid}`;
+const LOGROS_COUNT = 'v1/logros/_conteo';
+const BEST_PLACE_MS = 10 * 60_000;
+let bestPlaceCache = null; // { map: uid → mejor puesto en semanas cerradas del torneo, at }
+
+async function bestPlaces(tournamentStore, now) {
+  if (bestPlaceCache && now - bestPlaceCache.at < BEST_PLACE_MS) return bestPlaceCache.map;
+  const map = new Map();
+  if (tournamentStore) {
+    const index = (await tournamentStore.get(TORNEO_KEYS.index)) || [];
+    for (const id of index) {
+      const full = await tournamentStore.get(TORNEO_KEYS.full(id));
+      for (const p of Array.isArray(full) ? full : []) {
+        if (!p?.puesto || !p.uid) continue;
+        map.set(p.uid, Math.min(map.get(p.uid) ?? Infinity, p.puesto));
+      }
+    }
+  }
+  bestPlaceCache = { map, at: now };
+  return map;
+}
+
+async function achievements(request, env, { now, store, tournamentStore }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  const uid = session.uid;
+  const stats = session.stats || {};
+  const demo = isDemoUid(uid);
+  const bingx = exchangeOf(stats) === 'bingx';
+  try {
+    // Historial diario de volumen (el que guarda src/history.js).
+    const days = {};
+    if (store && !demo) {
+      const keys = bingx ? ['bingx'] : readConfig(env).tradeTypes;
+      for (const k of keys) Object.assign(days, (await store.get(`v1/${k}/${uid}`))?.days || {});
+    }
+    let tournamentBest = null;
+    let rankingPos = null;
+    let miembros = null;
+    if (!bingx) {
+      tournamentBest = (await bestPlaces(tournamentStore, now)).get(uid) ?? null;
+      const data = await readRanking(tournamentStore, now);
+      if (data) {
+        const live = stats.monthStart === data.desde ? stats.month : 0;
+        rankingPos = buildRanking(data, { uid, volume: live, now }).yo.puesto;
+        miembros = data.miembros || null;
+      }
+    }
+    const ctx = achievementContext({ days, stats, tournamentBest, rankingPos, now });
+    const saved = (store && !demo && (await store.get(LOGROS_KEY(uid)))) || {};
+    const { logros, nuevos } = evaluateAchievements(ctx, saved);
+    let counts = (store && (await store.get(LOGROS_COUNT))) || {};
+    if (nuevos.length && store && !demo) {
+      for (const id of nuevos) {
+        counts[id] = (counts[id] || 0) + 1;
+        saved[id] = { at: now, serie: counts[id] };
+      }
+      await store.set(LOGROS_COUNT, counts);
+      await store.set(LOGROS_KEY(uid), saved);
+    }
+    if (demo) counts = { ...counts };
+    const list = logros.map((l) => ({
+      ...l,
+      ...(l.conseguido && { at: saved[l.id]?.at ?? now, serie: saved[l.id]?.serie ?? null }),
+      socios: counts[l.id] || (l.conseguido ? 1 : 0),
+    }));
+    return json({ ok: true, logros: list, nuevos, miembros, conseguidos: list.filter((l) => l.conseguido).length, total: list.length }, 200);
+  } catch (err) {
+    console.error(`Logros: ${err.message}`);
+    return json({ ok: false, code: 'unavailable' }, 503);
+  }
+}
+
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
@@ -505,7 +584,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -513,6 +592,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (!allowed.includes(request.method)) response = json({ ok: false, code: 'method_not_allowed' }, 405, { Allow: allowed.join(', ') });
   else if (!originAllowed(request, env)) response = json({ ok: false, code: 'forbidden' }, 403);
   else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
+  else if (path === '/api/logros') response = await achievements(request, env, { now, store, tournamentStore });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
