@@ -14,8 +14,10 @@ import { LBankError } from './lbank.js';
 import { checkMember, parseUid, readConfig } from './member.js';
 import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession } from './session.js';
 import { adminFailure, adminLocked, checkLbankBudget, checkLoginLimits, resetLimits } from './limits.js';
-import { buildProfile, depositLocked } from './tiers.js';
-import { markPaid, readAdmin, readTournament } from './torneo/job.js';
+import { buildProfile, depositLocked, exchangeOf } from './tiers.js';
+import { markPaid, readAdmin, readRanking, readTournament } from './torneo/job.js';
+import { maskUids } from './torneo/lib.js';
+import { monthStarts } from './history.js';
 import { DEMO_UID, demoStats, isDemoUid } from './demo.js';
 import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heatmap.js';
 import { academiaForMembers } from './academia.js';
@@ -53,6 +55,7 @@ export function resetState() {
   clearTranslations();
   cycleCache = null;
   fngCache = null;
+  rankingCache = null;
 }
 
 async function cachedResult(uid, now, store) {
@@ -366,6 +369,70 @@ async function fearGreed(request, env, { now, fetchImpl }) {
   return json({ ok: true, miedo: fngCache.data }, 200);
 }
 
+// Ranking del mes (pestaña Ranking): todos los traders de la comunidad por
+// volumen de futuros del mes. Lo guarda una vez al día la tarea del torneo
+// (src/torneo/job.js); el volumen del socio que mira, el de su sesión, que es
+// más reciente. UID ocultos salvo el suyo, que no se envía.
+const RANKING_CACHE_MS = 2 * 60_000;
+let rankingCache = null; // { data, at }
+
+export function buildRanking(data, { uid, volume = 0, now }) {
+  const others = data.traders.filter((t) => t.uid !== uid);
+  const mine = data.traders.find((t) => t.uid === uid)?.volumen ?? 0;
+  const vol = Math.max(mine, Math.round(volume || 0));
+  const list = [...others];
+  if (vol > 0) list.push({ uid, volumen: vol, yo: true });
+  list.sort((a, b) => b.volumen - a.volumen || (a.yo ? -1 : b.yo ? 1 : 0));
+  const masked = maskUids(list.map((t) => t.uid));
+  const rows = list.map((t, i) => ({ puesto: i + 1, uid: t.yo ? null : masked[i], volumen: t.volumen, ...(t.yo && { yo: true }) }));
+  const index = rows.findIndex((r) => r.yo);
+  const puesto = index >= 0 ? index + 1 : null;
+  const above = index > 0 ? rows[index - 1] : null;
+  const firstNonZero = rows.at(-1);
+  const d = new Date(data.desde + 8 * 3_600_000);
+  return {
+    mes: data.mes,
+    actualizado: data.actualizado,
+    cierre: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000,
+    total: rows.length,
+    miembros: Math.max(data.miembros || 0, rows.length),
+    volumenTotal: rows.reduce((s, r) => s + r.volumen, 0),
+    yo: {
+      puesto,
+      volumen: vol,
+      top: puesto ? Math.max(1, Math.ceil((puesto / rows.length) * 100)) : null,
+      // Para subir un puesto (o, sin volumen, para entrar en el ranking).
+      siguiente: above ? { puesto: above.puesto, falta: above.volumen - vol + 1 } : !puesto && firstNonZero ? { puesto: rows.length + 1, falta: 1 } : null,
+    },
+    top: rows.slice(0, 10),
+    cerca: index >= 0 ? rows.slice(Math.max(0, index - 2), index + 3) : [],
+  };
+}
+
+async function ranking(request, env, { now, tournamentStore }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  if (exchangeOf(session.stats) === 'bingx') return json({ ok: false, code: 'lbank_only' }, 200);
+  if (!rankingCache || now - rankingCache.at > RANKING_CACHE_MS) {
+    try {
+      rankingCache = { data: await readRanking(tournamentStore, now), at: now };
+    } catch (err) {
+      console.error(`Ranking: ${err.message}`);
+      if (!rankingCache) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  const data = rankingCache.data;
+  if (!data) {
+    const start = monthStarts(now).current;
+    const d = new Date(start + 8 * 3_600_000);
+    return json({ ok: true, ranking: null, cierre: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000 }, 200);
+  }
+  // El volumen de la sesión vale si es de este mismo mes.
+  const live = session.stats?.monthStart === data.desde ? session.stats.month : 0;
+  return json({ ok: true, ranking: buildRanking(data, { uid: session.uid, volume: live, now }) }, 200);
+}
+
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
@@ -438,7 +505,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -446,6 +513,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (!allowed.includes(request.method)) response = json({ ok: false, code: 'method_not_allowed' }, 405, { Allow: allowed.join(', ') });
   else if (!originAllowed(request, env)) response = json({ ok: false, code: 'forbidden' }, 403);
   else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
+  else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/miedo') response = await fearGreed(request, env, { now, fetchImpl });

@@ -12250,3 +12250,322 @@ a.news__title:hover {
     bottom: 160px;
   }
 }
+
+/* ==========================================================================
+   Ranking (/socios/ranking/)
+   ========================================================================== */
+.rk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.rk[hidden] {
+  display: none;
+}
+
+.rk-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 28px;
+  overflow: hidden;
+  padding: 30px;
+  border: 1px solid var(--violet-line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(139, 123, 255, 0.28), transparent 55%),
+    radial-gradient(70% 90% at 100% 100%, rgba(245, 197, 66, 0.14), transparent 60%),
+    linear-gradient(180deg, #13121c, #0b0b10);
+  box-shadow: 0 30px 80px -40px var(--violet-glow);
+}
+
+.rk-hero__k {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rk-hero__pos {
+  display: grid;
+  align-content: center;
+}
+
+.rk-hero__num {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  line-height: 0.9;
+}
+
+.rk-hash {
+  margin: 10px 4px 0 0;
+  color: var(--violet-hi);
+  font-size: 44px;
+  font-weight: 600;
+}
+
+.rk-hero__num strong {
+  background: linear-gradient(180deg, #ffffff 0%, #d9d8ff 45%, #8b7bff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(88px, 12vw, 150px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-hero__of {
+  margin: 10px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.rk-hero__badge {
+  justify-self: start;
+  margin-top: 14px;
+  padding: 6px 14px;
+  border: 1px solid rgba(245, 197, 66, 0.5);
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.12);
+  color: #f5d27a;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.rk-hero__badge[hidden] {
+  display: none;
+}
+
+.rk-hero__side {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+}
+
+.rk-count {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rk-count div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.rk-count strong {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-count span {
+  color: var(--text-3);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.rk-next p {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.rk-next__bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.rk-next__bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b7bff, #f5c542);
+  transition: width 1.2s var(--ease);
+}
+
+.rk-cta {
+  justify-self: start;
+}
+
+.rk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.rk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.rk-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.rk-podium__item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.rk-podium__medal {
+  font-size: 30px;
+}
+
+.rk-podium__item strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-podium__item small {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.rk-podium__step {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 12px 12px 4px 4px;
+  color: rgba(0, 0, 0, 0.7);
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.rk-podium__item.is-p1 .rk-podium__step {
+  height: 92px;
+  background: linear-gradient(180deg, #fff3c4, #f0b93a 60%, #8a5a0c);
+}
+
+.rk-podium__item.is-p2 .rk-podium__step {
+  height: 70px;
+  background: linear-gradient(180deg, #ffffff, #b9bdc8 60%, #5e626e);
+}
+
+.rk-podium__item.is-p3 .rk-podium__step {
+  height: 54px;
+  background: linear-gradient(180deg, #ffd9b0, #c47a3d 60%, #6b3812);
+}
+
+.rk-podium__item.is-me strong {
+  color: var(--violet-hi);
+}
+
+.rk-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rk-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.rk-row__pos {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.rk-row__who {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-row__vol {
+  color: var(--text);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.rk-row.is-me {
+  background: linear-gradient(90deg, rgba(139, 123, 255, 0.28), rgba(139, 123, 255, 0.08));
+  box-shadow: inset 0 0 0 1px var(--violet-line);
+}
+
+.rk-row.is-me .rk-row__who,
+.rk-row.is-me .rk-row__pos {
+  color: var(--violet-hi);
+  font-weight: 700;
+}
+
+.rk-empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.rk-empty[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .rk-hero {
+    grid-template-columns: 1fr;
+    padding: 22px;
+  }
+
+  .rk-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .rk-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .rk-count strong {
+    font-size: 24px;
+  }
+
+  .rk-hash {
+    font-size: 34px;
+  }
+}

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { handleApi, resetState } from '../src/handler.js';
+import { buildRanking, handleApi, resetState } from '../src/handler.js';
 import { createSession } from '../src/session.js';
 import { TOURNAMENT_CONFIG } from '../src/torneo/config.js';
 import { buildWeek, finalResultsAt, maskUids, rankTraders, volumeDropError, weekBounds, weekIdOf, weekRules } from '../src/torneo/lib.js';
-import { KEYS, readAdmin, readTournament, runJob } from '../src/torneo/job.js';
+import { KEYS, readAdmin, readRanking, readTournament, runJob } from '../src/torneo/job.js';
 
 const H8 = 8 * 3_600_000;
 const day = (y, m, d) => Date.UTC(y, m - 1, d) - H8; // inicio del día de LBANK (UTC+8)
@@ -193,10 +193,88 @@ describe('torneo: actualización diaria y cierre', () => {
     assert.equal((await store.get(KEYS.week('2026-S44'))).volumen_total, seeded);
   });
 
+  it('guarda el ranking del mes con el volumen desde el día 1 (solo invitados directos y con volumen)', async () => {
+    const store = emptyStore();
+    const withOct = { ...days, LBA0000001: { ...days.LBA0000001, [day(2026, 10, 2)]: 5000, [day(2026, 9, 30)]: 99999 } };
+    await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, withOct), now: wed, sleep });
+    const r = await readRanking(store, wed);
+    assert.equal(r.mes, '2026-10');
+    assert.equal(r.miembros, 4);
+    assert.deepEqual(r.traders, [
+      { uid: 'LBA0000001', volumen: 6500 }, // 5000 + 1000 + 500 (el 30 de septiembre no cuenta)
+      { uid: 'LBA0000002', volumen: 3000 },
+      { uid: 'LBA9990002', volumen: 200 },
+    ]);
+  });
+
+  it('si falta el ranking del mes, lo calcula en la siguiente pasada aunque no toque la actualización diaria', async () => {
+    const store = emptyStore();
+    await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: wed, sleep });
+    store.map.delete(KEYS.ranking('2026-10'));
+    const r = await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: wed + 3_600_000, sleep });
+    assert.equal(r.ok, true);
+    assert.ok((await readRanking(store, wed)).traders.length > 0);
+  });
+
   it('no arranca dos veces a la vez', async () => {
     const store = emptyStore();
     await store.set(KEYS.state, { running: wed - 60_000 });
     assert.deepEqual(await runJob({ env: ENV, store, fetchImpl: fakeLBank(TEAM, days), now: wed, sleep }), { skipped: 'running' });
+  });
+});
+
+describe('ranking de la comunidad', () => {
+  const data = { mes: '2026-12', desde: Date.UTC(2026, 11, 1) - H8, actualizado: 0, miembros: 10, traders: [
+    { uid: 'LBA0000001', volumen: 9000 },
+    { uid: 'LBA0000002', volumen: 5000 },
+    { uid: 'LBA0000003', volumen: 3000 },
+    { uid: 'LBA0000004', volumen: 1000 },
+  ] };
+
+  it('el puesto del socio con su volumen más reciente, y lo que le falta para subir', () => {
+    const r = buildRanking(data, { uid: 'LBA0000003', volume: 4000 });
+    assert.equal(r.yo.puesto, 3);
+    assert.equal(r.yo.volumen, 4000);
+    assert.deepEqual(r.yo.siguiente, { puesto: 2, falta: 1001 });
+    assert.equal(r.total, 4);
+    assert.equal(r.yo.top, 75);
+    assert.equal(r.cierre, Date.UTC(2027, 0, 1) - H8);
+    // Sin UID completos y el suyo, ni oculto
+    assert.ok(!JSON.stringify(r).includes('LBA0000001'));
+    assert.deepEqual(r.top.map((t) => [t.puesto, t.uid, t.volumen, !!t.yo]), [
+      [1, 'LBA***0001', 9000, false],
+      [2, 'LBA***0002', 5000, false],
+      [3, null, 4000, true],
+      [4, 'LBA***0004', 1000, false],
+    ]);
+  });
+
+  it('sin volumen este mes no tiene puesto; con más que nadie, el primero', () => {
+    const none = buildRanking(data, { uid: 'LBA0000099', volume: 0 });
+    assert.equal(none.yo.puesto, null);
+    assert.deepEqual(none.yo.siguiente, { puesto: 5, falta: 1 });
+    assert.deepEqual(none.cerca, []);
+    const first = buildRanking(data, { uid: 'LBA0000099', volume: 20000 });
+    assert.equal(first.yo.puesto, 1);
+    assert.equal(first.yo.siguiente, null);
+    assert.equal(first.total, 5);
+  });
+
+  it('/api/ranking: sesión, depósito y solo LBANK', async () => {
+    resetState();
+    const store = { get: async (k) => (k === KEYS.ranking('2026-12') ? data : null), set: async () => {} };
+    const now = Date.UTC(2026, 11, 7, 12);
+    const call = async (stats) => {
+      const token = stats && createSession({ uid: 'LBA0000004', at: now, stats }, ENV.SESSION_SECRET, now);
+      const res = await handleApi(new Request('https://xztraders-socios.netlify.app/api/ranking', { headers: { Origin: 'https://xztraders.com', ...(token ? { Authorization: `Bearer ${token}` } : {}) } }), ENV, { now, tournamentStore: store });
+      return res.json();
+    };
+    assert.deepEqual(await call(null), { ok: false, code: 'no_session' });
+    assert.deepEqual(await call({ deposit: { ok: false, amount: 0 } }), { ok: false, code: 'no_deposit' });
+    assert.deepEqual(await call({ exchange: 'bingx', deposit: { ok: true } }), { ok: false, code: 'lbank_only' });
+    const body = await call({ deposit: { ok: true }, month: 6000, monthStart: data.desde });
+    assert.equal(body.ok, true);
+    assert.equal(body.ranking.yo.puesto, 2);
   });
 });
 

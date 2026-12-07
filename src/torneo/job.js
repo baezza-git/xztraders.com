@@ -57,7 +57,14 @@ export const KEYS = {
   reto: (id) => `v1/reto/${id}`, // reto semanal «7 días»: ganadores de cada semana cerrada (UID completos)
   month: (id) => `v1/mes/${id}`, // premio por operar de cada mes (2026-11): ganadores con UID completos
   paid: 'v1/pagados', // pagos marcados como hechos en /admin/ ({ clave: instante })
+  ranking: (id) => `v1/ranking/${id}`, // ranking del mes (2026-12) por volumen de futuros, UID completos (solo la API)
 };
+
+// Ranking mensual de la comunidad (pestaña Ranking): el guardado del mes de `now`.
+export async function readRanking(store, now = Date.now()) {
+  if (!store) return null;
+  return store.get(KEYS.ranking(monthIdOf(now)));
+}
 
 // Clave con la que la tarea programada y la API lanzan la función de fondo.
 export function jobKey(env) {
@@ -264,6 +271,11 @@ export async function runJob({ env, store, fetchImpl = fetch, now = Date.now(), 
 
   let closeDue = prevOpen && closeAt != null && now >= closeAt;
   let dailyDue = !state.dailyDoneAt || state.dailyDoneAt < publishMoment;
+  // Ranking del mes: con cada actualización diaria y, si falta (mes nuevo o recién estrenado), en la siguiente pasada.
+  const curMonth = monthIdOf(now);
+  const curMonthStart = monthStarts(now).current;
+  const savedRanking = await store.get(KEYS.ranking(curMonth));
+  const rankingDue = !savedRanking || savedRanking.actualizado < publishMoment;
   if (action === 'update') dailyDue = true;
   if (action === 'close') {
     closeDue = prevOpen || force;
@@ -273,7 +285,7 @@ export async function runJob({ env, store, fetchImpl = fetch, now = Date.now(), 
       return { skipped: 'closed' };
     }
   }
-  if (!closeDue && !dailyDue) {
+  if (!closeDue && !dailyDue && !rankingDue) {
     await store.set(KEYS.state, { ...state, lastCheck: now });
     return { skipped: 'nothing-due' };
   }
@@ -311,8 +323,8 @@ export async function runJob({ env, store, fetchImpl = fetch, now = Date.now(), 
     const prevMonthStart = monthStarts(now).previous;
     const prevMonth = monthIdOf(prevMonthStart);
     const monthDue = prevMonth >= MONTHS_FROM && !(await store.get(KEYS.month(prevMonth)));
-    const from = Math.min(...[...tasks.map((t) => t.id), ...missingFull].map((id) => weekBounds(id, zone).from), ...retoMissing.map((id) => weekBounds(id, zone).from), ...(monthDue ? [prevMonthStart] : []));
-    const to = Math.min(Math.max(...tasks.map((t) => weekBounds(t.id, zone).to)), now);
+    const from = Math.min(curMonthStart, ...[...tasks.map((t) => t.id), ...missingFull].map((id) => weekBounds(id, zone).from), ...retoMissing.map((id) => weekBounds(id, zone).from), ...(monthDue ? [prevMonthStart] : []));
+    const to = now;
     const rowsByUid = new Map();
     let asked = 0;
     for (const m of members) {
@@ -382,6 +394,19 @@ export async function runJob({ env, store, fetchImpl = fetch, now = Date.now(), 
         await store.set(KEYS.month(prevMonth), { mes: prevMonth, calculado: now, ganadores });
         log.push(`Premio por operar ${prevMonth}: ${ganadores.length} socios con premio.`);
       }
+    }
+
+    // Ranking del mes en curso: volumen de futuros desde el día 1 de cada invitado directo.
+    if (rankingDue || dailyDue) {
+      const traders = members
+        .map((m) => {
+          const uid = String(m.openId ?? m.numOpenId);
+          return { uid, volumen: Math.round(sumRows(rowsByUid.get(uid) || [], curMonthStart, now)) };
+        })
+        .filter((t) => t.volumen > 0)
+        .sort((a, b) => b.volumen - a.volumen);
+      await store.set(KEYS.ranking(curMonth), { mes: curMonth, desde: curMonthStart, actualizado: now, miembros: members.length, traders });
+      log.push(`Ranking ${curMonth}: ${traders.length} traders con volumen.`);
     }
 
     // Reto semanal: ganadores de cada semana recién cerrada (o que se quedó sin calcular).
