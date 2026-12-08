@@ -463,7 +463,7 @@ describe('/api', () => {
     assert.equal(japones.unlocked, false);
     assert.equal(japones.needsDeposit, true);
     assert.equal(japones.url, undefined);
-    assert.deepEqual(poco.tasks.map((t) => [t.id, t.done]), [['deposito', false], ['operar', true], ['bronce', true], ['plata', false], ['premio-mes', false]]);
+    assert.deepEqual(poco.tasks.map((t) => [t.id, t.done]), [['deposito', false], ['operar', true], ['bronce', true], ['plata', false]]);
     assert.equal(poco.tasks[0].current, 60);
     resetState();
     const justo = (await login('LBAJUSTO', usuarios, { store: memoryStore() })).body.profile;

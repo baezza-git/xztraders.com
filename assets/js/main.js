@@ -26,7 +26,6 @@ const API_BASE = 'https://xztraders-socios.netlify.app';
 const API = {
   login: `${API_BASE}/api/login`,
   me: `${API_BASE}/api/me`,
-  torneo: `${API_BASE}/api/torneo`,
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
   academia: `${API_BASE}/api/academia`,
@@ -428,18 +427,18 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // derecha). El mismo nombre en escritorio y en móvil.
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
-  // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés. HOT para destacarla.
-  { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target', hot: true },
+  // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés.
+  { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target' },
   { page: 'ventajas', href: '/socios/ventajas/', label: 'Ventajas', icon: 'i-shield' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
-  { page: 'logros', href: '/socios/logros/', label: 'Logros', icon: 'i-star', hot: true },
+  { page: 'logros', href: '/socios/logros/', label: 'Logros', icon: 'i-star' },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
   { page: 'ema', href: '/socios/ema/', label: 'EMA 200', icon: 'i-ema' },
-  { page: 'ballenas', href: '/socios/ballenas/', label: 'Ballenas', icon: 'i-whale', hot: true },
+  { page: 'ballenas', href: '/socios/ballenas/', label: 'Ballenas', icon: 'i-whale' },
   { page: 'liquidaciones', href: '/socios/liquidaciones/', label: 'Liquidaciones', short: 'Liquidac.', icon: 'i-analysis' },
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
@@ -449,8 +448,7 @@ const MEMBER_TABS = [
   // soon: etiqueta PRONTO (aún no ha empezado).
   { page: 'reto10k', href: '/socios/reto-10k/', label: 'Reto 1K → 10K', short: 'Reto 10K', icon: 'i-rocket', soon: true },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
-  // hot: etiqueta HOT para destacar la pestaña (campaña de LBANK en curso).
-  { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles', hot: true },
+  { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles' },
 ];
 const MEMBER_PAGES = MEMBER_TABS.filter((tab) => tab.page).map((tab) => tab.page);
 
@@ -570,7 +568,7 @@ function buildSide(page) {
   trade.target = '_blank';
   trade.rel = 'noopener';
   const tradeText = el('span', '', TRADE_LABEL);
-  tradeText.append(el('small', '', IS_BINGX ? 'Cada operación sube tu nivel' : 'Cada operación suma a tus premios'));
+  tradeText.append(el('small', '', 'Cada operación sube tu nivel'));
   trade.append(icon('i-arrow-up'), tradeText);
 
   const user = el('div', 'side__user');
@@ -1009,22 +1007,6 @@ function initLogin() {
   });
 }
 
-function perkCard(b) {
-  const card = el('article', `perk${b.unlocked ? ' is-unlocked' : ''}`);
-  const head = el('div', 'perk__head');
-  const badge = el('span', 'perk__icon');
-  badge.append(icon(b.unlocked ? PERK_ICONS[b.id] || 'i-sparkles' : 'i-lock'));
-  head.append(badge, el('span', 'perk__tier', b.unlocked ? 'Desbloqueado' : `Nivel ${b.tier.name}`));
-  card.append(head, el('h3', '', b.title), el('p', '', b.text));
-  if (b.unlocked && b.id === 'grupo-vip') card.append(pageButton('Cómo entrar', VIP_PAGE, true));
-  else if (b.unlocked && isSafeUrl(b.url)) card.append(linkButton(b.cta, b.url, true));
-  else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
-  else if (b.lbankOnly) card.append(el('p', 'perk__lock', 'Solo para socios de LBANK'));
-  else if (b.needsDeposit) card.append(el('p', 'perk__lock', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquearla`));
-  else if (!b.unlocked) card.append(el('p', 'perk__lock', `Desde ${formatUsdt(b.tier.min)} acumulados`));
-  return card;
-}
-
 const TIER_LEADS = {
   socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP, el Indicador JAPONÉS, las Bandas de Bollinger y el Fibonacci XZ TRADERS. Tu primera operación de futuros ya suma; en XZ BRONCE te espera el Oscilador XZ TRADERS.',
   bronce: 'El Oscilador XZ TRADERS ya es tuyo. Siguiente parada: XZ PLATA, con Soportes y Resistencias XZ TRADERS.',
@@ -1236,8 +1218,6 @@ document.addEventListener('click', (event) => {
   renderUid();
 });
 
-const monthNameOf = (volume) => (volume.monthStart ? MONTHS[lbankDate(volume.monthStart).getUTCMonth()] : 'este mes');
-
 // Nivel de socio (panel y /recompensas/): porcentaje hacia el siguiente, lo
 // que falta y, si está en la página, la línea con todos los niveles y lo que
 // da cada uno. Por debajo del 10 %, con un decimal (0,3 % y no 0 %).
@@ -1273,57 +1253,6 @@ function renderLevel(profile) {
   setText('[data-track-you-value]', formatCompact(volume.lifetime));
 }
 
-// Premio del mes (panel y /recompensas/): el siguiente premio en USDT, la
-// barra hasta su objetivo y, si está en la página, la lista de objetivos.
-function renderGoals(profile) {
-  const { volume, goals } = profile;
-  const goalNext = goals.next;
-  const monthName = monthNameOf(volume);
-  const from = goals.items.filter((g) => g.reached).at(-1)?.min || 0;
-  setText('[data-month-name]', monthName);
-  setText('[data-goal-prize]', `${formatNumber(goalNext ? goalNext.prize : goals.won)} USDT`);
-  setText('[data-goal-to]', goalNext ? `si llegas a ${goalNext.name} este mes` : 'ganados este mes');
-  setText(
-    '[data-goal-text]',
-    goalNext
-      ? `Llevas ${formatUsdt(volume.month)} en ${monthName}. Te faltan ${formatUsdt(goalNext.left)}.${goals.won ? ` Ya tienes ${formatNumber(goals.won)} USDT ganados.` : ''}`
-      : '¡Has llegado al objetivo más alto del mes!'
-  );
-  const bar = document.querySelector('[data-goal-bar]');
-  if (bar) setProgress(bar, bar.querySelector('i'), goalNext ? ((volume.month - from) / (goalNext.min - from)) * 100 : 100);
-
-  const list = document.querySelector('[data-goals]');
-  if (!list) return;
-  list.replaceChildren(
-    ...goals.items.map((g) => {
-      const li = el('li', `goal${g.reached ? ' is-reached' : ''}${goalNext && g.id === goalNext.id ? ' is-next' : ''}`);
-      li.append(
-        el('span', 'goal__min', g.name),
-        el('span', 'goal__prize', `${formatNumber(g.prize)} USDT`),
-        el('span', 'goal__eq', g.reached ? 'Conseguido' : goalNext && g.id === goalNext.id ? 'Siguiente' : '')
-      );
-      if (g.reached) li.prepend(icon('i-check'));
-      return li;
-    })
-  );
-}
-
-// Días que quedan del mes (hora de China), contando hoy.
-function daysLeftInMonth(monthStart) {
-  const d = lbankDate(monthStart);
-  const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000;
-  return Math.max(1, Math.ceil((next - Date.now()) / 86_400_000));
-}
-
-// "5 d 17 h" o "3 h 20 min" hasta `end`.
-function timeLeft(end) {
-  const left = Math.max(0, end - Date.now());
-  const d = Math.floor(left / 86_400_000);
-  const h = Math.floor((left % 86_400_000) / 3_600_000);
-  const m = Math.floor((left % 3_600_000) / 60_000);
-  return d ? `${d} d ${h} h` : `${h} h ${m} min`;
-}
-
 // Calculadora de Inicio: margen y apalancamiento que suele usar el socio
 // (se recuerdan en este navegador). Volumen por operación = margen × x × 2.
 const CALC_KEY = 'xz_calc';
@@ -1335,116 +1264,8 @@ const perTrade = () => calc.margin * calc.leverage * 2;
 const tradesFor = (left) => Math.max(1, Math.ceil(left / perTrade()));
 const tradesText = (left) => `≈ ${trades(tradesFor(left))} de ${formatNumber(calc.margin)} USDT a ${calc.leverage}x`;
 
-// Inicio: estado de la página (perfil y torneo) para repintar al cambiar la calculadora.
-const home = { profile: null, tournament: null };
-
-// Las tres formas de ganar, como objetivos: { kind, title, left, reward, urgency, percent, href }.
-function homeTargets(profile, t) {
-  const { volume, goals, next } = profile;
-  const out = [];
-  const v = profile.prizes === false ? null : t?.current;
-  if (v?.entry && v.live && weekEnd(v.week) > Date.now()) {
-    const nPrizes = v.prizes.length;
-    const room = (v.week.total_participantes || 0) < nPrizes && !v.entry.puesto;
-    const fifth = v.ranked.find((p) => p.puesto === nPrizes);
-    const inPrizes = v.entry.puesto && v.entry.puesto <= nPrizes;
-    if (!inPrizes) {
-      const left = room ? 1 : Math.max(1, (fifth?.volumen || 0) - (v.entry.volumen || 0));
-      out.push({
-        kind: 'tour',
-        title: 'Entra en premios del torneo',
-        left,
-        leftText: room ? 'Con cualquier volumen entras' : `Te faltan ${formatUsdt(left)}`,
-        reward: `Premio: ${v.prizes.at(-1)} USDT si acabas ${ordinal(nPrizes)} y hasta ${v.prizes[0]} USDT si acabas 1.º.`,
-        urgency: `El torneo termina en ${timeLeft(weekEnd(v.week))}.`,
-        percent: room ? 0 : fifth ? (v.entry.volumen / fifth.volumen) * 100 : 0,
-      });
-    }
-  }
-  if (goals.next && profile.prizes !== false) {
-    const from = goals.items.filter((g) => g.reached).at(-1)?.min || 0;
-    const days = volume.monthStart ? daysLeftInMonth(volume.monthStart) : null;
-    out.push({
-      kind: 'month',
-      title: `Gana ${formatNumber(goals.next.prize)} USDT este mes`,
-      left: goals.next.left,
-      leftText: `Te faltan ${formatUsdt(goals.next.left)}`,
-      reward: `Llega a ${goals.next.name} de volumen en ${monthNameOf(volume)} y te pagamos ${formatNumber(goals.next.prize)} USDT en tu cuenta de LBANK.`,
-      urgency: days ? `Quedan ${days} ${days === 1 ? 'día' : 'días'} para cerrar ${monthNameOf(volume)}.` : '',
-      percent: ((volume.month - from) / (goals.next.min - from)) * 100,
-    });
-  }
-  // Socio de BingX: solo cuenta subir de nivel si el siguiente da un indicador.
-  const bingxNext = profile.prizes === false && next && !profile.benefits.some((b) => b.tier.id === next.id && b.category === 'indicador');
-  if (next && !bingxNext) {
-    const perks = profile.benefits.filter((b) => b.tier.id === next.id && !b.lbankOnly).map((b) => b.title);
-    out.push({
-      kind: 'level',
-      title: `Sube a ${next.name}`,
-      left: next.left,
-      leftText: `Te faltan ${formatUsdt(next.left)}`,
-      reward: perks.length ? `Desbloqueas: ${perks.join(' y ')}.` : '',
-      urgency: 'Tu nivel no baja nunca: todo lo que operas suma para siempre.',
-      percent: profile.progress,
-      href: '/socios/ventajas/#por-desbloquear',
-    });
-  }
-  return out;
-}
-
-// "Tu siguiente objetivo": el más cercano (el que pide menos volumen).
-function renderFocus() {
-  const { profile, tournament } = home;
-  if (!profile) return;
-  const targets = homeTargets(profile, tournament);
-  const box = document.querySelector('[data-focus]');
-  if (!targets.length) {
-    box.hidden = true;
-    return;
-  }
-  const t = targets.reduce((a, b) => (b.left < a.left ? b : a));
-  box.hidden = false;
-  box.dataset.kind = t.kind;
-  setText('[data-focus-title]', t.title);
-  setText('[data-focus-reward]', t.reward);
-  setText('[data-focus-left]', t.leftText);
-  setText('[data-focus-trades]', t.kind === 'tour' && t.left <= 1 ? '≈ 1 operación' : tradesText(t.left));
-  setText('[data-focus-urgency]', t.urgency);
-  const bar = box.querySelector('.progress__bar');
-  setProgress(bar, bar.querySelector('i'), t.percent);
-  setText('[data-calc-volume]', formatUsdt(perTrade()));
-  document.querySelectorAll('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.margin) === calc.margin)));
-  document.querySelectorAll('[data-leverage]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.leverage) === calc.leverage)));
-  setText('[data-calc-risk]', calc.leverage >= 50 ? `Con ${calc.leverage}x, un ${formatPct(100 / calc.leverage)} en contra te puede liquidar. Para más volumen, mejor sube el margen.` : '');
-}
-
-// Racha: días seguidos operando (hasta ayer: LBANK suma cada día al siguiente)
-// y días con volumen este mes.
-function renderActivity(profile) {
-  const days = profile.volume.monthDays || [];
-  const today = profile.volume.monthStart ? Math.floor((Date.now() - profile.volume.monthStart) / 86_400_000) : days.length;
-  const active = days.slice(0, today + 1).filter((v) => v > 0).length;
-  let streak = 0;
-  for (let i = Math.min(today, days.length) - 1; i >= 0 && days[i] > 0; i--) streak++;
-  if (days[today] > 0) streak++;
-  setText('[data-streak-title]', streak > 1 ? `Racha de ${streak} días operando` : active ? `Has operado ${active} ${active === 1 ? 'día' : 'días'} este mes` : 'Empieza tu racha hoy');
-  setText(
-    '[data-streak-text]',
-    streak > 1
-      ? `Llevas ${active} días con volumen en ${monthNameOf(profile.volume)}. No la rompas: cada día suma para tu nivel y tu premio del mes.`
-      : active
-        ? 'Opera hoy y empieza una racha: cada día suma para tu nivel y tu premio del mes.'
-        : `Aún no has operado en ${monthNameOf(profile.volume)}. Tu primera operación ya suma para el premio del mes.`
-  );
-  const strip = document.querySelector('[data-streak-days]');
-  strip.replaceChildren(
-    ...days.map((v, i) => {
-      const cell = el('i', `${v > 0 ? 'is-on' : ''}${i === today ? ' is-today' : ''}`);
-      cell.title = `${i + 1}: ${formatUsdt(v)}`;
-      return cell;
-    })
-  );
-}
+// Inicio: el último perfil pintado.
+const home = { profile: null };
 
 // Aviso al subir de nivel o al conseguir un premio del mes desde la última visita.
 function renderCelebration(profile) {
@@ -1460,9 +1281,6 @@ function renderCelebration(profile) {
     const perks = profile.benefits.filter((b) => b.tier.id === profile.tier.id).map((b) => b.title);
     msgs.push([`¡Enhorabuena! Ya eres ${profile.tier.name}`, perks.length ? `Has desbloqueado: ${perks.join(' y ')}.` : 'Sigue así.']);
   }
-  if (last && goal && profile.prizes !== false && (last.month !== month || last.goal !== goal.id)) {
-    msgs.push([`¡Objetivo de ${goal.name} conseguido!`, `Este mes ya tienes ${formatNumber(profile.goals.won)} USDT de premio. Te los pagamos en tu cuenta de LBANK a principios del mes que viene.`]);
-  }
   try {
     localStorage.setItem(key, JSON.stringify({ tier: profile.tier.id, goal: goal?.id || null, month }));
   } catch {}
@@ -1474,132 +1292,6 @@ function renderCelebration(profile) {
   }
 }
 const TIERS_ORDER = (profile) => profile.tiers.map((t) => t.id);
-
-// Premios que valen desde config.premios_desde, mientras la semana en juego
-// es anterior: { week, start, prizes, pot, minimum } o null.
-function upcomingPrizes(t) {
-  const cfg = t?.config || {};
-  const from = String(cfg.premios_desde || '');
-  const playing = (t?.current || t?.views?.[0])?.week.id;
-  const m = /^(\d{4})-S(\d{1,2})$/.exec(from);
-  if (!m || !playing || String(playing) >= from || !cfg.premios?.length) return null;
-  const jan4 = Date.UTC(Number(m[1]), 0, 4);
-  const monday = new Date(jan4 - ((new Date(jan4).getUTCDay() || 7) - 1) * 86_400_000 + (Number(m[2]) - 1) * 7 * 86_400_000);
-  return {
-    week: Number(m[2]),
-    start: `lunes ${monday.getUTCDate()} de ${MONTHS[monday.getUTCMonth()]}`,
-    prizes: cfg.premios,
-    pot: cfg.premios.reduce((a, b) => a + (Number(b) || 0), 0),
-    minimum: Number(cfg.volumen_minimo_premio) || 0,
-  };
-}
-
-// Premios desde la semana de config.premios_desde: recuadro (data-tour-news) o una línea (data-tour-news-short).
-function renderTourNews(t) {
-  const n = upcomingPrizes(t);
-  const currency = t?.currency || 'USDT';
-  document.querySelectorAll('[data-tour-news]').forEach((box) => {
-    box.hidden = !n;
-    if (!n) return;
-    const list = el('ol', 'tour-news__prizes');
-    n.prizes.forEach((prize, i) => {
-      const li = el('li');
-      li.append(el('span', '', ordinal(i + 1)), el('strong', '', `${formatNumber(prize)} ${currency}`));
-      list.append(li);
-    });
-    const body = el('div', 'tour-news__body');
-    body.append(el('strong', 'tour-news__title', `Premios del torneo desde el ${n.start}`), el('p', '', `A partir de la semana ${n.week}, cada semana el Top ${n.prizes.length} se reparte ${formatNumber(n.pot)} ${currency}:`), list);
-    if (n.minimum) body.append(el('p', 'tour-news__min', `Para cobrar premio hace falta un mínimo de ${formatUsdt(n.minimum)} de volumen de futuros en la semana.`));
-    box.replaceChildren(body);
-  });
-  document.querySelectorAll('[data-tour-news-short]').forEach((line) => {
-    line.hidden = !n;
-    if (n) line.textContent = `Desde el ${n.start}, cada semana: ${n.prizes.map((p) => formatNumber(p)).join(' / ')} ${currency}${n.minimum ? `, con un mínimo de ${formatUsdt(n.minimum)} de volumen para cobrar premio` : ''}.`;
-  });
-}
-
-// Bote de la semana en juego ("400 USDT").
-const tourPot = (t) => {
-  const prizes = (t?.current || t?.last)?.prizes || t?.config?.premios || [];
-  return `${formatNumber(prizes.reduce((a, b) => a + (Number(b) || 0), 0))} ${t?.currency || 'USDT'}`;
-};
-
-// Comunidad: datos reales del torneo (socios compitiendo y ganador anterior).
-function renderCommunity(t) {
-  const v = t?.current;
-  const last = t?.last;
-  const winner = last?.ranked[0];
-  if (t) renderTourNews(t);
-  setText(
-    '[data-community-text]',
-    v ? `${formatNumber(v.week.total_participantes || 0)} socios ya están sumando volumen esta semana. Esta semana, el Top 5 se reparte ${tourPot(t)}.` : `Cada semana, el Top 5 del torneo se reparte ${t ? tourPot(t) : 'USDT'}.`
-  );
-  setText('[data-community-winner]', winner ? `La semana pasada ganó ${winner.uid} con ${formatCompact(winner.volumen)} de volumen.` : '');
-}
-
-// "Lo que llevas ganado este mes": premio del mes según el volumen y premios
-// del torneo de las semanas que terminan este mes (se pagan al cerrarlas).
-// La semana en curso va aparte: es provisional hasta que termina.
-function renderEarnings() {
-  const { profile, tournament } = home;
-  if (!profile) return;
-  const { volume, goals } = profile;
-  const monthName = monthNameOf(volume);
-  const start = volume.monthStart;
-  const d = start ? lbankDate(start) : null;
-  const end = d ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000 : null;
-  const nextMonth = d ? MONTHS[(d.getUTCMonth() + 1) % 12] : 'el mes que viene';
-  setText('.earn [data-month-name]', monthName);
-  const reached = goals.items.filter((g) => g.reached).at(-1);
-  const line = (main, sub, money = false) => {
-    const out = [el('strong', money ? 'is-money' : '', main)];
-    if (sub) out.push(el('small', '', sub));
-    return out;
-  };
-
-  document.querySelector('[data-earn-month]').replaceChildren(
-    ...line(
-      `${formatNumber(goals.won)} USDT`,
-      `Llevas ${formatCompact(volume.month)} de volumen en ${monthName}.${goals.next ? ` Llega a ${goals.next.name} y cobras ${formatNumber(goals.next.prize)} USDT.` : ' ¡Premio más alto conseguido!'}`,
-      goals.won > 0
-    )
-  );
-
-  // Torneo: semanas cerradas que terminan este mes y la semana en curso.
-  let tourWon = 0;
-  let weekPrize = 0;
-  const tourDd = document.querySelector('[data-earn-tour]');
-  if (tournament) {
-    const inMonth = (w) => {
-      const [y, m, day] = String(w.fin).split('-').map(Number);
-      const t = Date.UTC(y, m - 1, day) - 8 * 3_600_000;
-      return start != null && t >= start && t < end;
-    };
-    const won = tournament.finished.filter((v) => inMonth(v.week) && v.entry?.premio > 0);
-    tourWon = won.reduce((sum, v) => sum + v.entry.premio, 0);
-    const now = tournament.current;
-    const gap = now?.entry && !(now.entry.premio > 0) ? tournamentGap(now) : null;
-    // Arriba, lo que gana esta semana si acaba así; abajo, lo ganado en el mes.
-    weekPrize = now?.entry?.premio > 0 ? now.entry.premio : 0;
-    const thisWeek = weekPrize
-      ? `Esta semana vas ${ordinal(now.entry.puesto)}: lo cobras si acabas así.`
-      : gap
-        ? `Esta semana: ${gap.value === 'Cualquier volumen' ? 'opera y entras en el Top 5' : `te faltan ${gap.value.replace(/^\+ /, '')} para el Top 5`}.`
-        : now
-          ? 'Esta semana: entra en el Top 5 y cobras.'
-          : 'La semana nueva empieza el lunes.';
-    const month = won.length
-      ? `En ${monthName} llevas ${formatNumber(tourWon)} ${tournament.currency}: ${[...won].reverse().map((v) => `${ordinal(v.entry.puesto)} del ${weekShort(v.week)} (${formatNumber(v.entry.premio)})`).join(', ')}.`
-      : `En ${monthName} aún no has ganado ninguna semana.`;
-    tourDd.replaceChildren(...line(`${formatNumber(weekPrize)} ${tournament.currency}`, thisWeek, weekPrize > 0));
-    tourDd.append(el('span', `earn__week${tourWon > 0 ? ' is-money' : ''}`, month));
-  } else {
-    tourDd.replaceChildren(...line('—', 'Cargando el torneo…'));
-  }
-
-  document.querySelector('.earn').classList.toggle('is-earning', goals.won + tourWon + weekPrize > 0);
-  setText('[data-earn-note]', `Te lo pagamos en USDT en tu cuenta de LBANK: el premio por operar, a principios de ${nextMonth}; el del torneo, en los ${tournament?.payDays || 3} días siguientes a cada semana.`);
-}
 
 // Inicio: las tareas de una en una (profile.tasks). La de ahora, destacada y con
 // su botón; las hechas, con check; las siguientes, con candado.
@@ -1665,90 +1357,6 @@ function renderHeroLevel(profile) {
   setText('[data-hero-next]', `Te faltan ${compactUsdt(next.left)} para ${next.name}${perks.length ? ` · ${perks.join(' y ')}` : ''}`);
 }
 
-// Inicio, «Este mes»: lo ganado, el siguiente premio (con lo que falta y en
-// cuántas operaciones), y torneo, reto y racha en tres casillas.
-function renderHub() {
-  const { profile, tournament } = home;
-  const box = document.querySelector('[data-hub]');
-  if (!box || !profile) return;
-  const { volume, goals } = profile;
-  const monthName = monthNameOf(volume);
-  setText('.hub [data-month-name]', monthName);
-
-  // Torneo: lo ganado en semanas cerradas de este mes y la semana en curso.
-  let tourWon = 0;
-  let weekPrize = 0;
-  const now = tournament?.current;
-  if (tournament && volume.monthStart != null) {
-    const d = lbankDate(volume.monthStart);
-    const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000;
-    const inMonth = (w) => {
-      const [y, m, day] = String(w.fin).split('-').map(Number);
-      const t = Date.UTC(y, m - 1, day) - 8 * 3_600_000;
-      return t >= volume.monthStart && t < end;
-    };
-    tourWon = tournament.finished.filter((v) => inMonth(v.week) && v.entry?.premio > 0).reduce((sum, v) => sum + v.entry.premio, 0);
-    weekPrize = now?.entry?.premio > 0 ? now.entry.premio : 0;
-  }
-  const won = goals.won + tourWon;
-  setText('[data-hub-won]', formatNumber(won));
-  box.classList.toggle('is-earning', won > 0);
-
-  // Siguiente premio del mes
-  const bar = box.querySelector('.hub__main > .progress__bar');
-  if (goals.next) {
-    const i = goals.items.findIndex((g) => g.id === goals.next.id);
-    const from = i > 0 ? goals.items[i - 1].min : 0;
-    setText('[data-hub-goal]', `${won > 0 ? 'Sube a' : 'Gana'} ${formatNumber(goals.next.prize)} USDT al llegar a ${goals.next.name} de volumen`);
-    setProgress(bar, bar.querySelector('i'), ((volume.month - from) / (goals.next.min - from)) * 100);
-    setText('[data-hub-left]', `Te faltan ${compactUsdt(goals.next.left)}`);
-    setText('[data-hub-trades]', tradesText(goals.next.left));
-  } else {
-    setText('[data-hub-goal]', '¡Tienes el premio más alto del mes!');
-    setProgress(bar, bar.querySelector('i'), 100);
-    setText('[data-hub-left]', '');
-    setText('[data-hub-trades]', '');
-  }
-  const days = volume.monthStart ? daysLeftInMonth(volume.monthStart) : null;
-  setText('[data-hub-urgency]', days ? `Quedan ${days} ${days === 1 ? 'día' : 'días'} para cerrar ${monthName}. Se paga en USDT en tu cuenta.` : 'Se paga en USDT en tu cuenta.');
-
-  // Calculadora
-  setText('[data-calc-volume]', formatUsdt(perTrade()));
-  document.querySelectorAll('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.margin) === calc.margin)));
-  document.querySelectorAll('[data-leverage]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.leverage) === calc.leverage)));
-  setText('[data-calc-risk]', calc.leverage >= 50 ? `Con ${calc.leverage}x, un ${formatPct(100 / calc.leverage)} en contra te puede liquidar. Para más volumen, mejor sube el margen.` : '');
-
-  // Torneo
-  if (!tournament) {
-    setText('[data-hub-tour]', '—');
-    setText('[data-hub-tour-sub]', 'Cargando…');
-  } else if (now?.entry?.puesto) {
-    setText('[data-hub-tour]', `${ordinal(now.entry.puesto)}`);
-    const gap = weekPrize ? null : tournamentGap(now);
-    setText('[data-hub-tour-sub]', weekPrize ? `En premios: ${formatNumber(weekPrize)} USDT` : gap ? `Te faltan ${gap.value.replace(/^\+ /, '')} para el Top 5` : 'Esta semana');
-  } else {
-    setText('[data-hub-tour]', `${formatNumber(now ? now.prizes.reduce((a, b) => a + b, 0) : 400)} USDT`);
-    setText('[data-hub-tour-sub]', now ? 'En juego esta semana: entra en el Top 5' : 'La semana nueva empieza el lunes');
-  }
-
-  // Reto 7 días (semana de lunes a domingo)
-  const reto = profile.reto || {};
-  const estados = reto.estados?.length ? reto.estados : Array(7).fill(0);
-  setText('[data-hub-reto]', `${reto.hechos || 0}/7`);
-  setText('[data-hub-reto-sub]', estados.includes(-1) ? 'Esta semana ya no: el lunes, otra' : `${reto.premio || 10} USDT si operas 7 días con ${formatCompact(reto.minimo || 20000)}`);
-  document.querySelector('[data-hub-reto-days]').replaceChildren(...estados.map((e) => el('i', e === 1 ? 'is-on' : e === -1 ? 'is-miss' : '')));
-
-  // Racha (días seguidos con volumen este mes)
-  const list = volume.monthDays || [];
-  const today = volume.monthStart ? Math.floor((Date.now() - volume.monthStart) / 86_400_000) : list.length;
-  let streak = 0;
-  for (let k = Math.min(today, list.length) - 1; k >= 0 && list[k] > 0; k--) streak++;
-  if (list[today] > 0) streak++;
-  const active = list.slice(0, today + 1).filter((v) => v > 0).length;
-  setText('[data-hub-streak]', `${streak} ${streak === 1 ? 'día' : 'días'}`);
-  setText('[data-hub-streak-sub]', streak ? `seguidos · ${active} este mes` : 'Opera hoy y empieza tu racha');
-}
-
 // Inicio: una ventaja en una fila (icono, nombre y botón).
 function perkRow(b) {
   const row = el('div', `tool-row${b.unlocked ? ' is-open' : ''}`);
@@ -1781,7 +1389,7 @@ function renderDashboard(profile) {
     profile.deposit?.ok === false
       ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear las ventajas de tu nivel.`
       : profile.prizes === false
-      ? 'Socio de BingX: tienes los indicadores de tu nivel, el gráfico con señales y la academia. Los premios en USDT y el torneo son para socios de LBANK.'
+      ? 'Socio de BingX: tienes los indicadores de tu nivel, el gráfico con señales y la academia.'
       : (TIER_LEADS[profile.tier.id] || '').split(/(?<=\.) /)[0]
   );
   document.querySelectorAll('[data-medal]').forEach((m) => setMedal(m, profile.tier.id));
@@ -1810,11 +1418,10 @@ function renderDashboard(profile) {
   document.querySelectorAll('[data-needs-deposit]').forEach((n) => (n.hidden = noDeposit || profile.prizes === false));
 
   renderCelebration(profile);
-  renderHub();
 
   // Tus herramientas: lo que ya tiene (o tendría con el depósito)
   document.querySelector('[data-perks-unlocked]').replaceChildren(...profile.benefits.filter((b) => b.unlocked || b.needsDeposit).map(perkRow));
-  // Socio de BingX: sin premios ni torneo en Inicio.
+  // Socio de BingX: sin la franja de comunidad.
   document.querySelectorAll('[data-lbank-only]').forEach((n) => (n.hidden = profile.prizes === false));
   // El siguiente desbloqueo ya sale debajo del nivel: aquí solo el aviso del depósito.
   setText('[data-next-unlock]', noDeposit ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus herramientas.` : '');
@@ -1840,8 +1447,7 @@ function initCalc() {
     try {
       localStorage.setItem(CALC_KEY, JSON.stringify(calc));
     } catch {}
-    if (PAGE === 'ventajas') renderLockedPerks();
-    else renderHub();
+    renderLockedPerks();
   });
 }
 
@@ -2363,182 +1969,8 @@ function medalIcon(tierId, size = 'md') {
   return svg;
 }
 
-// Torneo semanal: la clasificación la da la API (/api/torneo), solo con sesión.
-// Los UID van ocultos (LBA***1538); se busca la fila que encaja con el del socio.
-function matchesMaskedUid(uid, masked) {
-  const m = /^(.*)\*\*\*(.*)$/.exec(String(masked));
-  if (!m) return String(masked) === uid;
-  return uid.length > m[1].length + m[2].length && uid.startsWith(m[1]) && uid.endsWith(m[2]);
-}
-
-// Datos del torneo para un socio. Cada semana va como "vista":
-// { week, prizes, ranked, entry, live, currency, cutoff }. Devuelve
-// { config, current, last, finished, views, allWeeks, currency, won, wins } o null.
-async function loadTournament(uid) {
-  const token = session.get();
-  if (!token) return null;
-  const response = await fetch(API.torneo, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json().catch(() => null);
-  const data = body?.ok ? body.torneo : null;
-  if (!data) return null;
-  const allWeeks = (data.semanas || []).filter((w) => !w.demo);
-  const weeks = allWeeks
-    .filter((w) => !w.prueba)
-    .sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
-  if (!weeks.length) return null;
-  const currency = data.config?.moneda_premio || 'USDT';
-  const views = weeks.map((week) => {
-    const prizes = week.premios || data.config?.premios || [];
-    const ranked = (week.participantes || []).filter((p) => p.puesto).sort((a, b) => a.puesto - b.puesto);
-    const found = (week.participantes || []).filter((p) => matchesMaskedUid(uid, p.uid));
-    // Volumen del último puesto con premio (para saber cuánto falta para entrar).
-    const lastPrized = ranked.find((p) => p.puesto === prizes.length);
-    return {
-      week,
-      prizes,
-      // Volumen mínimo para cobrar premio (0: sin mínimo).
-      minimum: Number(week.volumen_minimo_premio) || 0,
-      ranked,
-      entry: found.length === 1 ? found[0] : null,
-      live: week.estado !== 'finalizada',
-      currency: week.moneda || currency,
-      cutoff: lastPrized ? lastPrized.volumen : null,
-    };
-  });
-  const finished = views.filter((v) => !v.live);
-  const winners = finished.filter((v) => v.entry?.premio > 0);
-  return {
-    config: data.config || {},
-    allWeeks,
-    current: views.find((v) => v.live) || null,
-    last: finished[0] || null,
-    finished,
-    views,
-    currency,
-    won: winners.reduce((sum, v) => sum + v.entry.premio, 0),
-    payDays: Number(data.config?.dias_pago_premios) || 3,
-    wins: winners.length,
-    reto: data.reto || null,
-  };
-}
-
 const ordinal = (n) => `${n}.º`;
 const position = (v) => (v?.entry?.puesto ? ordinal(v.entry.puesto) : 'Sin puesto');
-const ofTotal = (v) => (v?.entry?.puesto && v.week.total_participantes ? `de ${formatNumber(v.week.total_participantes)}` : '');
-
-// Textos de una semana para el socio: { title, text, prize }.
-function tournamentSummary(v) {
-  const { week, entry, prizes, currency, cutoff, live } = v;
-  const nPrizes = prizes.length;
-  if (!entry) {
-    return {
-      title: 'No apareces en la clasificación',
-      text: 'Solo entran las cuentas registradas directamente con el enlace de XZ TRADERS. Si crees que es un error, escribe a Soporte.',
-      prize: '—',
-    };
-  }
-  if (!entry.puesto) {
-    if (live && !week.total_participantes) {
-      return {
-        title: 'La semana acaba de empezar',
-        text: 'Todavía no hay volumen publicado: LBANK da el volumen de cada día al día siguiente. Opera futuros desde hoy y entrarás en la clasificación.',
-        prize: '—',
-      };
-    }
-    const room = (week.total_participantes || 0) < nPrizes;
-    return {
-      title: live ? 'Aún no has operado esta semana' : 'No operaste esa semana',
-      text: !live
-        ? `El ${ordinal(nPrizes)} puesto se llevó premio con ${formatUsdt(cutoff || 0)}.`
-        : room
-          ? 'Opera futuros en LBANK: aún hay puestos con premio libres y con cualquier volumen entras.'
-          : `Opera futuros en LBANK para entrar en la clasificación. Para el ${ordinal(nPrizes)} puesto hacen falta más de ${formatUsdt(cutoff || 0)}.`,
-      prize: '—',
-    };
-  }
-  const of = week.total_participantes ? ` de ${formatNumber(week.total_participantes)}` : '';
-  const title = `${live ? 'Vas el' : 'Quedaste el'} ${ordinal(entry.puesto)}${of}`;
-  if (entry.premio > 0) {
-    return {
-      title,
-      text: live
-        ? `Estás en premios: ${entry.premio} ${currency} si acabas la semana en este puesto.`
-        : `Ganaste ${entry.premio} ${currency}. Se pagan en USDT en tu cuenta de LBANK.`,
-      prize: `${entry.premio} ${currency}`,
-    };
-  }
-  if (v.minimum && entry.puesto <= nPrizes) {
-    const left = Math.max(0, v.minimum - entry.volumen);
-    return {
-      title,
-      text: live
-        ? `Estás en el Top ${nPrizes}, pero para cobrar premio necesitas al menos ${formatUsdt(v.minimum)} de volumen esta semana: te faltan ${formatUsdt(left)}.`
-        : `Quedaste en el Top ${nPrizes}, pero no llegaste al mínimo de ${formatUsdt(v.minimum)} para cobrar premio.`,
-      prize: '—',
-    };
-  }
-  const need = cutoff != null ? Math.max(cutoff, v.minimum || 0) : null;
-  const missing = need != null ? Math.max(0, need - entry.volumen) : null;
-  let text = 'Sigue operando futuros para entrar en premios.';
-  if (missing != null) {
-    text = live
-      ? `Te falta algo más de ${formatUsdt(missing)} para entrar en premios: ${need > cutoff ? `el mínimo para cobrar es ${formatUsdt(need)}` : `el ${ordinal(nPrizes)} lleva ${formatUsdt(cutoff)}`}. ≈ ${trades(Math.max(1, Math.ceil(missing / 10_400)))} de 100 USDT a 52x.`
-      : `Te quedaste a ${formatUsdt(missing)} del ${ordinal(nPrizes)} puesto, el último con premio.`;
-  }
-  return { title, text, prize: '—' };
-}
-
-// Qué le falta al socio en una semana: { label, value }.
-function tournamentGap(v) {
-  const { entry, ranked, prizes, cutoff, week } = v;
-  const nPrizes = prizes.length;
-  if (!entry) return { label: 'Para entrar en premios', value: '—' };
-  if (!entry.puesto) {
-    if ((week.total_participantes || 0) < nPrizes) return { label: 'Para entrar en premios', value: 'Cualquier volumen' };
-    return { label: 'Para entrar en premios', value: `+ ${formatUsdt(cutoff || 0)}` };
-  }
-  const at = (n) => ranked.find((p) => p.puesto === n);
-  if (entry.puesto === 1) {
-    const second = at(2);
-    return { label: 'Ventaja sobre el 2.º', value: second ? formatUsdt(entry.volumen - second.volumen) : 'Vas primero' };
-  }
-  if (v.minimum && entry.puesto <= nPrizes && entry.volumen < v.minimum) {
-    return { label: 'Para el mínimo de premio', value: formatUsdt(v.minimum - entry.volumen) };
-  }
-  if (entry.puesto <= nPrizes) {
-    const above = at(entry.puesto - 1);
-    return { label: `Para subir al ${ordinal(entry.puesto - 1)}`, value: above ? formatUsdt(Math.max(0, above.volumen - entry.volumen)) : '—' };
-  }
-  return { label: 'Para entrar en premios', value: cutoff != null ? formatUsdt(Math.max(0, Math.max(cutoff, v.minimum || 0) - entry.volumen)) : '—' };
-}
-
-// "del 19 al 25 de octubre" o, si cruza de mes, "del 26 de octubre al 1 de noviembre".
-function weekLabel(week) {
-  const [, m1, d1] = String(week.inicio).split('-');
-  const [, m2, d2] = String(week.fin).split('-');
-  const first = m1 === m2 ? `${Number(d1)}` : `${Number(d1)} de ${MONTHS[Number(m1) - 1]}`;
-  return `del ${first} al ${Number(d2)} de ${MONTHS[Number(m2) - 1]}`;
-}
-
-// "19–25 oct" o "26 oct – 1 nov" (pestañas e historial).
-function weekShort(week) {
-  const [, m1, d1] = String(week.inicio).split('-');
-  const [, m2, d2] = String(week.fin).split('-');
-  const month = (m) => MONTHS[Number(m) - 1].slice(0, 3);
-  return m1 === m2 ? `${Number(d1)}–${Number(d2)} ${month(m2)}` : `${Number(d1)} ${month(m1)} – ${Number(d2)} ${month(m2)}`;
-}
-
-// Fin de la semana: domingo 23:59:59 en hora de China (UTC+8).
-function weekEnd(week) {
-  const [y, m, d] = String(week.fin).split('-').map(Number);
-  return Date.UTC(y, m - 1, d, 23, 59, 59) - 8 * 3_600_000;
-}
-
-// "cada hora" / "cada 24 horas" (config.actualizacion_horas).
-const everyHours = (cfg) => {
-  const h = Number(cfg?.actualizacion_horas) || 24;
-  return h === 1 ? 'cada hora' : `cada ${h} horas`;
-};
 
 // Un nivel por desbloquear: medalla, lo que falta (con barra) y sus ventajas.
 function perkGroup(t, perks, profile) {
@@ -2706,26 +2138,14 @@ function initDashboard() {
   const goHome = () => window.location.replace('/#entrar');
   if (!token) return goHome();
 
-  let uid = null;
   const loading = document.querySelector('[data-dash-loading]');
 
   fetch(API.me, { headers: { Authorization: `Bearer ${token}` } })
     .then((r) => r.json())
     .then((data) => {
       if (data?.ok && data.profile) {
-        uid = data.profile.uid;
         renderDashboard(data.profile);
-        keepFresh(data.profile, (fresh) => {
-          renderDashboard(fresh);
-          renderCommunity(home.tournament);
-        });
-        loadTournament(uid)
-          .then((t) => {
-            home.tournament = t;
-            renderHub();
-                      renderCommunity(t);
-          })
-          .catch(() => {});
+        keepFresh(data.profile, renderDashboard);
       } else {
         session.clear();
         goHome();
@@ -5567,7 +4987,6 @@ function initWhales() {
 const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
-  initCalc();
 } else if (PAGE === 'indicadores') initIndicatorsPage();
 else if (PAGE === 'ventajas') {
   initPerksPage();

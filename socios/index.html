@@ -20,9 +20,9 @@
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261208b" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261208c" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.js?v=20261208b" defer></script>
+    <script src="/assets/js/main.js?v=20261208c" defer></script>
       </head>
 
   <body data-page="panel">
@@ -220,66 +220,6 @@
           </div>
         </section>
 
-        <!-- ESTE MES: lo ganado, el siguiente premio y torneo, reto y racha (main.js, renderHub). Sin depósito o socio de BingX, oculto -->
-        <section class="dash-sec" data-needs-deposit>
-          <div class="container">
-            <article class="hub" data-hub>
-              <div class="hub__main">
-                <p class="hub__label">Tus premios de <span data-month-name>este mes</span></p>
-                <p class="hub__won"><strong data-hub-won>0</strong> <span>USDT ganados</span></p>
-                <p class="hub__goal" data-hub-goal>Calculando…</p>
-                <div class="progress__bar" role="progressbar" aria-label="Progreso hacia el siguiente premio" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-                <p class="hub__left"><strong data-hub-left></strong> <span data-hub-trades></span></p>
-                <div class="hub__actions">
-                  <a class="btn btn--lg" href="#" data-link="trade">Operar ahora en LBANK <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
-                  <a class="btn btn--ghost btn--lg" href="/socios/tradingview/">Ver señales</a>
-                </div>
-                <p class="hub__urgency" data-hub-urgency></p>
-                <details class="hub__calc">
-                  <summary>¿Cuántas operaciones me faltan?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-                  <div class="hub__calc-body">
-                    <p class="focus__calc-label">Margen por operación</p>
-                    <div class="calc__presets">
-                      <button type="button" data-margin="50">50</button>
-                      <button type="button" data-margin="100">100</button>
-                      <button type="button" data-margin="250">250</button>
-                      <button type="button" data-margin="500">500</button>
-                      <button type="button" data-margin="1000">1.000</button>
-                    </div>
-                    <p class="focus__calc-label">Apalancamiento</p>
-                    <div class="calc__presets">
-                      <button type="button" data-leverage="10">10x</button>
-                      <button type="button" data-leverage="25">25x</button>
-                      <button type="button" data-leverage="52">52x</button>
-                      <button type="button" data-leverage="100">100x</button>
-                    </div>
-                    <p class="focus__calc-out">Cada operación suma <strong data-calc-volume>—</strong> de volumen <small>(al abrir y al cerrar)</small></p>
-                    <p class="calc__risk" data-calc-risk></p>
-                  </div>
-                </details>
-              </div>
-              <div class="hub__tiles">
-                <div class="hub-tile">
-                  <span class="hub-tile__name"><svg aria-hidden="true"><use href="#i-trophy" /></svg>Torneo semanal</span>
-                  <strong data-hub-tour>—</strong>
-                  <small data-hub-tour-sub>Cargando…</small>
-                </div>
-                <div class="hub-tile">
-                  <span class="hub-tile__name"><svg aria-hidden="true"><use href="#i-sparkles" /></svg>Reto 7 días</span>
-                  <strong data-hub-reto>0/7</strong>
-                  <small data-hub-reto-sub></small>
-                  <span class="hub-days" data-hub-reto-days aria-hidden="true"></span>
-                </div>
-                <div class="hub-tile">
-                  <span class="hub-tile__name"><svg aria-hidden="true"><use href="#i-analysis" /></svg>Racha</span>
-                  <strong data-hub-streak>0 días</strong>
-                  <small data-hub-streak-sub></small>
-                </div>
-              </div>
-            </article>
-          </div>
-        </section>
-
         <!-- Tus herramientas: las ventajas que ya tiene, en filas compactas (main.js, perkRow) -->
         <section class="dash-sec">
           <div class="container">
@@ -292,11 +232,11 @@
           </div>
         </section>
 
-        <!-- Comunidad: una franja con el torneo y el grupo VIP (main.js, renderCommunity). Socios de BingX: oculto -->
+        <!-- Comunidad: una franja con el grupo VIP. Socios de BingX: oculto -->
         <section class="dash-sec" data-lbank-only>
           <div class="container">
             <div class="community community--strip">
-              <p><strong>No operas solo.</strong> <span data-community-text>Cada semana, el Top 5 del torneo se reparte 400 USDT.</span></p>
+              <p><strong>No operas solo.</strong> <span>Entra en el grupo VIP de XZ TRADERS: señales, análisis y traders como tú.</span></p>
               <div class="community__actions">
                 <a class="btn btn--sm" href="/socios/notificaciones/" data-vip-link>Grupo VIP <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
               </div>

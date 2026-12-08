@@ -237,7 +237,7 @@ function remaining(volume, target) {
 
 /*
  * Tareas de Inicio, de una en una: primero el depósito mínimo, luego operar y
- * subir de nivel, y el primer premio del mes. { id, title, text, done,
+ * subir de nivel. { id, title, text, done,
  * current?, target? } (current/target: para la barra de progreso).
  */
 function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange = 'lbank' }) {
@@ -245,21 +245,20 @@ function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exc
   const perksOf = (tierId) => BENEFITS.filter((b) => b.tier === tierId).map((b) => b.title);
   const tier = (id) => TIERS[tierIndex(id)];
   const fmt = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(n);
-  const firstGoal = MONTHLY_GOALS[0];
   return [
     {
       id: 'deposito',
       title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${EXCHANGES[exchange]}`,
       text: bingx
         ? 'Desbloquea tus indicadores, el gráfico y la academia. No es un pago: el dinero sigue en tu cuenta.'
-        : 'Desbloquea todo: ventajas, indicadores, academia, premios y torneo. No es un pago: el dinero sigue en tu cuenta.',
+        : 'Desbloquea todo: ventajas, indicadores, academia y herramientas de trading. No es un pago: el dinero sigue en tu cuenta.',
       done: !locked,
       ...(locked && { current: Number(depositAmount) || 0, target: MIN_DEPOSIT }),
     },
     {
       id: 'operar',
       title: 'Haz tu primera operación de futuros',
-      text: 'Cada operación suma a tu nivel y a tus premios.',
+      text: 'Cada operación suma a tu nivel.',
       done: lifetime > 0,
     },
     ...['bronce', 'plata'].map((id) => ({
@@ -270,19 +269,6 @@ function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exc
       current: lifetime,
       target: tier(id).min,
     })),
-    // El premio del mes es solo para socios de LBANK.
-    ...(bingx
-      ? []
-      : [
-          {
-            id: 'premio-mes',
-            title: 'Gana tu primer premio del mes',
-            text: `${firstGoal.name} de volumen en un mes: ${fmt(firstGoal.prize)} USDT en tu cuenta de LBANK.`,
-            done: month >= firstGoal.min || previousMonth >= firstGoal.min,
-            current: month,
-            target: firstGoal.min,
-          },
-        ]),
   ];
 }
 
