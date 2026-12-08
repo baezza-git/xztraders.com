@@ -100,7 +100,7 @@ socios/index.html          Inicio (/socios/): lo ganado este mes (premio por ope
 socios/ventajas/index.html Ventajas (/socios/ventajas/): nivel de socio (pista de niveles), las desbloqueadas (con su enlace) y las que faltan por nivel, con el volumen y las operaciones que quedan (calculadora de margen y apalancamiento, la misma que Inicio)
 socios/premios/index.html  Premios (/socios/premios/): los dos premios en USDT, el premio por operar (cada mes, por volumen) y el torneo semanal, con cómo va el socio y las tablas de premios
 socios/admin/index.html    Administración del torneo (/socios/admin/): estado, pagos e imágenes para redes
-socios/torneos/index.html  Torneo (/socios/torneos/, privado): premios y cuenta atrás, tu puesto, clasificación completa por semanas con buscador, ganadores anteriores, tu historial y bases
+socios/torneos/index.html  Redirección a /socios/premios/#torneo (la pestaña Torneo se quitó del menú)
 socios/beneficios/index.html Bonos (/socios/beneficios/): bonos de LBANK y la tarjeta VISA (#visa). Para añadir un bono, copia un <article class="offer">
 recompensas/, indicadores/, como-funciona/, tarjeta/  Páginas antiguas: redirigen a la nueva (para no romper enlaces)
 assets/css/styles.css      Estilos de xztraders.com + "Área de socios" al final
@@ -248,7 +248,7 @@ printf '%s' 'CONTENIDO_EXACTO_ENTRE_LAS_ETIQUETAS' | openssl dgst -sha256 -binar
 
 ## Torneo semanal
 
-El torneo es privado: solo lo ven los socios con sesión. `/socios/torneos/` tiene toda la clasificación (premios y cuenta atrás, tu puesto, podio, buscador de UID, Top 20 y todos los participantes, ganadores anteriores, tu historial y bases), y el panel y Premios enseñan el puesto del socio.
+El torneo es privado: solo lo ven los socios con sesión. Ya no tiene pestaña propia (`/socios/torneos/` redirige a Premios): el panel y Premios (`#torneo`) enseñan el puesto del socio, los premios y lo que le falta; la clasificación completa sigue en `/socios/admin/`.
 
 Todo el torneo vive en Netlify (antes era el repositorio `torneos-lbank` con lbank.xztraders.com):
 
