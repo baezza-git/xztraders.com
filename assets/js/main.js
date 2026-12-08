@@ -423,7 +423,7 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // Menú del área de socios: pestañas en la barra de arriba (escritorio) y
 // barra fija abajo (móvil y tableta). Solo en las páginas de socio, que sin
 // sesión llevan a la portada (member-guard.js).
-// Menú de socio: Inicio, Ventajas, Premios, Torneo y Bonos. En la barra del móvil,
+// Menú de socio: Inicio, Ventajas, Logros y Bonos. En la barra del móvil,
 // en el centro, el botón para operar en LBANK (en escritorio va arriba a la
 // derecha). El mismo nombre en escritorio y en móvil.
 const MEMBER_TABS = [
@@ -432,7 +432,6 @@ const MEMBER_TABS = [
   { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target', hot: true },
   { page: 'ventajas', href: '/socios/ventajas/', label: 'Ventajas', icon: 'i-shield' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
-  { page: 'premios', href: '/socios/premios/', label: 'Premios', icon: 'i-gift' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
   { page: 'logros', href: '/socios/logros/', label: 'Logros', icon: 'i-star', hot: true },
@@ -483,7 +482,7 @@ function fitMemberNav() {
 // página. En móvil y tableta sigue la barra de abajo.
 const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
-  ['Ganar', ['premios', 'ranking', 'logros', 'beneficios']],
+  ['Ganar', ['ranking', 'logros', 'beneficios']],
   ['Tu nivel', ['ventajas', 'indicadores']],
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia', 'reto10k']],
@@ -493,7 +492,6 @@ const PAGE_META = {
   estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   ventajas: ['Ventajas', 'Lo que ya tienes y lo que desbloqueas con tu nivel'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
-  premios: ['Premios', 'Lo que has ganado y lo que puedes ganar'],
   logros: ['Logros', 'Tu colección de logros: se mintean con número de serie'],
   ranking: ['Ranking', 'Tu puesto entre todos los traders de XZ TRADERS este mes'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
@@ -598,13 +596,13 @@ function buildSide(page) {
   return side;
 }
 
-/* Móvil y tableta: abajo, 5 botones grandes (Inicio, Premios, Operar,
+/* Móvil y tableta: abajo, 5 botones grandes (Inicio, Logros, Operar,
    Gráfico y Menú). «Menú» abre un panel desde abajo con todas las secciones
    por grupos, como el menú lateral del escritorio, y el UID, el nivel y Salir. */
-const MOBILE_BAR = ['panel', 'premios', 'trade', 'tradingview', 'menu'];
+const MOBILE_BAR = ['panel', 'logros', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
-  ['Ganar', ['premios', 'ranking', 'logros', 'beneficios', 'ventajas']],
+  ['Ganar', ['ranking', 'logros', 'beneficios', 'ventajas']],
   ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'ema', 'indicadores']],
   ['Mercado', ['ballenas', 'noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
@@ -1085,8 +1083,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'premios', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', premios: 'los premios', ranking: 'el ranking', logros: 'tus logros', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', ranking: 'el ranking', logros: 'tus logros', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -1110,7 +1108,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, ventajas, indicadores, academia, premios, torneo, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, ventajas, indicadores, academia, ranking, logros, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -1153,7 +1151,7 @@ function lbankOnlyBox(page) {
   badge.append(icon('i-lock'));
   const body = el('div', 'lockbox__body');
   body.append(
-    el('h2', 'lockbox__title', `${page === 'ranking' ? 'El ranking es' : 'Los premios son'} solo para socios de LBANK`),
+    el('h2', 'lockbox__title', 'El ranking es solo para socios de LBANK'),
     el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes los indicadores de tu nivel, el gráfico con señales y la academia. Los premios en USDT, el torneo semanal y el reto de 7 días son para quien opera en LBANK con el enlace de XZ TRADERS.')
   );
   const actions = el('div', 'lockbox__actions');
@@ -1196,7 +1194,7 @@ function applyDepositGate(page) {
 /* Socios de BingX (stats.exchange en la sesión): los botones de operar y de
    depositar van a BingX, y los premios, el torneo y el reto son solo de LBANK
    (src/tiers.js). Se mira una vez, al cargar la página. */
-const LBANK_ONLY_PAGES = ['premios', 'ranking'];
+const LBANK_ONLY_PAGES = ['ranking'];
 function sessionExchange() {
   try {
     return sessionData()?.stats?.exchange === 'bingx' ? 'bingx' : 'lbank';
@@ -1360,7 +1358,6 @@ function homeTargets(profile, t) {
         reward: `Premio: ${v.prizes.at(-1)} USDT si acabas ${ordinal(nPrizes)} y hasta ${v.prizes[0]} USDT si acabas 1.º.`,
         urgency: `El torneo termina en ${timeLeft(weekEnd(v.week))}.`,
         percent: room ? 0 : fifth ? (v.entry.volumen / fifth.volumen) * 100 : 0,
-        href: '/socios/premios/#torneo',
       });
     }
   }
@@ -1375,7 +1372,6 @@ function homeTargets(profile, t) {
       reward: `Llega a ${goals.next.name} de volumen en ${monthNameOf(volume)} y te pagamos ${formatNumber(goals.next.prize)} USDT en tu cuenta de LBANK.`,
       urgency: days ? `Quedan ${days} ${days === 1 ? 'día' : 'días'} para cerrar ${monthNameOf(volume)}.` : '',
       percent: ((volume.month - from) / (goals.next.min - from)) * 100,
-      href: '/socios/premios/#por-operar',
     });
   }
   // Socio de BingX: solo cuenta subir de nivel si el siguiente da un indicador.
@@ -1858,56 +1854,6 @@ async function fetchProfile() {
   if (data?.ok && data.profile) return data.profile;
   session.clear();
   return null;
-}
-
-// Reto «7 días operando» (src/reto.js), en Premios: racha del socio
-// (su perfil) y plazas que quedan (quién lo ha completado, con UID ocultos,
-// de /api/torneo). retoData: lo último que llegó de /api/torneo.
-let retoData = null;
-
-const WEEK_DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const WEEK_DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-
-// Semanas cerradas del reto en las que el socio cobró (de /api/torneo, UID ocultos).
-function retoWins(uid) {
-  return Object.entries(retoData?.semanas || {}).filter(([, w]) => w.ganadores.some((g) => matchesMaskedUid(uid, g.uid)));
-}
-
-// 3. Reto semanal «7 días»: lunes a domingo, cada día hecho, fallado o pendiente.
-function renderReto(p) {
-  const r = p?.reto;
-  if (!r) return;
-  const estados = r.estados?.length === r.dias ? r.estados : Array(r.dias).fill(0);
-  const failed = estados.indexOf(-1);
-  const hechos = estados.filter((e) => e === 1).length;
-  const today = estados.findIndex((e) => e === 0);
-  setMoney('[data-reto-money]', false, r.premio, failed >= 0 ? 'La semana que viene' : 'Puedes ganar');
-  let text;
-  if (failed >= 0) text = `Esta semana ya no: el ${WEEK_DAY_NAMES[failed]} no llegaste a ${compactUsdt(r.minimo)}. El lunes empieza otro reto.`;
-  else if (hechos === r.dias) text = `¡Has operado los ${r.dias} días! El lunes a las 9:00 sabrás si estás entre los ${r.plazas} con más volumen.`;
-  else if (hechos) text = `Llevas ${hechos} de ${r.dias} días. Sigue: ${compactUsdt(r.minimo)} o más cada día hasta el domingo.`;
-  else text = `Opera ${compactUsdt(r.minimo)} o más cada día, de lunes a domingo, y entras en el reparto.`;
-  setText('[data-reto-text]', text);
-  // La semana pasada: si cobró o cuántos lo completaron.
-  const lastId = Object.keys(retoData?.semanas || {}).sort().at(-1);
-  const last = lastId ? retoData.semanas[lastId] : null;
-  const wonLast = last?.ganadores.some((g) => matchesMaskedUid(p.uid, g.uid));
-  setText(
-    '[data-reto-spots]',
-    last ? (wonLast ? `La semana pasada ganaste ${r.premio} USDT.` : `La semana pasada lo completaron ${last.completaron}.`) : ''
-  );
-  renderMilestones(
-    document.querySelector('[data-reto-milestones]'),
-    estados.map((e, i) => ({
-      label: WEEK_DAYS[i],
-      sub: i === r.dias - 1 ? [String(r.premio), 'USDT'] : null,
-      reached: e === 1,
-      missed: e === -1,
-      next: failed < 0 && i === today,
-    })),
-    failed >= 0 ? milestoneFill(failed - 1, r.dias) : hechos >= r.dias ? 100 : milestoneFill(hechos - 1, r.dias)
-  );
-  renderQuestSummary();
 }
 
 // ---------- Liquidaciones: datos públicos de OKX (futuros perpetuos) ----------
@@ -2752,170 +2698,7 @@ function initIndicatorsPage() {
 
 const formatPct = (n) => `${n.toLocaleString('es-ES', { maximumFractionDigits: n < 1 ? 1 : 0 })} %`;
 
-// Página /premios/: los dos premios en USDT. Premio por operar (cada mes,
-// por volumen) y torneo semanal (Top 5 de la semana).
-// Camino de hitos (milestones): nodes = [{ label, sub, reached, next }], fill en %.
-function renderMilestones(list, nodes, fill) {
-  if (!list) return;
-  list.style.setProperty('--n', String(nodes.length));
-  list.style.setProperty('--fill', `${Math.max(0, Math.min(100, fill))}%`);
-  list.replaceChildren(
-    ...nodes.map((m) => {
-      const li = el('li', `milestone${m.reached ? ' is-reached' : ''}${m.missed ? ' is-missed' : ''}${m.next ? ' is-next' : ''}`);
-      const dot = el('span', 'milestone__dot');
-      if (m.reached) dot.append(icon('i-check'));
-      else if (m.missed) dot.textContent = '✕';
-      li.append(dot, el('span', 'milestone__min', m.label));
-      if (m.sub) {
-        const sub = el('span', 'milestone__prize', m.sub[0]);
-        if (m.sub[1]) sub.append(el('span', 'unit', ` ${m.sub[1]}`));
-        li.append(sub);
-      }
-      return li;
-    })
-  );
-}
-// Relleno hasta el centro del hito i (0..n-1) más una fracción hacia el siguiente.
-const milestoneFill = (i, n, frac = 0) => (i < 0 ? frac * (50 / n) : ((i + 0.5) / n) * 100 + frac * (100 / n));
-
-// Premios como objetivos. quest: lo que necesita el resumen de arriba.
-const quest = { profile: null, t: null };
-
-// Importe grande de cada premio: «Ganas 80 USDT» (verde) o «Puedes ganar 180 USDT».
-function setMoney(sel, won, amount, label = won ? 'Ganas' : 'Puedes ganar') {
-  const box = document.querySelector(sel);
-  if (!box) return;
-  box.replaceChildren(el('span', '', label), el('strong', '', `${formatNumber(amount)} USDT`));
-  box.classList.toggle('is-won', won);
-}
 const compactUsdt = (n) => `${formatCompact(Math.max(0, n))} USDT`;
-
-// 1. Premio por operar: los hitos del mes como un camino y lo que falta para el siguiente.
-function renderMonthPrize(profile) {
-  quest.profile = profile;
-  const { volume, goals } = profile;
-  const d = volume.monthStart ? lbankDate(volume.monthStart) : null;
-  const nextMonth = d ? MONTHS[(d.getUTCMonth() + 1) % 12] : 'el mes que viene';
-  setText('[data-month-name]', monthNameOf(volume));
-  const items = goals.items;
-  const n = items.length;
-  let fill = 100;
-  if (goals.next) {
-    const i = items.findIndex((g) => g.id === goals.next.id);
-    const from = i > 0 ? items[i - 1].min : 0;
-    fill = milestoneFill(i - 1, n, Math.max(0, Math.min(1, (volume.month - from) / (goals.next.min - from))));
-  }
-  renderMilestones(
-    document.querySelector('[data-pm-milestones]'),
-    items.map((g) => ({ label: g.name, sub: [formatNumber(g.prize), 'USDT'], reached: g.reached, next: goals.next?.id === g.id })),
-    fill
-  );
-  setMoney('[data-pm-money]', goals.won > 0, goals.won > 0 ? goals.won : items.at(-1).prize);
-  setText(
-    '[data-pm-next]',
-    goals.next
-      ? `Te faltan ${compactUsdt(goals.next.left)} de volumen para ${goals.won ? 'subir a' : 'ganar'} ${formatNumber(goals.next.prize)} USDT.`
-      : '¡Tienes el premio máximo del mes!'
-  );
-  setText('[data-pm-pay]', `Cobras solo el hito más alto. Se paga a principios de ${nextMonth}.`);
-  renderQuestSummary();
-}
-
-// Arriba: lo que ya ha ganado este mes y lo que aún puede ganar.
-function renderQuestSummary() {
-  const { profile, t } = quest;
-  if (!profile) return;
-  const { volume, goals } = profile;
-  const start = volume.monthStart;
-  const d = start ? lbankDate(start) : null;
-  const end = d ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000 : null;
-  const inMonth = (w) => {
-    const [y, m, day] = String(w.fin).split('-').map(Number);
-    const ts = Date.UTC(y, m - 1, day) - 8 * 3_600_000;
-    return start != null && ts >= start && ts < end;
-  };
-  const tourWon = (t ? t.finished.filter((v) => inMonth(v.week) && v.entry?.premio > 0) : []).reduce((sum, v) => sum + v.entry.premio, 0);
-  const reto = profile.reto;
-  const retoWon = retoWins(profile.uid).filter(([id]) => {
-    const w = t?.allWeeks?.find((x) => x.id === id);
-    return w && inMonth(w);
-  }).length * (reto?.premio || 0);
-  const retoOpen = !!reto && !(reto.estados || []).includes(-1);
-  const won = goals.won + tourWon + retoWon;
-  // Lo que queda: hasta el premio más alto del mes, el 1.º de esta semana y el reto si aún hay plazas.
-  const c = t?.current;
-  const can = (goals.next ? goals.items.at(-1).prize - goals.won : 0) + (c?.prizes?.[0] || 0) + (retoOpen && reto ? reto.premio : 0);
-  setText('[data-qs-won]', `${formatNumber(won)} USDT`);
-  setText('[data-qs-can]', can ? `${formatNumber(can)} USDT más` : '¡Lo tienes todo!');
-}
-
-// 2. Torneo: camino del 5.º al 1.º, lo que gana si acaba así y lo que le falta.
-function renderTourPrize(t) {
-  quest.t = t;
-  renderQuestSummary();
-  if (!t) return setText('[data-pt-next]', 'No hemos podido cargar el torneo. Inténtalo en unos minutos.');
-  renderTourNews(t);
-  const c = t.current;
-  if (!c) return setText('[data-pt-next]', 'La próxima semana empieza el lunes: todo lo que operes desde ese día cuenta.');
-  const { entry, prizes, currency } = c;
-  const n = prizes.length;
-  const inPrizes = entry?.premio > 0;
-  const belowMin = !!(entry?.puesto && c.minimum && entry.puesto <= n && !inPrizes);
-  setMoney('[data-pt-money]', inPrizes, inPrizes ? entry.premio : prizes[0]);
-
-  let text;
-  if (!entry) text = 'No apareces en el torneo: solo cuentan las cuentas registradas con el enlace de XZ TRADERS.';
-  else if (inPrizes && entry.puesto === 1) text = `Vas 1.º: si acabas así, ganas ${formatNumber(entry.premio)} ${currency}.`;
-  else if (inPrizes) {
-    const above = c.ranked.find((p) => p.puesto === entry.puesto - 1);
-    text = `Vas ${ordinal(entry.puesto)}. Te faltan ${compactUsdt((above?.volumen || 0) - entry.volumen)} para subir al ${ordinal(entry.puesto - 1)} y ganar ${formatNumber(prizes[entry.puesto - 2])} ${currency}.`;
-  } else if (belowMin) text = `Vas ${ordinal(entry.puesto)}, pero para cobrar te faltan ${compactUsdt(c.minimum - entry.volumen)} de volumen (mínimo ${compactUsdt(c.minimum)}).`;
-  else if (!c.minimum && (c.week.total_participantes || 0) < n) text = `Opera futuros esta semana y entras en premios: hasta ${formatNumber(prizes[0])} ${currency}.`;
-  else text = `Te faltan ${compactUsdt(Math.max(c.cutoff ?? 0, c.minimum || 0) - entry.volumen)} para entrar en el Top ${n} y ganar ${formatNumber(prizes.at(-1))} ${currency}.`;
-  setText('[data-pt-next]', text);
-
-  // Camino del último puesto con premio al 1.º: conseguidos hasta tu puesto.
-  const order = prizes.map((prize, i) => ({ place: i + 1, prize })).reverse();
-  const at = inPrizes ? order.findIndex((o) => o.place === entry.puesto) : -1;
-  const need = belowMin ? c.minimum : Math.max(c.cutoff ?? 0, c.minimum || 0);
-  const frac = inPrizes || !entry || !need ? 0 : Math.min(1, entry.volumen / need);
-  renderMilestones(
-    document.querySelector('[data-pt-milestones]'),
-    order.map((o, k) => ({ label: ordinal(o.place), sub: [formatNumber(o.prize), currency], reached: inPrizes && k <= at, next: k === at + 1 })),
-    inPrizes && entry.puesto === 1 ? 100 : milestoneFill(at, n, frac)
-  );
-  setText('[data-pt-pay]', `Termina en ${timeLeft(weekEnd(c.week))}.`);
-}
-
-function initPrizes() {
-  const goHome = () => window.location.replace('/#entrar');
-  if (!session.get()) return goHome();
-  fetchProfile()
-    .then((profile) => {
-      if (!profile) return goHome();
-      renderUid();
-      renderMonthPrize(profile);
-      keepFresh(profile, (fresh) => {
-        renderMonthPrize(fresh);
-        renderReto(fresh);
-        renderQuestSummary();
-      });
-      document.querySelector('[data-dash-loading]').hidden = true;
-      document.querySelector('[data-dash-content]').hidden = false;
-      document.getElementById('top').setAttribute('aria-busy', 'false');
-      return loadTournament(profile.uid)
-        .catch(() => null)
-        .then((t) => {
-          renderTourPrize(t);
-          retoData = t?.reto || null;
-          renderReto(profile);
-          renderQuestSummary();
-        });
-    })
-    .catch(() => {
-      document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
-    });
-}
 
 // Página /panel/: necesita sesión; si no hay, vuelve a la portada.
 function initDashboard() {
@@ -5785,10 +5568,7 @@ const GATED = applyDepositGate(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
   initCalc();
-} else if (PAGE === 'premios') {
-  if (!GATED) initPrizes();
-}
-else if (PAGE === 'indicadores') initIndicatorsPage();
+} else if (PAGE === 'indicadores') initIndicatorsPage();
 else if (PAGE === 'ventajas') {
   initPerksPage();
   initCalc();

@@ -3063,7 +3063,6 @@ svg {
   font-size: 13px;
 }
 
-
 /* Página de torneos (/socios/torneos/) */
 .tourpage-meta {
   display: grid;
@@ -3803,10 +3802,6 @@ svg {
   .prizes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .prize--reto {
-    grid-column: 1 / -1;
-  }
 }
 
 .prize {
@@ -3823,100 +3818,12 @@ svg {
   transition: border-color 0.2s, transform 0.2s var(--ease);
 }
 
-.prize--tour {
-  border-color: var(--violet-line);
-  background:
-    radial-gradient(ellipse 70% 60% at 0% 0%, rgba(124, 108, 255, 0.16), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.prize--reto {
-  border-color: rgba(255, 140, 70, 0.45);
-  background:
-    radial-gradient(ellipse 70% 60% at 0% 0%, rgba(255, 98, 46, 0.14), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.prize--reto .prize__when {
-  color: #ffb05e;
-}
-
 .prize--reto .progress__bar i {
   background: linear-gradient(90deg, #ff4d2e, #ff9a3d);
 }
 
 .prize:hover {
   transform: translateY(-2px);
-}
-
-.prize__num {
-  position: absolute;
-  top: 20px;
-  right: 24px;
-  color: rgba(255, 255, 255, 0.08);
-  font-size: 64px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.prize__when {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #f5d27a;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.prize--tour .prize__when {
-  color: var(--violet-hi);
-}
-
-.prize__when svg {
-  width: 16px;
-  height: 16px;
-}
-
-.prize__title {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.prize__rule {
-  color: var(--text-2);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.prize__rule span {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.prize__you {
-  display: grid;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(0, 0, 0, 0.3);
-}
-
-.prize__label {
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.prize__amount {
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
 }
 
 .prize__amount.is-money {
@@ -3931,56 +3838,7 @@ svg {
   background: linear-gradient(90deg, #c98a1d, #f5d27a);
 }
 
-.prize__next {
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.prize__pay {
-  color: var(--text-3);
-  font-size: 13px;
-}
-
 /* Premios: lo que se cobra por puesto en el torneo */
-.places {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  list-style: none;
-}
-
-.place {
-  display: grid;
-  gap: 4px;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.place.is-you {
-  border-color: var(--money-line);
-}
-
-.place__pos {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 13px;
-}
-
-.place__prize {
-  color: var(--money);
-  font-size: 22px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.place__you {
-  color: var(--money);
-  font-size: 12.5px;
-  font-weight: 600;
-}
 
 /* Ventajas: la pista de niveles va bajo el título */
 .dash-hero .levelcard {
@@ -5097,148 +4955,13 @@ svg {
 /* ==========================================================================
    Premios como objetivos (/socios/premios/): resumen, tarjetas de objetivo e hitos
    ========================================================================== */
-.qsum {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 28px;
-}
-
-.qsum div {
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.qsum dt {
-  color: var(--text-3);
-  font-size: 12.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.qsum dd {
-  margin-top: 6px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
 
 .qsum dd.is-money {
   color: var(--money);
 }
 
-.quest {
-  display: grid;
-  gap: 18px;
-  padding: 26px 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(ellipse 60% 70% at 0% 0%, var(--quest-glow, rgba(240, 185, 58, 0.12)), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.quest--month {
-  --quest-color: #f5d27a;
-  --quest-glow: rgba(240, 185, 58, 0.13);
-  border-color: rgba(240, 185, 58, 0.35);
-}
-
-.quest--tour {
-  --quest-color: var(--violet-hi);
-  --quest-glow: rgba(124, 108, 255, 0.16);
-  border-color: var(--violet-line);
-}
-
-.quest--reto {
-  --quest-color: #ffb05e;
-  --quest-glow: rgba(255, 98, 46, 0.14);
-  border-color: rgba(255, 140, 70, 0.45);
-}
-
-.quest__head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-}
-
-.quest__num {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--quest-color);
-  border-radius: 12px;
-  color: var(--quest-color);
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.quest__when {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--quest-color);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.quest__when svg {
-  width: 15px;
-  height: 15px;
-}
-
-.quest__title {
-  margin-top: 4px;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.quest__status:empty {
-  display: none;
-}
-
-.quest__rule {
-  color: var(--text-2);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.quest__next {
-  display: grid;
-  gap: 8px;
-  padding: 16px 18px;
-  border-radius: var(--radius);
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.quest__label {
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.quest__big {
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
 .quest__big.is-money {
   color: var(--money);
-}
-
-.quest__text {
-  color: var(--text-2);
-  font-size: 14.5px;
-  line-height: 1.55;
 }
 
 .quest__next .progress__bar {
@@ -5249,80 +4972,7 @@ svg {
   background: linear-gradient(90deg, #7c6cff, #b4b8ff);
 }
 
-.quest__fine {
-  color: var(--text-3);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.quest__fine .reto__spots {
-  margin-right: 6px;
-}
-
-.quest__cta {
-  margin-top: 8px;
-  text-align: center;
-}
-
 /* Hitos del mes: un camino con un punto por objetivo */
-.milestones {
-  --fill: 0%;
-  --ms-a: #c98a1d;
-  --ms-b: #f5d27a;
-  --ms-glow: rgba(240, 185, 58, 0.45);
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr));
-  padding-top: 2px;
-}
-
-.milestones::before,
-.milestones::after {
-  content: "";
-  position: absolute;
-  top: 17px;
-  left: 0;
-  height: 6px;
-  border-radius: 999px;
-}
-
-.milestones::before {
-  right: 0;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.milestones::after {
-  width: var(--fill);
-  background: linear-gradient(90deg, var(--ms-a), var(--ms-b));
-  box-shadow: 0 0 16px var(--ms-glow);
-  transition: width 0.8s var(--ease);
-}
-
-.milestone {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 6px;
-  text-align: center;
-}
-
-.milestone__dot {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 2px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: #1a1206;
-}
-
-.milestone__dot svg {
-  width: 18px;
-  height: 18px;
-}
 
 .milestone.is-reached .milestone__dot {
   border-color: transparent;
@@ -5330,49 +4980,15 @@ svg {
   box-shadow: 0 0 18px var(--ms-glow);
 }
 
-.milestone.is-missed .milestone__dot {
-  border-color: rgba(248, 113, 113, 0.6);
-  color: #f87171;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.milestone.is-missed .milestone__min {
-  color: #f87171;
-}
-
 .milestone.is-next .milestone__dot {
   border-color: var(--ms-b);
   animation: milestone-pulse 2s ease-in-out infinite;
-}
-
-.milestone__min {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.milestone__prize {
-  color: var(--text-3);
-  font-size: 12.5px;
 }
 
 .milestone.is-reached .milestone__prize,
 .milestone.is-next .milestone__prize {
   color: var(--ms-b);
   font-weight: 600;
-}
-
-.quest--tour .milestones {
-  --ms-a: #7c6cff;
-  --ms-b: #b4b8ff;
-  --ms-glow: rgba(124, 108, 255, 0.5);
-}
-
-.quest--reto .milestones {
-  --ms-a: #ff4d2e;
-  --ms-b: #ff9a3d;
-  --ms-glow: rgba(255, 98, 46, 0.5);
 }
 
 .quest--tour .milestone.is-reached .milestone__dot,
@@ -5396,107 +5012,7 @@ svg {
   }
 }
 
-.places--quest {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.places--quest .place {
-  padding: 12px 10px;
-}
-
-.places--quest .place__prize {
-  font-size: 18px;
-}
-
-@media (max-width: 760px) {
-  .qsum {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .qsum div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 16px;
-  }
-
-  .qsum dd {
-    margin-top: 0;
-    font-size: 17px;
-    text-align: right;
-  }
-
-  .quest {
-    padding: 20px 18px;
-  }
-
-  .quest__head {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .quest__status {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
-  .quest__title {
-    font-size: 20px;
-  }
-
-  .quest__big {
-    font-size: 26px;
-  }
-
-  .milestone__dot {
-    width: 30px;
-    height: 30px;
-  }
-
-  .milestones::before,
-  .milestones::after {
-    top: 13px;
-    height: 5px;
-  }
-
-  .milestone__min {
-    font-size: 12.5px;
-  }
-
-  .milestone__prize {
-    font-size: 11px;
-  }
-
-  .places--quest {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .places--quest .place {
-    padding: 10px 4px;
-  }
-
-  .places--quest .place__prize {
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  .places--quest .place__pos {
-    font-size: 11.5px;
-  }
-}
-
 /* Pantallas estrechas: "USDT" debajo de la cifra en hitos y premios del torneo */
-@media (max-width: 480px) {
-  .milestone__prize .unit,
-  .places--quest .unit {
-    display: block;
-    font-size: 10px;
-    font-weight: 500;
-    opacity: 0.8;
-  }
-}
 
 /* La racha del reto, sin recuadro dentro del recuadro */
 .quest .reto {
@@ -5505,111 +5021,6 @@ svg {
 }
 
 /* Premios simplificados: lo ganado y lo que se puede ganar, bien grande */
-.earnbox {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 26px;
-}
-
-.earnbox > div {
-  display: grid;
-  gap: 6px;
-  padding: 20px 22px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.earnbox span {
-  color: var(--text-2);
-  font-size: 14px;
-}
-
-.earnbox strong {
-  font-size: clamp(30px, 5vw, 44px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
-.earnbox__won {
-  border-color: rgba(52, 211, 153, 0.35) !important;
-  background:
-    radial-gradient(ellipse 70% 80% at 0% 0%, rgba(52, 211, 153, 0.14), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface)) !important;
-}
-
-.earnbox__won strong {
-  color: var(--money);
-}
-
-.earnbox__can strong {
-  color: #f5d27a;
-}
-
-.quest .quest__head {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.quest__money {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  text-align: right;
-}
-
-.quest__money span {
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-
-.quest__money strong {
-  color: var(--quest-color);
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.quest__money.is-won span {
-  color: var(--money);
-  font-weight: 600;
-}
-
-.quest__money.is-won strong {
-  color: var(--money);
-}
-
-.quest__step {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-@media (max-width: 760px) {
-  .earnbox {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .earnbox > div {
-    padding: 16px 18px;
-  }
-
-  .quest .quest__head {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .quest__money strong {
-    font-size: 21px;
-  }
-
-  .quest__step {
-    font-size: 15.5px;
-  }
-}
 
 /* Admin: pagos de cada lunes */
 .adm-pays li {
@@ -10056,7 +9467,6 @@ a.hub-tile:hover {
 .hm__main:fullscreen {
   position: relative;
 }
-
 
 /* ==========================================================================
    Portada: 3 pasos (lp-flow) y escaparate visual (lp-show: scalping japonés,
