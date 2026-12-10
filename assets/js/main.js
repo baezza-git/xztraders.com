@@ -480,9 +480,12 @@ function fitMemberNav() {
 
 // Escritorio: menú lateral por grupos, como un terminal; arriba, el título de la
 // página. En móvil y tableta sigue la barra de abajo.
+const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
-  ['Ganar', ['torneos', 'ranking', 'logros', 'beneficios']],
+  // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
+  [MONEY_GROUP, ['torneos', 'beneficios']],
+  ['Tu progreso', ['ranking', 'logros']],
   ['Tu nivel', ['ventajas', 'indicadores']],
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia', 'reto10k']],
@@ -555,10 +558,20 @@ function buildSide(page) {
 
   const nav = el('nav', 'side__nav');
   for (const [title, pages] of SIDE_GROUPS) {
-    nav.append(el('p', 'side__group', title));
+    const money = title === MONEY_GROUP;
+    const head = el('p', `side__group${money ? ' side__group--money' : ''}`, money ? '💰 Gana dinero real' : title);
+    nav.append(head);
     for (const id of pages) {
       const tab = MEMBER_TABS.find((t) => t.page === id);
-      nav.append(sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, soon: tab.soon, locked: pageLocked(id) }));
+      const link = sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, soon: tab.soon, locked: pageLocked(id), extra: money ? 'side__link--money' : '' });
+      // Torneo: el bote de la semana al lado (lo pone initMoney).
+      if (id === 'torneos' && moneyVisible()) {
+        const badge = el('span', 'side__usdt', 'USDT');
+        badge.dataset.moneyPotShort = '';
+        link.append(badge);
+      }
+      if (id === 'beneficios') link.append(el('span', 'side__usdt side__usdt--bonus', 'BONUS'));
+      nav.append(link);
     }
   }
   nav.append(el('p', 'side__group', 'Comunidad'));
@@ -571,8 +584,19 @@ function buildSide(page) {
   trade.target = '_blank';
   trade.rel = 'noopener';
   const tradeText = el('span', '', TRADE_LABEL);
-  tradeText.append(el('small', '', 'Cada operación sube tu nivel'));
+  tradeText.append(el('small', '', moneyVisible() ? 'Cada operación suma para el torneo' : 'Cada operación sube tu nivel'));
   trade.append(icon('i-arrow-up'), tradeText);
+
+  // Tarjeta del dinero en juego esta semana (initMoney la rellena).
+  const prize = el('a', 'side__prize');
+  prize.href = '/socios/torneos/';
+  const prizeTop = el('span', 'side__prize-top');
+  prizeTop.append(icon('i-trophy'), el('span', '', 'En juego esta semana'));
+  const pot = el('strong', 'side__prize-pot', 'USDT reales');
+  pot.dataset.moneyPot = '';
+  const left = el('small', 'side__prize-left', 'Premios para el Top 5');
+  left.dataset.moneyLeft = '';
+  prize.append(prizeTop, pot, left);
 
   const user = el('div', 'side__user');
   const who = el('div', 'side__who');
@@ -593,17 +617,18 @@ function buildSide(page) {
   avatar.append(icon('i-user'));
   user.append(avatar, who, eye, out);
 
-  side.append(brand, nav, trade, user);
+  side.append(brand, nav, ...(moneyVisible() ? [prize] : []), trade, user);
   return side;
 }
 
 /* Móvil y tableta: abajo, 5 botones grandes (Inicio, Logros, Operar,
    Gráfico y Menú). «Menú» abre un panel desde abajo con todas las secciones
    por grupos, como el menú lateral del escritorio, y el UID, el nivel y Salir. */
-const MOBILE_BAR = ['panel', 'logros', 'trade', 'tradingview', 'menu'];
+const MOBILE_BAR = ['panel', 'torneos', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
-  ['Ganar', ['torneos', 'ranking', 'logros', 'beneficios', 'ventajas']],
+  [MONEY_GROUP, ['torneos', 'beneficios']],
+  ['Tu progreso', ['ranking', 'logros', 'ventajas']],
   ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'ema', 'indicadores']],
   ['Mercado', ['ballenas', 'noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
@@ -642,6 +667,8 @@ function buildMobileBar(page) {
       a.href = tab.href;
       if (id === page) a.setAttribute('aria-current', 'page');
       a.append(icon(tab.icon), el('span', '', tabLabel(tab, true)));
+      // Torneo: moneda verde (se gana dinero real).
+      if (id === 'torneos' && moneyVisible()) a.append(el('span', 'mbar__coin', '$'));
       if (pageLocked(id)) {
         const lock = icon('i-lock');
         lock.setAttribute('class', 'tabbar__lock');
@@ -719,15 +746,26 @@ function buildMobileMenu(page) {
     return box;
   };
   for (const [title, pages] of MOBILE_GROUPS) {
-    sheet.append(
-      group(
-        title,
-        pages.map((id) => {
-          const tab = MEMBER_TABS.find((t) => t.page === id);
-          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, hot: tab.hot, lock: pageLocked(id) });
-        })
-      )
+    const money = title === MONEY_GROUP;
+    const box = group(
+      money ? '💰 Gana dinero real' : title,
+      pages.map((id) => {
+        const tab = MEMBER_TABS.find((t) => t.page === id);
+        const a = tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, hot: tab.hot, lock: pageLocked(id) });
+        if (money) {
+          a.classList.add('mmenu__tile--money');
+          const sub = el('small', 'mmenu__sub', id === 'torneos' ? 'Premios en USDT' : 'Bonus de LBANK');
+          if (id === 'torneos') sub.dataset.moneyPotWeek = '';
+          a.append(sub);
+        }
+        return a;
+      })
     );
+    if (money) {
+      box.classList.add('mmenu__group--money');
+      box.querySelector('.mmenu__grid').classList.add('mmenu__grid--money');
+    }
+    sheet.append(box);
   }
   const academia = MEMBER_TABS.find((t) => t.page === 'academia');
   sheet.append(
@@ -5644,7 +5682,203 @@ function initWhales() {
   }, 15_000);
 }
 
+// ---------- Gana dinero: el torneo en USDT, en todo el área de socios ----------
+// Menú (bote de la semana), tarjeta grande en Inicio y una franja arriba en
+// cada sección, con datos reales de /api/torneo: bote de la semana en juego,
+// cuenta atrás, puesto del socio y lo ya pagado a socios. Solo socios de LBANK.
+const MONEY_KEY = 'xz_money';
+const MONEY_TTL = 5 * 60_000;
+const MONEY_SKIP = ['torneos', 'panel'];
+
+function moneyVisible() {
+  return Boolean(session.get()) && sessionExchange() !== 'bingx';
+}
+
+// Resumen del torneo para la publicidad (se guarda 5 minutos en la pestaña).
+async function moneyData() {
+  const uid = sessionUid();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(MONEY_KEY));
+    if (saved && saved.uid === uid && Date.now() - saved.at < MONEY_TTL) return saved.data;
+  } catch {}
+  const t = await loadTournament(uid).catch(() => null);
+  if (!t) return null;
+  const v = t.current;
+  const prizes = v?.prizes?.length ? v.prizes : t.config.premios || [];
+  const paidWeeks = t.finished.filter((w) => w.ranked.some((p) => p.premio > 0));
+  const data = {
+    currency: t.currency,
+    prizes,
+    pot: prizes.reduce((a, b) => a + (Number(b) || 0), 0),
+    end: v ? weekEnd(v.week) : 0,
+    minimum: v?.minimum || Number(t.config.volumen_minimo_premio) || 0,
+    players: v?.week.total_participantes || 0,
+    pos: v?.entry?.puesto || null,
+    prize: v?.entry?.premio || 0,
+    gap: v ? tournamentGap(v) : null,
+    paid: paidWeeks.reduce((sum, w) => sum + w.ranked.reduce((a, p) => a + (p.premio || 0), 0), 0),
+    paidWeeks: paidWeeks.length,
+    payDays: t.payDays,
+    won: t.won,
+  };
+  try {
+    sessionStorage.setItem(MONEY_KEY, JSON.stringify({ uid, at: Date.now(), data }));
+  } catch {}
+  return data;
+}
+
+// "3 d 4 h", "4 h 12 min" o "12 min".
+function moneyLeft(end) {
+  const ms = end - Date.now();
+  if (ms <= 0) return null;
+  const d = Math.floor(ms / 86_400_000);
+  const h = Math.floor((ms % 86_400_000) / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${Math.max(1, m)} min`;
+}
+
+const moneyAmount = (m, n = m.pot) => `${formatNumber(n)} ${m.currency}`;
+
+// Una frase sobre el socio: lo que se lleva ahora o lo que le falta.
+function moneyYou(m) {
+  const n = m.prizes.length;
+  if (m.pos && m.prize > 0) return `Vas ${ordinal(m.pos)}: ahora mismo te llevas ${moneyAmount(m, m.prize)}.`;
+  if (m.pos && m.pos <= n && m.gap) return `Vas ${ordinal(m.pos)}. ${m.gap.label}: ${m.gap.value}.`;
+  if (m.pos && m.gap) return `Vas ${ordinal(m.pos)}. Te faltan ${m.gap.value} para entrar en premios.`;
+  if (m.players < n) return `Solo ${m.players} ${m.players === 1 ? 'socio compite' : 'socios compiten'}: con tu primera operación entras en premios.`;
+  return 'Opera futuros en LBANK esta semana y entra en la carrera por el dinero.';
+}
+
+// Menú: bote y cuenta atrás.
+function renderMoneyMenu(m) {
+  document.querySelectorAll('[data-money-pot]').forEach((n) => (n.textContent = moneyAmount(m)));
+  document.querySelectorAll('[data-money-pot-short]').forEach((n) => (n.textContent = `${formatNumber(m.pot)} $`));
+  document.querySelectorAll('[data-money-pot-week]').forEach((n) => (n.textContent = `${moneyAmount(m)} / semana`));
+  const left = moneyLeft(m.end);
+  document.querySelectorAll('[data-money-left]').forEach((n) => (n.textContent = left ? `Para el Top 5 · termina en ${left}` : 'Para el Top 5 · resultados el lunes'));
+}
+
+// Franja de arriba en cada sección.
+function moneyStrip(m) {
+  const locked = depositState().locked;
+  const strip = el('a', 'money-strip');
+  strip.href = locked ? '/socios/#tareas' : '/socios/torneos/';
+  const coin = el('span', 'money-strip__coin', '$');
+  const text = el('span', 'money-strip__text');
+  const title = el('strong', '', 'Gana dinero real operando: ');
+  title.append(el('span', 'money-strip__pot', moneyAmount(m)), document.createTextNode(' para el Top 5 esta semana.'));
+  const left = moneyLeft(m.end);
+  const sub = el('small', '', locked ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} y compite cada semana por ${moneyAmount(m)}.` : moneyYou(m));
+  text.append(title, sub);
+  const side = el('span', 'money-strip__side');
+  if (left) side.append(el('span', 'money-strip__clock', `⏳ ${left}`));
+  const cta = el('span', 'money-strip__cta', locked ? 'Desbloquear' : 'Ver torneo');
+  cta.append(icon('i-arrow'));
+  side.append(cta);
+  strip.append(coin, text, side);
+  return strip;
+}
+
+// Tarjeta grande de Inicio.
+function renderMoneyCard(m) {
+  const card = document.querySelector('[data-money-card]');
+  if (!card) return;
+  const locked = depositState().locked;
+  const main = el('div', 'money__main');
+  main.append(el('p', 'money__eyebrow', '💰 Gana dinero real operando'));
+  const h = el('h2', 'money__title', 'Esta semana el Top 5 se reparte ');
+  h.append(el('span', 'money__pot', moneyAmount(m)));
+  main.append(h);
+  const ladder = el('ol', 'money__ladder');
+  m.prizes.forEach((p, i) => {
+    const li = el('li', i === 0 ? 'is-first' : '');
+    li.append(el('span', '', ordinal(i + 1)), el('strong', '', formatNumber(p)));
+    ladder.append(li);
+  });
+  main.append(ladder);
+  main.append(el('p', 'money__you', locked ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en LBANK y entra en la carrera: cada semana, ${moneyAmount(m)} para los 5 que más operan.` : moneyYou(m)));
+  const actions = el('div', 'money__actions');
+  if (locked) actions.append(pageButton(`Depositar ${MIN_DEPOSIT} ${DEPOSIT_COINS}`, '#tareas', true));
+  else {
+    const trade = el('a', 'btn btn--money', 'Operar y competir');
+    trade.href = LINKS.trade;
+    trade.target = '_blank';
+    trade.rel = 'noopener';
+    trade.append(icon('i-arrow-up'));
+    actions.append(trade);
+  }
+  actions.append(pageButton('Ver clasificación', '/socios/torneos/'));
+  main.append(actions);
+
+  const aside = el('div', 'money__aside');
+  const clock = el('div', 'money__clock');
+  clock.dataset.moneyClock = '';
+  aside.append(el('p', 'money__clock-label', 'La semana termina en'), clock);
+  if (m.paid) {
+    const proof = el('p', 'money__proof');
+    proof.append(icon('i-check'), el('span', '', `${moneyAmount(m, m.paid)} ya pagados a socios en ${m.paidWeeks} semanas`));
+    aside.append(proof);
+  }
+  aside.append(el('p', 'money__pay', `Se paga en ${m.currency} en tu cuenta de LBANK, en los ${m.payDays} días siguientes al cierre.`));
+  card.replaceChildren(main, aside);
+  card.closest('[data-money-sec]').hidden = false;
+  tickMoneyClock(m);
+}
+
+function tickMoneyClock(m) {
+  const box = document.querySelector('[data-money-clock]');
+  if (!box) return;
+  const ms = Math.max(0, m.end - Date.now());
+  // Semana terminada: los resultados definitivos salen el lunes.
+  if (!ms) {
+    box.previousElementSibling.textContent = 'Semana terminada';
+    box.replaceChildren(el('p', 'money__done', 'Resultados el lunes por la mañana. La semana siguiente ya está en juego: cada operación cuenta.'));
+    return;
+  }
+  const parts = [
+    [Math.floor(ms / 86_400_000), 'días'],
+    [Math.floor((ms % 86_400_000) / 3_600_000), 'horas'],
+    [Math.floor((ms % 3_600_000) / 60_000), 'min'],
+    [Math.floor((ms % 60_000) / 1000), 'seg'],
+  ];
+  box.replaceChildren(
+    ...parts.map(([n, label]) => {
+      const d = el('div');
+      d.append(el('b', '', String(n).padStart(2, '0')), el('small', '', label));
+      return d;
+    })
+  );
+}
+
+// Torneo: lo ya pagado, como prueba, bajo el título.
+function renderMoneyProof(m) {
+  const lead = document.querySelector('[data-tp-lead]');
+  if (!lead || !m.paid || document.querySelector('.tp-paid')) return;
+  const p = el('p', 'tp-paid');
+  p.append(icon('i-check'), el('span', '', `${moneyAmount(m, m.paid)} ya pagados a socios en ${m.paidWeeks} semanas · Dinero real en tu cuenta de LBANK`));
+  lead.after(p);
+}
+
+function initMoney(page) {
+  if (!moneyVisible() || !MEMBER_PAGES.includes(page)) return;
+  moneyData().then((m) => {
+    if (!m || !m.pot) return;
+    renderMoneyMenu(m);
+    if (page === 'panel') renderMoneyCard(m);
+    if (page === 'torneos') renderMoneyProof(m);
+    if (!MONEY_SKIP.includes(page)) {
+      // Arriba del todo de la sección, dentro de su cabecera.
+      document.querySelector('main .dash-hero > .container, main .lockgate > .container')?.prepend(moneyStrip(m));
+    }
+    setInterval(() => {
+      renderMoneyMenu(m);
+      tickMoneyClock(m);
+    }, 1000);
+  });
+}
+
 const GATED = applyDepositGate(PAGE);
+initMoney(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
 } else if (PAGE === 'indicadores') initIndicatorsPage();
