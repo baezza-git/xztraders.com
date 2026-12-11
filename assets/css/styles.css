@@ -9995,14 +9995,24 @@ body.modal-open {
   }
 }
 
-/* Los 3 pasos: registro en LBANK o BingX */
+/* Los 3 pasos y el final: registro en LBANK o BingX, los dos con el mismo peso */
 .lp-cta--ex {
   flex-wrap: wrap;
   gap: 12px;
 }
 
+.lp-cta--ex .btn,
+.cta-final .hero__ctas .btn {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 240px;
+  max-width: 300px;
+}
+
 @media (max-width: 600px) {
-  .lp-cta--ex .btn {
+  .lp-cta--ex .btn,
+  .cta-final .hero__ctas .btn {
+    max-width: none;
     width: 100%;
     justify-content: center;
   }
