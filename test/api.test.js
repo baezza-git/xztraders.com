@@ -8,7 +8,6 @@ import { parseUid } from '../src/member.js';
 import { createSession, readBearer, readSession } from '../src/session.js';
 import { networkOf } from '../src/limits.js';
 import { academiaForMembers } from '../src/academia.js';
-import { TOURNAMENT_CONFIG } from '../src/torneo/config.js';
 import { RETO } from '../src/reto.js';
 import { BENEFITS, EXAMPLE_VOLUME, MONTHLY_GOALS, TIERS, buildProfile, goalForVolume, tierForVolume } from '../src/tiers.js';
 
@@ -222,12 +221,10 @@ describe('niveles', () => {
     });
   }
 
-  it('la portada enseña los premios del torneo y del reto como en la configuración', () => {
+  it('la portada enseña los premios del reto como en la configuración y no anuncia el torneo', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const attr = (name) => html.match(new RegExp(`${name}="([^"]+)"`))?.[1];
-    assert.equal(attr('data-tour-prizes'), TOURNAMENT_CONFIG.premios.join(','));
-    assert.equal(Number(attr('data-tour-pot')), TOURNAMENT_CONFIG.premios.reduce((a, b) => a + b, 0));
-    assert.equal(Number(attr('data-tour-min')), TOURNAMENT_CONFIG.volumen_minimo_premio);
+    assert.ok(!/torneo/i.test(html), 'la portada no debe anunciar el torneo (desactivado)');
     assert.equal(Number(attr('data-reto-min')), RETO.minimo);
     assert.equal(Number(attr('data-reto-prize')), RETO.premio);
     assert.equal(Number(attr('data-reto-spots')), RETO.plazas);
