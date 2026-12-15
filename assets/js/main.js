@@ -426,6 +426,10 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // Menú de socio: Inicio, Ventajas, Logros y Bonos. En la barra del móvil,
 // en el centro, el botón para operar en LBANK (en escritorio va arriba a la
 // derecha). El mismo nombre en escritorio y en móvil.
+// Torneo en el área de socios: false lo desactiva (sin pestaña, sin «Gana dinero
+// real» y /socios/torneos/ lleva a Inicio). true lo vuelve a activar tal cual.
+const TOURNAMENT_ON = false;
+
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
   // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés.
@@ -434,7 +438,7 @@ const MEMBER_TABS = [
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
-  { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy' },
+  { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
   { page: 'logros', href: '/socios/logros/', label: 'Logros', icon: 'i-star' },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
@@ -484,8 +488,12 @@ const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
   ['General', ['panel', 'estrategia']],
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
-  [MONEY_GROUP, ['torneos', 'beneficios']],
-  ['Tu progreso', ['ranking', 'logros']],
+  ...(TOURNAMENT_ON
+    ? [
+        [MONEY_GROUP, ['torneos', 'beneficios']],
+        ['Tu progreso', ['ranking', 'logros']],
+      ]
+    : [['Ganar', ['ranking', 'logros', 'beneficios']]]),
   ['Tu nivel', ['ventajas', 'indicadores']],
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['academia', 'reto10k']],
@@ -624,11 +632,15 @@ function buildSide(page) {
 /* Móvil y tableta: abajo, 5 botones grandes (Inicio, Logros, Operar,
    Gráfico y Menú). «Menú» abre un panel desde abajo con todas las secciones
    por grupos, como el menú lateral del escritorio, y el UID, el nivel y Salir. */
-const MOBILE_BAR = ['panel', 'torneos', 'trade', 'tradingview', 'menu'];
+const MOBILE_BAR = ['panel', TOURNAMENT_ON ? 'torneos' : 'logros', 'trade', 'tradingview', 'menu'];
 // En el panel, de tres en tres para que se vea ordenado.
 const MOBILE_GROUPS = [
-  [MONEY_GROUP, ['torneos', 'beneficios']],
-  ['Tu progreso', ['ranking', 'logros', 'ventajas']],
+  ...(TOURNAMENT_ON
+    ? [
+        [MONEY_GROUP, ['torneos', 'beneficios']],
+        ['Tu progreso', ['ranking', 'logros', 'ventajas']],
+      ]
+    : [['Ganar', ['ranking', 'logros', 'beneficios', 'ventajas']]]),
   ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'ema', 'indicadores']],
   ['Mercado', ['ballenas', 'noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
@@ -852,7 +864,7 @@ function initMemberNav() {
     const nav = el('nav', className);
     nav.setAttribute('aria-label', 'Área de socios');
     for (const tab of MEMBER_TABS) {
-      if (tab.trade && className === 'tabs') continue;
+      if (tab.off || (tab.trade && className === 'tabs')) continue;
       const a = el('a', `${className}__link${tab.trade ? ` ${className}__link--trade` : ''}`);
       a.href = tab.trade ? LINKS.trade : tab.href;
       if (tab.trade) {
@@ -5691,7 +5703,7 @@ const MONEY_TTL = 5 * 60_000;
 const MONEY_SKIP = ['torneos', 'panel'];
 
 function moneyVisible() {
-  return Boolean(session.get()) && sessionExchange() !== 'bingx';
+  return TOURNAMENT_ON && Boolean(session.get()) && sessionExchange() !== 'bingx';
 }
 
 // Resumen del torneo para la publicidad (se guarda 5 minutos en la pestaña).
@@ -5888,7 +5900,8 @@ else if (PAGE === 'ventajas') {
 } else {
   initSessionNav();
   initLogin();
-  if (PAGE === 'torneos' && !GATED) initTournaments();
+  if (PAGE === 'torneos' && !TOURNAMENT_ON) window.location.replace('/socios/');
+  else if (PAGE === 'torneos' && !GATED) initTournaments();
   if (PAGE === 'liquidaciones' && !GATED) {
     initHeatmap();
     initLiquidations();
