@@ -8,7 +8,6 @@ import { parseUid } from '../src/member.js';
 import { createSession, readBearer, readSession } from '../src/session.js';
 import { networkOf } from '../src/limits.js';
 import { academiaForMembers } from '../src/academia.js';
-import { RETO } from '../src/reto.js';
 import { BENEFITS, EXAMPLE_VOLUME, MONTHLY_GOALS, TIERS, buildProfile, goalForVolume, tierForVolume } from '../src/tiers.js';
 
 const ENV = {
@@ -217,18 +216,14 @@ describe('niveles', () => {
       assert.deepEqual(tiers, TIERS.map(({ id, min }) => ({ id, min })));
       const goals = [...html.matchAll(/data-goal="([a-z0-9-]+)" data-min="(\d+)" data-prize="(\d+)"/g)].map((m) => ({ id: m[1], min: Number(m[2]), prize: Number(m[3]) }));
       // La portada (de venta) enseña los premios del mes; Ventajas, no (en el panel los pinta main.js).
-      assert.deepEqual(goals, page === 'index.html' ? MONTHLY_GOALS.map(({ id, min, prize }) => ({ id, min, prize })) : []);
+      // Ni la portada ni Ventajas enseñan los premios del mes (desactivados en la web).
+      assert.deepEqual(goals, []);
     });
   }
 
-  it('la portada enseña los premios del reto como en la configuración y no anuncia el torneo', () => {
+  it('la portada no anuncia premios, torneo ni reto', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const attr = (name) => html.match(new RegExp(`${name}="([^"]+)"`))?.[1];
-    assert.ok(!/torneo/i.test(html), 'la portada no debe anunciar el torneo (desactivado)');
-    assert.equal(Number(attr('data-reto-min')), RETO.minimo);
-    assert.equal(Number(attr('data-reto-prize')), RETO.premio);
-    assert.equal(Number(attr('data-reto-spots')), RETO.plazas);
-    assert.equal(Number(attr('data-month-max')), MONTHLY_GOALS.at(-1).prize);
+    assert.ok(!/torneo|premio|reto 7|data-reto-|data-month-max/i.test(html), 'la portada no debe anunciar premios (desactivados)');
   });
 
   it('panel: nivel por volumen acumulado', () => {

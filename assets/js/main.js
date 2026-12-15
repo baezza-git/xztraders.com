@@ -1187,7 +1187,7 @@ function lbankOnlyBox(page) {
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `${page === 'torneos' ? 'El torneo es' : 'El ranking es'} solo para socios de LBANK`),
-    el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes los indicadores de tu nivel, el gráfico con señales y la academia. Los premios en USDT, el torneo semanal y el reto de 7 días son para quien opera en LBANK con el enlace de XZ TRADERS.')
+    el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes la estrategia, los indicadores de tu nivel, las señales, las herramientas de mercado y la academia. El ranking es para quien opera en LBANK con el enlace de XZ TRADERS.')
   );
   const actions = el('div', 'lockbox__actions');
   actions.append(linkButton('Registrarme en LBANK', LINKS.lbank, true));
