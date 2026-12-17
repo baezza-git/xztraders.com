@@ -5453,7 +5453,7 @@ svg {
 
 @media (min-width: 1021px) {
   body.has-side {
-    --side-w: 252px;
+    --side-w: 232px;
   }
 
   .side {
@@ -5462,9 +5462,9 @@ svg {
     z-index: 60;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 8px;
     width: var(--side-w);
-    padding: 20px 14px 14px;
+    padding: 14px 10px 10px;
     border-right: 1px solid var(--border);
     background: #060609;
     overflow-y: auto;
@@ -5475,7 +5475,7 @@ svg {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 10px 12px;
+    padding: 2px 10px 6px;
   }
 
   .side__mark {
@@ -5503,14 +5503,14 @@ svg {
 
   .side__nav {
     display: grid;
-    gap: 2px;
   }
 
   .side__group {
-    margin: 14px 10px 6px;
+    margin: 8px 10px 2px;
     color: var(--text-3);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.3;
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
@@ -5522,19 +5522,20 @@ svg {
   .side__link {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 9px 12px;
+    gap: 10px;
+    padding: 4px 10px;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 8px;
     color: var(--text-2);
-    font-size: 14.5px;
+    font-size: 13.5px;
     font-weight: 500;
+    line-height: 1.3;
     transition: color 0.15s, background-color 0.15s, border-color 0.15s;
   }
 
   .side__link svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     flex: none;
   }
 
@@ -5569,12 +5570,12 @@ svg {
     align-items: center;
     gap: 12px;
     margin-top: auto;
-    padding: 12px 14px;
+    padding: 7px 12px;
     border: 1px solid rgba(245, 210, 122, 0.35);
-    border-radius: 12px;
+    border-radius: 10px;
     background: linear-gradient(135deg, rgba(240, 185, 58, 0.16), rgba(240, 185, 58, 0.04));
     color: #f5d27a;
-    font-size: 14.5px;
+    font-size: 13.5px;
     font-weight: 700;
     transition: border-color 0.15s, transform 0.15s;
   }
@@ -5592,12 +5593,13 @@ svg {
 
   .side__trade span {
     display: grid;
-    gap: 2px;
+    gap: 0;
+    line-height: 1.3;
   }
 
   .side__trade small {
     color: var(--text-3);
-    font-size: 11.5px;
+    font-size: 10.5px;
     font-weight: 500;
   }
 
@@ -5605,7 +5607,7 @@ svg {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 8px 2px;
+    padding: 8px 6px 0;
     border-top: 1px solid var(--border);
   }
 
@@ -5613,8 +5615,8 @@ svg {
     display: grid;
     flex: none;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     border: 1px solid var(--border-strong);
     border-radius: 50%;
     color: var(--text-2);
@@ -5668,6 +5670,35 @@ svg {
   .side__icon svg {
     width: 17px;
     height: 17px;
+  }
+
+  /* Pantallas bajas (portátiles): aún más juntas para que quepan todas las opciones */
+  @media (max-height: 820px) {
+    .side {
+      gap: 6px;
+      padding-top: 10px;
+    }
+
+    .side__brand {
+      padding-bottom: 2px;
+    }
+
+    .side__group {
+      margin: 6px 10px 1px;
+    }
+
+    .side__link {
+      padding: 2px 10px;
+      font-size: 13px;
+    }
+
+    .side__trade {
+      padding: 7px 12px;
+    }
+
+    .side__trade small {
+      display: none;
+    }
   }
 
   /* Barra de arriba: solo el título de la página y los botones */
