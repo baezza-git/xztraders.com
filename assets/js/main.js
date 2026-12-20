@@ -486,7 +486,8 @@ function fitMemberNav() {
 // página. En móvil y tableta sigue la barra de abajo.
 const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
-  ['General', ['panel', 'estrategia']],
+  // Academia justo debajo de Mi Estrategia.
+  ['General', ['panel', 'estrategia', 'academia']],
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
   ...(TOURNAMENT_ON
     ? [
@@ -496,7 +497,7 @@ const SIDE_GROUPS = [
     : [['Ganar', ['ranking', 'logros', 'beneficios']]]),
   ['Tu nivel', ['ventajas', 'indicadores']],
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
-  ['Aprender', ['academia', 'reto10k']],
+  ['Aprender', ['reto10k']],
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
