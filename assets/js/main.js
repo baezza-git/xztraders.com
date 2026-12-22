@@ -496,7 +496,8 @@ const SIDE_GROUPS = [
       ]
     : [['Ganar', ['ranking', 'logros', 'beneficios']]]),
   ['Tu nivel', ['ventajas', 'indicadores']],
-  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  // EMA 200 fuera del menú (la página /socios/ema/ sigue existiendo).
+  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['reto10k']],
 ];
 const PAGE_META = {
@@ -642,7 +643,7 @@ const MOBILE_GROUPS = [
         ['Tu progreso', ['ranking', 'logros', 'ventajas']],
       ]
     : [['Ganar', ['ranking', 'logros', 'beneficios', 'ventajas']]]),
-  ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'ema', 'indicadores']],
+  ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'indicadores']],
   ['Mercado', ['ballenas', 'noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
 
