@@ -563,8 +563,13 @@ function buildSide(page) {
   brand.href = PANEL_URL;
   const mark = icon('logo-mark');
   mark.setAttribute('class', 'side__mark');
+  // El logo en su cuadrado, como la marca de una app.
+  const tile = el('span', 'side__tile');
+  tile.append(mark);
   // Marca de agua para los streams: «xztraders.com» en el sitio del logo.
-  brand.append(mark, el('span', 'side__name side__name--site', 'xztraders.com'));
+  const name = el('span', 'side__name side__name--site', 'xztraders.com');
+  name.append(el('small', '', 'Área de socios'));
+  brand.append(tile, name);
 
   const nav = el('nav', 'side__nav');
   for (const [title, pages] of SIDE_GROUPS) {
@@ -593,9 +598,11 @@ function buildSide(page) {
   trade.href = LINKS.trade;
   trade.target = '_blank';
   trade.rel = 'noopener';
-  const tradeText = el('span', '', TRADE_LABEL);
-  tradeText.append(el('small', '', moneyVisible() ? 'Cada operación suma para el torneo' : 'Cada operación sube tu nivel'));
-  trade.append(icon('i-arrow-up'), tradeText);
+  // En una línea, como una tarjeta «Go Pro»; la explicación, al pasar el ratón.
+  trade.title = moneyVisible() ? 'Cada operación suma para el torneo' : 'Cada operación sube tu nivel';
+  const tradeGo = icon('i-arrow-up');
+  tradeGo.setAttribute('class', 'side__trade-go');
+  trade.append(icon('i-sparkles'), el('span', 'side__trade-label', TRADE_LABEL), tradeGo);
 
   // Tarjeta del dinero en juego esta semana (initMoney la rellena).
   const prize = el('a', 'side__prize');
@@ -623,8 +630,8 @@ function buildSide(page) {
   out.setAttribute('aria-label', 'Salir');
   out.title = 'Salir';
   out.append(icon('i-logout'));
-  const avatar = el('span', 'side__avatar');
-  avatar.append(icon('i-user'));
+  // Iniciales del UID en el círculo (las mismas letras que ya enseña el UID tapado).
+  const avatar = el('span', 'side__avatar', String(sessionData()?.uid || '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'XZ');
   user.append(avatar, who, eye, out);
 
   side.append(brand, nav, ...(moneyVisible() ? [prize] : []), trade, user);
