@@ -1569,25 +1569,6 @@ function niceMax(v) {
   return { max: m * p, steps };
 }
 
-function renderSpark(svg, values) {
-  const w = 240;
-  const h = 64;
-  let acc = 0;
-  const cum = values.map((x) => (acc += x || 0));
-  const max = Math.max(acc, 1);
-  const pts = cum.map((y, i) => [cum.length > 1 ? (i / (cum.length - 1)) * w : w, h - 4 - (y / max) * (h - 8)]);
-  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const grad = svgEl('linearGradient', { id: 'spark-grad', x1: 0, y1: 0, x2: 0, y2: 1 });
-  grad.append(svgEl('stop', { offset: 0, 'stop-color': '#8b7bff', 'stop-opacity': 0.35 }), svgEl('stop', { offset: 1, 'stop-color': '#8b7bff', 'stop-opacity': 0 }));
-  const defs = svgEl('defs');
-  defs.append(grad);
-  svg.replaceChildren(
-    defs,
-    svgEl('path', { d: `${line} L${w} ${h} L0 ${h} Z`, fill: 'url(#spark-grad)' }),
-    svgEl('path', { d: line, class: 'stat-hero__line' })
-  );
-}
-
 // Volumen de cada día del mes: el eje X es el mes entero y la línea llega hasta hoy.
 function renderDailyChart(svg, days, elapsed, monthStart) {
   const W = 640;
@@ -1637,6 +1618,47 @@ function renderDailyChart(svg, days, elapsed, monthStart) {
   svg.replaceChildren(...nodes);
 }
 
+// Volumen por semana del mes, de 7 en 7 días (1–7, 8–14, …), en barras.
+function renderWeekChart(svg, days, elapsed, monthStart) {
+  const W = 480;
+  const H = 260;
+  const L = 52;
+  const R = 8;
+  const T = 12;
+  const B = 30;
+  const weeks = [];
+  for (let d = 0; d < days.length; d += 7) {
+    weeks.push({ from: d + 1, to: Math.min(d + 7, days.length), v: days.slice(d, Math.min(d + 7, elapsed)).reduce((a, b) => a + (b || 0), 0), future: d >= elapsed });
+  }
+  const { max, steps } = niceMax(Math.max(...weeks.map((w) => w.v), 0));
+  const y = (v) => T + (1 - v / max) * (H - T - B);
+  const slot = (W - L - R) / weeks.length;
+  const nodes = [];
+  for (let k = 0; k <= steps; k++) {
+    const v = (max / steps) * k;
+    nodes.push(svgEl('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'chart-card__grid' }));
+    const t = svgEl('text', { x: L - 10, y: y(v) + 4, class: 'chart-card__axis', 'text-anchor': 'end' });
+    t.textContent = v ? formatCompact(v) : '0';
+    nodes.push(t);
+  }
+  weeks.forEach((w, i) => {
+    const bw = Math.min(46, slot * 0.6);
+    const x = L + slot * i + (slot - bw) / 2;
+    const top = y(w.v);
+    if (w.v > 0) {
+      const bar = svgEl('rect', { x, y: top, width: bw, height: Math.max(y(0) - top, 1), rx: 4, class: `chart-card__bar${i === weeks.length - 1 || weeks[i + 1]?.future ? ' is-now' : ''}` });
+      const tip = svgEl('title');
+      tip.textContent = `${w.from}–${w.to} de ${MONTHS[lbankDate(monthStart).getUTCMonth()]}: ${formatUsdt(w.v)}`;
+      bar.append(tip);
+      nodes.push(bar);
+    }
+    const t = svgEl('text', { x: x + bw / 2, y: H - 9, class: 'chart-card__axis', 'text-anchor': 'middle' });
+    t.textContent = `${w.from}–${w.to}`;
+    nodes.push(t);
+  });
+  svg.replaceChildren(...nodes);
+}
+
 function renderStats(profile) {
   const sec = document.querySelector('[data-stats-sec]');
   const v = profile.volume;
@@ -1646,28 +1668,27 @@ function renderStats(profile) {
   const elapsed = Math.max(1, Math.min(days.length, Math.floor((ref - v.monthStart) / DAY) + 1));
   const upto = days.slice(0, elapsed);
 
-  setText('[data-stat-month]', formatVol(v.month || 0));
-  setText('[data-stat-prev]', `Mes pasado: ${formatVol(v.previousMonth || 0)}`);
-  setText('[data-stat-day]', `Día ${elapsed} de ${days.length}`);
-  renderSpark(sec.querySelector('[data-stat-spark]'), upto);
+  // Fecha de hoy en la cabecera: «martes, 22 de diciembre de 2026».
+  setText('[data-today]', new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase()));
 
+  setText('[data-kpi-month]', formatVol(v.month || 0));
+  setText('[data-kpi-month-note]', `Mes pasado: ${formatVol(v.previousMonth || 0)}`);
   setText('[data-kpi-week]', formatVol(v.week || 0));
   setText('[data-kpi-total]', formatVol(v.lifetime || 0));
   if (profile.since) {
     const d = lbankDate(profile.since);
     setText('[data-kpi-total-note]', `Desde ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`);
   }
-  setText('[data-kpi-tier]', profile.tier.name);
-  setText('[data-kpi-tier-note]', profile.next ? `${profile.progress} % hacia ${profile.next.name}` : 'El nivel más alto');
-  setText('[data-kpi-days]', String(upto.filter((x) => x > 0).length));
+  const active = upto.filter((x) => x > 0).length;
+  setText('[data-kpi-days]', String(active));
   setText('[data-kpi-days-note]', `de ${elapsed} ${elapsed === 1 ? 'día' : 'días'} este mes`);
 
   renderDailyChart(sec.querySelector('[data-stat-chart]'), days, elapsed, v.monthStart);
+  renderWeekChart(sec.querySelector('[data-stat-weeks]'), days, elapsed, v.monthStart);
 
   // Objetivos del mes: solo socios de LBANK (BingX no tiene premios).
   const goals = profile.prizes === false ? [] : profile.goals?.items || [];
   sec.querySelector('[data-stat-goals-card]').hidden = !goals.length;
-  sec.querySelector('.stats__row').classList.toggle('is-single', !goals.length);
   sec.querySelector('[data-stat-goals]').replaceChildren(
     ...goals.map((g) => {
       const pct = Math.min(100, Math.floor(((v.month || 0) / g.min) * 100));
@@ -1675,13 +1696,34 @@ function renderStats(profile) {
       const top = el('div', 'mgoal__top');
       const name = el('span', 'mgoal__name');
       if (g.reached) name.append(icon('i-check'));
-      name.append(el('span', '', `${g.name} de volumen`));
+      name.append(el('span', '', g.name));
       top.append(name, el('span', 'mgoal__pct', g.reached ? `+${formatNumber(g.prize)} USDT` : `${pct} %`));
       const bar = el('div', 'mgoal__bar');
       const fill = el('i');
       fill.style.width = `${pct}%`;
       bar.append(fill);
       li.append(top, bar);
+      return li;
+    })
+  );
+
+  // Resumen de la cuenta, en filas: etiqueta a la izquierda y dato a la derecha.
+  const rows = [];
+  if (profile.since) {
+    const d = lbankDate(profile.since);
+    rows.push(['i-calendar', 'Socio desde', `${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`]);
+  }
+  rows.push(['i-card', 'Exchange', profile.exchangeName || EXCHANGE_NAME]);
+  const depositOk = profile.deposit?.ok !== false;
+  rows.push(['i-shield', 'Depósito mínimo', depositOk ? 'Hecho' : 'Pendiente', depositOk ? 'is-ok' : 'is-wait']);
+  if (goals.length) rows.push(['i-trophy', 'Objetivos del mes', `${goals.filter((g) => g.reached).length} de ${goals.length}`]);
+  rows.push(['i-rank', 'Siguiente nivel', profile.next ? `${profile.next.name} · ${profile.progress} %` : 'Nivel máximo']);
+  sec.querySelector('[data-stat-summary]').replaceChildren(
+    ...rows.map(([ic, label, value, pill]) => {
+      const li = el('li', 'summary__row');
+      const name = el('span', 'summary__label');
+      name.append(icon(ic), el('span', '', label));
+      li.append(name, el(pill ? 'span' : 'strong', pill ? `summary__pill ${pill}` : 'summary__value', value));
       return li;
     })
   );

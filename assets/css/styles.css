@@ -13311,20 +13311,56 @@ a.news__title:hover {
 }
 
 /* ==========================================================================
-   Inicio: resumen de la actividad al estilo de un panel de control
-   (main.js, renderStats). Fondo negro, tarjetas con borde fino y acentos
-   en el violeta de XZ.
+   Inicio con aspecto de panel de control (main.js, renderStats): tarjetas
+   planas con borde fino sobre el negro de XZ, sin brillos ni degradados.
    ========================================================================== */
+.page-head {
+  padding: calc(var(--nav-h) + 28px) 0 6px;
+}
+
+.page-head__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-head__title {
+  font-size: clamp(1.75rem, 3vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.page-head__sub {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.page-head__date {
+  color: var(--text-3);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+/* El Inicio ya tiene su cabecera: sin el hueco de arriba de las secciones */
+body[data-page="panel"] .page-head + .dash-sec,
+body[data-page="panel"] .page-head + section {
+  padding-top: 20px;
+}
+
 .stats__grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 .pcard {
-  padding: 20px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #0d0d13, #08080c);
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid #1e1e24;
+  border-radius: 14px;
+  background: #0c0c10;
 }
 
 .pcard__head {
@@ -13332,159 +13368,51 @@ a.news__title:hover {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .pcard__title {
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 .pcard__sub {
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
-/* Volumen del mes: la cifra grande con su línea */
-.stat-hero {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
-  align-items: center;
-  gap: 24px;
-  padding: 26px 28px;
-  border: 1px solid rgba(139, 123, 255, 0.42);
-  border-radius: 18px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgba(124, 108, 255, 0.16), transparent 55%),
-    linear-gradient(180deg, #0e0d16, #08080c);
-  box-shadow: 0 0 0 1px rgba(139, 123, 255, 0.08) inset, 0 24px 60px -36px rgba(124, 108, 255, 0.6);
-  overflow: hidden;
+.pcard__more {
+  font-size: 13px;
+  white-space: nowrap;
 }
 
-.stat-hero__label {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.stat-hero__value {
-  margin-top: 8px;
-  background: linear-gradient(100deg, #e4e2ff 0%, var(--violet-hi) 35%, var(--violet) 70%, #5b8cff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-size: clamp(2.2rem, 4.2vw, 3.3rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-hero__vs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  color: var(--text-2);
-  font-size: 13.5px;
-}
-
-.stat-pill {
-  padding: 2px 9px;
-  border: 1px solid var(--violet-line);
-  border-radius: 999px;
-  background: rgba(139, 123, 255, 0.12);
-  color: var(--violet-hi);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.stat-hero__spark {
-  width: 100%;
-  height: 72px;
-}
-
-.stat-hero__line {
-  fill: none;
-  stroke: var(--violet-hi);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-/* Cuatro cifras clave, cada una con su color */
+/* Cuatro cifras clave */
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .kpi {
-  --kpi: var(--violet);
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 4px 12px;
-  padding: 18px 18px 16px 32px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #0d0d13, #08080c);
-}
-
-.kpi::before {
-  content: "";
-  position: absolute;
-  top: 18px;
-  bottom: 18px;
-  left: 16px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--kpi);
-  box-shadow: 0 0 12px var(--kpi);
-}
-
-.kpi--sky {
-  --kpi: #3fb6ff;
-}
-
-.kpi--green {
-  --kpi: var(--up);
-}
-
-.kpi--gold {
-  --kpi: #f0b93a;
+  gap: 18px 12px;
+  padding: 22px 24px 20px;
+  border: 1px solid #1e1e24;
+  border-radius: 14px;
+  background: #0c0c10;
 }
 
 .kpi__label {
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-
-.kpi__value {
-  margin-top: 4px;
-  overflow: hidden;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .kpi__icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--kpi) 16%, transparent);
-  color: var(--kpi);
+  color: var(--text-3);
 }
 
 .kpi__icon svg {
@@ -13492,21 +13420,30 @@ a.news__title:hover {
   height: 17px;
 }
 
+.kpi__value {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .kpi__note {
   grid-column: 1 / -1;
+  margin-top: -10px;
   color: var(--text-3);
   font-size: 12px;
 }
 
-/* Volumen diario y objetivos del mes */
+/* Gráficos: área (volumen diario) y barras (por semana) */
 .stats__row {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 14px;
-}
-
-.stats__row.is-single {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
 }
 
 .chart-card__svg {
@@ -13523,19 +13460,19 @@ a.news__title:hover {
 .chart-card__axis {
   fill: var(--text-3);
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .chart-card__line {
   fill: none;
-  stroke: var(--violet-hi);
+  stroke: var(--violet);
   stroke-width: 2.2;
   stroke-linejoin: round;
 }
 
 .chart-card__dot {
   fill: var(--violet-hi);
-  stroke: #08080c;
+  stroke: #0c0c10;
   stroke-width: 3;
 }
 
@@ -13547,9 +13484,152 @@ a.news__title:hover {
   fill: rgba(255, 255, 255, 0.04);
 }
 
+.chart-card__bar {
+  fill: #22c98a;
+}
+
+.chart-card__bar.is-now {
+  fill: var(--violet);
+}
+
+.chart-card__bar:hover {
+  opacity: 0.85;
+}
+
+/* Fila de tres: nivel, tarjeta y resumen */
+.stats__trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.levelbox.dash-hero__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.levelbox .dash-hero__badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.levelbox .medal--lg {
+  width: 52px;
+  height: 52px;
+}
+
+.levelbox__title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.levelbox .lead {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.levelbox .hero-level {
+  width: 100%;
+}
+
+.levelbox .hero-level p {
+  font-size: 12.5px;
+}
+
+.levelbox .dash-hero__actions {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.levelbox .dash-hero__fine {
+  font-size: 12px;
+}
+
+.cardbox.dash-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  order: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.cardbox > .pcard__head {
+  order: -1;
+  align-self: stretch;
+}
+
+.cardbox .vip__scene {
+  width: 100%;
+  max-width: 340px;
+  padding-block: 4px 10px;
+}
+
+.summary {
+  display: grid;
+}
+
+.summary__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #1a1a1f;
+  font-size: 14px;
+}
+
+.summary__row:last-child {
+  border-bottom: 0;
+}
+
+.summary__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+
+.summary__label svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+
+.summary__value {
+  font-weight: 650;
+  text-align: right;
+}
+
+.summary__pill {
+  padding: 2px 10px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.summary__pill.is-ok {
+  border-color: rgba(34, 201, 138, 0.45);
+  color: #4fe0a6;
+}
+
+.summary__pill.is-wait {
+  border-color: rgba(240, 185, 58, 0.45);
+  color: #f5c75a;
+}
+
+/* Objetivos del mes */
 .mgoals {
   display: grid;
-  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 18px 24px;
 }
 
 .mgoal__top {
@@ -13576,6 +13656,7 @@ a.news__title:hover {
 .mgoal__pct {
   color: var(--text-2);
   font-size: 13px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -13596,11 +13677,26 @@ a.news__title:hover {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--violet), var(--violet-hi));
+  background: var(--violet);
 }
 
 .mgoal.is-reached .mgoal__bar i {
-  background: linear-gradient(90deg, #17a673, var(--up));
+  background: var(--up);
+}
+
+/* Tus herramientas, dentro de su tarjeta */
+.pcard .tool-rows {
+  gap: 10px;
+}
+
+@media (max-width: 1200px) {
+  .stats__trio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats__trio > :last-child {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 1020px) {
@@ -13613,33 +13709,36 @@ a.news__title:hover {
   }
 }
 
-@media (max-width: 560px) {
-  .stat-hero {
+@media (max-width: 760px) {
+  .page-head {
+    padding-top: calc(var(--nav-h) + 20px);
+  }
+
+  .page-head__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .stats__trio {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    padding: 22px 20px;
   }
+}
 
-  .stat-hero__spark {
-    height: 56px;
-  }
-
+@media (max-width: 560px) {
   .kpi {
-    padding: 16px 14px 14px 26px;
-  }
-
-  .kpi::before {
-    left: 12px;
-  }
-
-  .kpi__icon {
-    display: none;
+    padding: 16px;
+    gap: 12px 10px;
   }
 
   .kpi__value {
-    font-size: 16.5px;
+    font-size: 18px;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  .kpi__note {
+    margin-top: -6px;
   }
 
   .pcard {
@@ -13648,7 +13747,7 @@ a.news__title:hover {
 
   /* El gráfico se encoge con la pantalla: letra más grande en sus unidades para que se lea */
   .chart-card__axis {
-    font-size: 20px;
+    font-size: 21px;
   }
 
   .chart-card__line {
@@ -13669,8 +13768,8 @@ a.news__title:hover {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    width: min(320px, 28vw);
-    margin: 0 auto 0 28px;
+    width: min(260px, 24vw);
+    margin: 0 12px 0 auto;
     padding: 8px 10px 8px 12px;
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 10px;
@@ -13699,11 +13798,31 @@ a.news__title:hover {
     text-align: left;
   }
 
-  /* Menú lateral: la opción activa en violeta, como en un panel de control */
+  /* Menú lateral al estilo de un panel de control: títulos de grupo en
+     minúsculas y la opción activa en gris, con el icono en violeta */
+  .side__group {
+    color: var(--text-3);
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
   .side__link[aria-current="page"] {
-    color: var(--violet-hi);
-    border-color: rgba(139, 123, 255, 0.28);
-    background: linear-gradient(90deg, rgba(124, 108, 255, 0.22), rgba(124, 108, 255, 0.08));
+    color: var(--text);
+    border-color: transparent;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Barra de arriba: solo el nombre de la página, en pequeño (el título grande va en el contenido) */
+  body.has-side .nav__title strong {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  body.has-side .nav__title span {
+    display: none;
   }
 }
 
