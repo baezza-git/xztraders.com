@@ -6201,6 +6201,178 @@ function initMoney(page) {
   });
 }
 
+/* ==========================================================================
+   Chat de ayuda de la portada: botón flotante abajo a la derecha que abre una
+   conversación con preguntas para elegir. Las respuestas son las del FAQ de la
+   página (se leen de #faq, así que cambiar el FAQ cambia el chat), más «¿Cómo
+   empiezo?» y «Hablar con una persona» (Telegram de Soporte).
+   ========================================================================== */
+function headsetIcon() {
+  const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  const g = svgEl('g', { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  g.append(
+    svgEl('path', { d: 'M4 15v-3a8 8 0 0 1 16 0v3' }),
+    svgEl('path', { d: 'M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5Z', fill: 'currentColor' }),
+    svgEl('path', { d: 'M20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5Z', fill: 'currentColor' }),
+    svgEl('path', { d: 'M18.5 20c0 1.2-2.2 2-5.5 2' })
+  );
+  svg.append(g);
+  return svg;
+}
+
+function initHelpChat() {
+  const faq = [...document.querySelectorAll('#faq .faq details')].map((d) => ({
+    q: d.querySelector('summary')?.textContent.trim() || '',
+    a: () => [...d.querySelectorAll(':scope > p')].map((p) => p.cloneNode(true)),
+  })).filter((t) => t.q);
+
+  const linkBtn = (label, href, { primary = false, external = true, attrs = {} } = {}) => {
+    const a = el('a', `hchat__act${primary ? ' is-primary' : ''}`, label);
+    a.href = href;
+    if (external) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    }
+    for (const [k, v] of Object.entries(attrs)) a.setAttribute(k, v);
+    return a;
+  };
+  const START = {
+    q: '¿Cómo empiezo?',
+    a: () => {
+      const ol = el('ol', 'hchat__steps');
+      ol.append(
+        el('li', '', 'Regístrate en LBANK o BingX con nuestro enlace.'),
+        el('li', '', 'Deposita 100 USDT o USDC en tu cuenta: siguen siendo tuyos.'),
+        el('li', '', 'Entra con tu UID y se desbloquea todo.')
+      );
+      return [el('p', '', 'Son 3 pasos:'), ol];
+    },
+    actions: () => [
+      linkBtn('Registrarme en LBANK', LINKS.lbank, { primary: true }),
+      linkBtn('Registrarme en BingX', LINKS.bingx, { primary: true }),
+      linkBtn('Ya soy socio: entrar con mi UID', '#entrar', { external: false, attrs: { 'data-open-login': '' } }),
+    ],
+  };
+  const HUMAN = {
+    q: 'Hablar con una persona',
+    a: () => [el('p', '', 'Escríbenos por Telegram y te respondemos lo antes posible.')],
+    actions: () => [linkBtn('Abrir Telegram de Soporte', LINKS.contact, { primary: true })],
+  };
+  const topics = [START, ...faq, HUMAN];
+
+  // Botón flotante
+  const fab = el('button', 'hchat-fab');
+  fab.type = 'button';
+  fab.setAttribute('aria-label', 'Abrir el chat de ayuda');
+  fab.setAttribute('aria-expanded', 'false');
+  fab.append(headsetIcon());
+
+  // Ventana del chat
+  const box = el('section', 'hchat');
+  box.hidden = true;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', 'Chat de ayuda de XZ TRADERS');
+  const head = el('header', 'hchat__head');
+  const avatar = el('span', 'hchat__avatar');
+  avatar.append(headsetIcon());
+  const who = el('div', 'hchat__who');
+  who.append(el('strong', '', 'Soporte XZ TRADERS'), el('span', '', 'Respuestas al momento'));
+  const close = el('button', 'hchat__close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Cerrar el chat');
+  close.append(icon('i-close'));
+  head.append(avatar, who, close);
+  const log = el('div', 'hchat__log');
+  log.setAttribute('aria-live', 'polite');
+  box.append(head, log);
+
+  const scroll = () => (log.scrollTop = log.scrollHeight);
+  const bubble = (from, nodes) => {
+    const b = el('div', `hchat__msg hchat__msg--${from}`);
+    b.append(...nodes);
+    log.append(b);
+    scroll();
+    return b;
+  };
+  // Preguntas para elegir (todas, o solo «Otra pregunta» y «Hablar con una persona»).
+  const choices = (list) => {
+    const wrap = el('div', 'hchat__choices');
+    for (const t of list) {
+      const c = el('button', 'hchat__choice', t.q);
+      c.type = 'button';
+      c.addEventListener('click', () => ask(t));
+      wrap.append(c);
+    }
+    log.append(wrap);
+    scroll();
+  };
+  const menuChoice = { q: 'Ver otras preguntas' };
+  const ask = (t) => {
+    log.querySelectorAll('.hchat__choices').forEach((n) => n.remove());
+    if (t === menuChoice) {
+      bubble('me', [document.createTextNode('Ver otras preguntas')]);
+      return reply(() => {
+        bubble('bot', [el('p', '', '¿Qué más quieres saber?')]);
+        choices(topics);
+      });
+    }
+    bubble('me', [document.createTextNode(t.q)]);
+    reply(() => {
+      const b = bubble('bot', t.a());
+      const acts = t.actions?.();
+      if (acts?.length) {
+        const row = el('div', 'hchat__acts');
+        row.append(...acts);
+        b.append(row);
+      }
+      scroll();
+      choices(t === HUMAN ? [menuChoice] : [menuChoice, HUMAN]);
+    });
+  };
+  // «Escribiendo…» un momento antes de cada respuesta.
+  const reply = (fn) => {
+    const typing = bubble('bot', [el('span', 'hchat__dots', '')]);
+    typing.classList.add('is-typing');
+    setTimeout(() => {
+      typing.remove();
+      fn();
+    }, 550);
+  };
+
+  let started = false;
+  const open = () => {
+    box.hidden = false;
+    fab.setAttribute('aria-expanded', 'true');
+    fab.classList.add('is-open');
+    if (!started) {
+      started = true;
+      bubble('bot', [el('p', '', '¡Hola! 👋 Soy el asistente de XZ TRADERS.'), el('p', '', 'Elige tu duda y te respondo al momento.')]);
+      choices(topics);
+      // La primera vez, desde arriba: que se lea el saludo.
+      log.style.scrollBehavior = 'auto';
+      log.scrollTop = 0;
+      log.style.scrollBehavior = '';
+    }
+    close.focus({ preventScroll: true });
+  };
+  const shut = () => {
+    box.hidden = true;
+    fab.setAttribute('aria-expanded', 'false');
+    fab.classList.remove('is-open');
+    fab.focus({ preventScroll: true });
+  };
+  fab.addEventListener('click', () => (box.hidden ? open() : shut()));
+  close.addEventListener('click', shut);
+  // Al abrir el acceso de socios desde el chat, el chat se cierra.
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-login]')) shut();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !box.hidden) shut();
+  });
+  document.body.append(box, fab);
+}
+
 const GATED = applyDepositGate(PAGE);
 initMoney(PAGE);
 if (PAGE === 'panel') {
@@ -6212,6 +6384,7 @@ else if (PAGE === 'ventajas') {
 } else {
   initSessionNav();
   initLogin();
+  if (PAGE === 'inicio') initHelpChat();
   if (PAGE === 'torneos' && !TOURNAMENT_ON) window.location.replace('/socios/');
   else if (PAGE === 'torneos' && !GATED) initTournaments();
   if (PAGE === 'liquidaciones' && !GATED) {
