@@ -14622,3 +14622,224 @@ body[data-page="panel"] .page-head + section {
     bottom: -320px;
   }
 }
+
+/* ==========================================================================
+   Portada en móvil (estudio de UX): lo esencial en la primera pantalla
+   (propuesta, botón principal y confianza) y el gráfico justo después.
+   ========================================================================== */
+.hero__trust span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.lp-final__lead {
+  max-width: 46ch;
+  margin: 12px auto 0;
+  text-align: center;
+}
+
+@media (max-width: 1020px) {
+  /* Orden: etiqueta, título, propuesta, botones, confianza, gráfico y cifras */
+  .hero__copy > .pill {
+    order: 1;
+  }
+
+  .hero__copy > .hero__title {
+    order: 2;
+  }
+
+  .hero__copy > .hero__lead {
+    order: 3;
+    margin-top: 14px;
+  }
+
+  .hero__copy > .hero__ctas {
+    order: 4;
+  }
+
+  .hero__copy > .hero__trust {
+    order: 5;
+  }
+
+  .hero-chart {
+    order: 6;
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero--sales {
+    padding-top: calc(var(--nav-h) + 20px);
+  }
+
+  .hero--sales .hero__copy .hero__title {
+    margin-top: 14px;
+    font-size: clamp(2.5rem, 11.5vw, 3.2rem);
+    line-height: 1.02;
+  }
+
+  .hero--sales .hero__copy .hero__lead {
+    max-width: 34ch;
+    font-size: 15.5px;
+    line-height: 1.55;
+  }
+
+  .hero__copy > .hero__ctas {
+    width: 100%;
+    max-width: 380px;
+    margin-top: 20px;
+    gap: 10px;
+  }
+
+  /* El secundario más discreto: que el principal mande */
+  .hero__copy > .hero__ctas .btn--ghost {
+    padding-block: 12px;
+    font-size: 15px;
+  }
+
+  .hero__trust {
+    gap: 6px 14px;
+    margin-top: 14px;
+    font-size: 12.5px;
+  }
+
+  .hero__trust svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .hero--sales .hero__stats .hero-stats {
+    margin-top: 24px;
+    gap: 8px;
+  }
+
+  .hero-stats li {
+    padding: 12px 10px;
+  }
+
+  .hero-stats span {
+    font-size: 12.5px;
+  }
+
+  /* Secciones algo más juntas: menos scroll para llegar a los pasos y al FAQ */
+  .lp-sec {
+    padding-block: 64px;
+  }
+
+  /* Chat de ayuda: abajo del todo mientras no está la barra fija; con ella, encima */
+  .hchat-fab {
+    right: 14px;
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    transition: bottom 0.3s var(--ease), transform 0.2s var(--ease);
+  }
+
+  .hchat-fab svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  body:has(.mobile-cta.is-visible) .hchat-fab {
+    bottom: calc(env(safe-area-inset-bottom) + 82px);
+  }
+
+  .hchat {
+    bottom: calc(env(safe-area-inset-bottom) + 72px);
+    height: min(520px, calc(100dvh - 150px));
+  }
+
+  body:has(.mobile-cta.is-visible) .hchat {
+    bottom: calc(env(safe-area-inset-bottom) + 140px);
+    height: min(480px, calc(100dvh - 220px));
+  }
+
+  /* Pantallas pequeñas: los botones y enlaces del pie, más fáciles de tocar */
+  .footer__links a,
+  .lp-note a {
+    display: inline-block;
+    padding-block: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Cierre de la portada: sin tanto hueco debajo del último botón */
+  .cta-final {
+    padding-block: 72px 64px;
+  }
+}
+
+/* ==========================================================================
+   Área de socios en móvil (estudio de UX): cabeceras más cortas para que la
+   herramienta se vea antes, y en Inicio lo importante primero.
+   ========================================================================== */
+@media (max-width: 760px) {
+  body.has-tabbar .dash-hero {
+    padding-top: calc(var(--nav-h) + 18px);
+    padding-bottom: 8px;
+  }
+
+  body.has-tabbar .dash-hero .eyebrow {
+    font-size: 12px;
+  }
+
+  body.has-tabbar .dash-hero .title--xl {
+    font-size: clamp(1.7rem, 7.6vw, 2.15rem);
+    line-height: 1.1;
+  }
+
+  body.has-tabbar .dash-hero .lead {
+    margin-top: 8px;
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  /* Inicio: cifras, nivel con «Operar», gráficos, objetivos, resumen y tarjeta */
+  .stats__trio {
+    display: contents;
+  }
+
+  .stats__grid > .kpis {
+    order: 1;
+  }
+
+  .stats__trio > .levelbox {
+    order: 2;
+  }
+
+  .stats__grid > .stats__row {
+    order: 3;
+  }
+
+  .stats__grid > [data-stat-goals-card] {
+    order: 4;
+  }
+
+  .stats__trio > :last-child {
+    order: 5;
+  }
+
+  .stats__trio > .cardbox {
+    order: 6;
+  }
+
+  .levelbox .dash-hero__actions {
+    width: 100%;
+  }
+
+  .levelbox .dash-hero__actions .btn {
+    width: 100%;
+  }
+
+  /* Tus herramientas: las 6 primeras; el resto, en «Ver todas» */
+  .pcard .tool-rows > :nth-child(n + 7) {
+    display: none;
+  }
+
+  .page-head__sub {
+    font-size: 14.5px;
+  }
+}
