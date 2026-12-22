@@ -203,6 +203,76 @@
           </div>
         </section>
 
+        <!-- Resumen de tu actividad: volumen del mes, cifras clave, gráfico diario y objetivos (main.js, renderStats) -->
+        <section class="dash-sec stats" data-stats-sec hidden>
+          <div class="container stats__grid">
+            <article class="stat-hero">
+              <div class="stat-hero__text">
+                <p class="stat-hero__label">Volumen este mes</p>
+                <p class="stat-hero__value" data-stat-month>—</p>
+                <p class="stat-hero__vs"><span data-stat-prev></span><span class="stat-pill" data-stat-day></span></p>
+              </div>
+              <svg class="stat-hero__spark" data-stat-spark viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+            </article>
+
+            <div class="kpis">
+              <article class="kpi kpi--violet">
+                <div class="kpi__text">
+                  <p class="kpi__label">Esta semana</p>
+                  <p class="kpi__value" data-kpi-week>—</p>
+                </div>
+                <span class="kpi__icon" aria-hidden="true"><svg><use href="#i-analysis" /></svg></span>
+                <p class="kpi__note">Volumen desde el lunes</p>
+              </article>
+              <article class="kpi kpi--sky">
+                <div class="kpi__text">
+                  <p class="kpi__label">Volumen total</p>
+                  <p class="kpi__value" data-kpi-total>—</p>
+                </div>
+                <span class="kpi__icon" aria-hidden="true"><svg><use href="#i-rank" /></svg></span>
+                <p class="kpi__note" data-kpi-total-note>Desde que eres socio</p>
+              </article>
+              <article class="kpi kpi--green">
+                <div class="kpi__text">
+                  <p class="kpi__label">Tu nivel</p>
+                  <p class="kpi__value" data-kpi-tier>—</p>
+                </div>
+                <span class="kpi__icon" aria-hidden="true"><svg><use href="#i-shield" /></svg></span>
+                <p class="kpi__note" data-kpi-tier-note></p>
+              </article>
+              <article class="kpi kpi--gold">
+                <div class="kpi__text">
+                  <p class="kpi__label">Días operados</p>
+                  <p class="kpi__value" data-kpi-days>—</p>
+                </div>
+                <span class="kpi__icon" aria-hidden="true"><svg><use href="#i-calendar" /></svg></span>
+                <p class="kpi__note" data-kpi-days-note>Este mes</p>
+              </article>
+            </div>
+
+            <div class="stats__row">
+              <article class="pcard chart-card">
+                <header class="pcard__head">
+                  <div>
+                    <h2 class="pcard__title">Volumen diario</h2>
+                    <p class="pcard__sub">Lo que has operado cada día de este mes</p>
+                  </div>
+                </header>
+                <svg class="chart-card__svg" data-stat-chart viewBox="0 0 640 240" role="img" aria-label="Volumen diario de este mes"></svg>
+              </article>
+              <article class="pcard goals-card" data-stat-goals-card>
+                <header class="pcard__head">
+                  <div>
+                    <h2 class="pcard__title">Objetivos del mes</h2>
+                    <p class="pcard__sub">Premios por volumen mensual</p>
+                  </div>
+                </header>
+                <ul class="mgoals" data-stat-goals></ul>
+              </article>
+            </div>
+          </div>
+        </section>
+
         <!-- Gana dinero real: el torneo de la semana (main.js, renderMoneyCard). Socios de BingX: oculto -->
         <section class="dash-sec dash-sec--money" data-money-sec hidden>
           <div class="container">

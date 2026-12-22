@@ -13309,3 +13309,530 @@ a.news__title:hover {
   color: var(--text-2);
   font-size: 14px;
 }
+
+/* ==========================================================================
+   Inicio: resumen de la actividad al estilo de un panel de control
+   (main.js, renderStats). Fondo negro, tarjetas con borde fino y acentos
+   en el violeta de XZ.
+   ========================================================================== */
+.stats__grid {
+  display: grid;
+  gap: 14px;
+}
+
+.pcard {
+  padding: 20px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #0d0d13, #08080c);
+}
+
+.pcard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.pcard__title {
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.pcard__sub {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+/* Volumen del mes: la cifra grande con su línea */
+.stat-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  align-items: center;
+  gap: 24px;
+  padding: 26px 28px;
+  border: 1px solid rgba(139, 123, 255, 0.42);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(124, 108, 255, 0.16), transparent 55%),
+    linear-gradient(180deg, #0e0d16, #08080c);
+  box-shadow: 0 0 0 1px rgba(139, 123, 255, 0.08) inset, 0 24px 60px -36px rgba(124, 108, 255, 0.6);
+  overflow: hidden;
+}
+
+.stat-hero__label {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.stat-hero__value {
+  margin-top: 8px;
+  background: linear-gradient(100deg, #e4e2ff 0%, var(--violet-hi) 35%, var(--violet) 70%, #5b8cff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(2.2rem, 4.2vw, 3.3rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-hero__vs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.stat-pill {
+  padding: 2px 9px;
+  border: 1px solid var(--violet-line);
+  border-radius: 999px;
+  background: rgba(139, 123, 255, 0.12);
+  color: var(--violet-hi);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stat-hero__spark {
+  width: 100%;
+  height: 72px;
+}
+
+.stat-hero__line {
+  fill: none;
+  stroke: var(--violet-hi);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Cuatro cifras clave, cada una con su color */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.kpi {
+  --kpi: var(--violet);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 18px 18px 16px 32px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #0d0d13, #08080c);
+}
+
+.kpi::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 16px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--kpi);
+  box-shadow: 0 0 12px var(--kpi);
+}
+
+.kpi--sky {
+  --kpi: #3fb6ff;
+}
+
+.kpi--green {
+  --kpi: var(--up);
+}
+
+.kpi--gold {
+  --kpi: #f0b93a;
+}
+
+.kpi__label {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.kpi__value {
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--kpi) 16%, transparent);
+  color: var(--kpi);
+}
+
+.kpi__icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.kpi__note {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* Volumen diario y objetivos del mes */
+.stats__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.stats__row.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.chart-card__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-card__grid {
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 1;
+}
+
+.chart-card__axis {
+  fill: var(--text-3);
+  font-family: var(--font);
+  font-size: 11px;
+}
+
+.chart-card__line {
+  fill: none;
+  stroke: var(--violet-hi);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.chart-card__dot {
+  fill: var(--violet-hi);
+  stroke: #08080c;
+  stroke-width: 3;
+}
+
+.chart-card__hit {
+  fill: transparent;
+}
+
+.chart-card__hit:hover {
+  fill: rgba(255, 255, 255, 0.04);
+}
+
+.mgoals {
+  display: grid;
+  gap: 18px;
+}
+
+.mgoal__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.mgoal__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mgoal__name svg {
+  width: 15px;
+  height: 15px;
+  color: var(--up);
+}
+
+.mgoal__pct {
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mgoal.is-reached .mgoal__pct {
+  color: var(--up);
+  font-weight: 650;
+}
+
+.mgoal__bar {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.mgoal__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--violet), var(--violet-hi));
+}
+
+.mgoal.is-reached .mgoal__bar i {
+  background: linear-gradient(90deg, #17a673, var(--up));
+}
+
+@media (max-width: 1020px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .stat-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 22px 20px;
+  }
+
+  .stat-hero__spark {
+    height: 56px;
+  }
+
+  .kpi {
+    padding: 16px 14px 14px 26px;
+  }
+
+  .kpi::before {
+    left: 12px;
+  }
+
+  .kpi__icon {
+    display: none;
+  }
+
+  .kpi__value {
+    font-size: 16.5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .pcard {
+    padding: 18px 16px;
+  }
+
+  /* El gráfico se encoge con la pantalla: letra más grande en sus unidades para que se lea */
+  .chart-card__axis {
+    font-size: 20px;
+  }
+
+  .chart-card__line {
+    stroke-width: 3;
+  }
+}
+
+/* ==========================================================================
+   Buscador de secciones (main.js, buildSearch): botón en la barra de arriba
+   (escritorio) y ventana con la lista de secciones (Ctrl/⌘ + K).
+   ========================================================================== */
+.cmdk-btn {
+  display: none;
+}
+
+@media (min-width: 1021px) {
+  body.has-side .cmdk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    width: min(320px, 28vw);
+    margin: 0 auto 0 28px;
+    padding: 8px 10px 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-3);
+    font: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+  }
+
+  body.has-side .cmdk-btn:hover {
+    border-color: var(--violet-line);
+    background: rgba(139, 123, 255, 0.06);
+    color: var(--text-2);
+  }
+
+  body.has-side .cmdk-btn svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+
+  body.has-side .cmdk-btn span {
+    flex: 1;
+    text-align: left;
+  }
+
+  /* Menú lateral: la opción activa en violeta, como en un panel de control */
+  .side__link[aria-current="page"] {
+    color: var(--violet-hi);
+    border-color: rgba(139, 123, 255, 0.28);
+    background: linear-gradient(90deg, rgba(124, 108, 255, 0.22), rgba(124, 108, 255, 0.08));
+  }
+}
+
+.cmdk-btn kbd,
+.cmdk__field kbd {
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.cmdk {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: 12vh 16px 16px;
+}
+
+.cmdk[hidden] {
+  display: none;
+}
+
+.cmdk__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.cmdk__panel {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(560px, 100%);
+  max-height: min(520px, 76vh);
+  border: 1px solid rgba(139, 123, 255, 0.3);
+  border-radius: 16px;
+  background: #0b0b10;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  overflow: hidden;
+}
+
+.cmdk__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--text-3);
+}
+
+.cmdk__field svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.cmdk__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.cmdk__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.cmdk__list {
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.cmdk__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.cmdk__item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.cmdk__item.is-active {
+  background: rgba(124, 108, 255, 0.16);
+  color: var(--text);
+}
+
+.cmdk__item.is-active svg {
+  color: var(--violet-hi);
+}
+
+.cmdk__label {
+  flex: 1;
+}
+
+.cmdk__group {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cmdk__item[aria-current="page"] .cmdk__label::after {
+  content: " · aquí";
+  color: var(--text-3);
+}
+
+.cmdk__empty {
+  padding: 18px;
+  color: var(--text-3);
+  font-size: 14px;
+  text-align: center;
+}

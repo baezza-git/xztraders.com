@@ -848,6 +848,129 @@ function initSignalsBot() {
   });
 }
 
+/* Buscador de secciones (barra de arriba en escritorio; Ctrl/⌘ + K en
+   cualquier pantalla): las mismas opciones del menú lateral, filtradas al
+   escribir. ↑ ↓ para moverse, Intro para abrir, Esc para cerrar. */
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function searchIcon() {
+  const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  svg.append(svgEl('circle', { cx: 11, cy: 11, r: 7, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }), svgEl('path', { d: 'm20 20-3.5-3.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+  return svg;
+}
+
+function buildSearch(page) {
+  const items = [];
+  for (const [group, pages] of SIDE_GROUPS) {
+    for (const id of pages) {
+      const tab = MEMBER_TABS.find((t) => t.page === id);
+      if (tab && !tab.off) items.push({ label: tab.label, href: tab.href, icon: tab.icon, group: group === MONEY_GROUP ? 'Gana dinero' : group, current: id === page });
+    }
+  }
+  items.push({ label: 'Grupo VIP y señales', href: '/socios/notificaciones/', icon: 'i-bell', group: 'Comunidad', current: page === 'notificaciones' });
+  items.push({ label: 'Soporte', href: LINKS.contact, icon: 'i-chat', group: 'Comunidad', external: true });
+
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const trigger = el('button', 'cmdk-btn');
+  trigger.type = 'button';
+  trigger.setAttribute('aria-label', 'Buscar una sección');
+  trigger.append(searchIcon(), el('span', '', 'Buscar sección…'), el('kbd', '', mac ? '⌘K' : 'Ctrl K'));
+
+  const box = el('div', 'cmdk');
+  box.hidden = true;
+  const backdrop = el('div', 'cmdk__backdrop');
+  const panel = el('div', 'cmdk__panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-label', 'Buscar una sección');
+  const field = el('label', 'cmdk__field');
+  const input = el('input', 'cmdk__input');
+  input.type = 'search';
+  input.placeholder = 'Buscar sección…';
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', 'Buscar sección');
+  field.append(searchIcon(), input, el('kbd', '', 'Esc'));
+  const list = el('ul', 'cmdk__list');
+  list.setAttribute('role', 'listbox');
+  const empty = el('p', 'cmdk__empty', 'No hay ninguna sección con ese nombre.');
+  panel.append(field, list, empty);
+  box.append(backdrop, panel);
+
+  let shown = [];
+  let active = 0;
+  const paint = () => {
+    const q = plain(input.value.trim());
+    shown = items.filter((it) => !q || plain(`${it.label} ${it.group}`).includes(q));
+    active = Math.min(active, Math.max(shown.length - 1, 0));
+    list.replaceChildren(
+      ...shown.map((it, i) => {
+        const li = el('li');
+        const a = el('a', `cmdk__item${i === active ? ' is-active' : ''}`);
+        a.href = it.href;
+        a.setAttribute('role', 'option');
+        if (it.external) {
+          a.target = '_blank';
+          a.rel = 'noopener';
+        }
+        if (it.current) a.setAttribute('aria-current', 'page');
+        a.append(icon(it.icon), el('span', 'cmdk__label', it.label), el('span', 'cmdk__group', it.group));
+        a.addEventListener('mousemove', () => {
+          if (active !== i) {
+            active = i;
+            paint();
+          }
+        });
+        li.append(a);
+        return li;
+      })
+    );
+    empty.hidden = shown.length > 0;
+    list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+  };
+  const open = () => {
+    box.hidden = false;
+    document.body.classList.add('cmdk-open');
+    input.value = '';
+    active = 0;
+    paint();
+    input.focus();
+  };
+  const close = () => {
+    box.hidden = true;
+    document.body.classList.remove('cmdk-open');
+    trigger.focus({ preventScroll: true });
+  };
+
+  trigger.addEventListener('click', open);
+  backdrop.addEventListener('click', close);
+  input.addEventListener('input', () => {
+    active = 0;
+    paint();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!shown.length) return;
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
+      paint();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      list.querySelector('.is-active')?.click();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (box.hidden) open();
+      else close();
+    } else if (e.key === 'Escape' && !box.hidden) {
+      close();
+    }
+  });
+  document.body.append(box);
+  return trigger;
+}
+
 function initMemberNav() {
   const page = document.body.dataset.page;
   if (!session.get() || !MEMBER_PAGES.includes(page)) return;
@@ -861,6 +984,9 @@ function initMemberNav() {
     head.append(el('strong', '', title), el('span', '', subtitle));
     document.querySelector('.nav__inner .brand')?.after(head);
   }
+  // Buscador de secciones, a la derecha del título (solo se ve en escritorio).
+  const finder = buildSearch(page);
+  (document.querySelector('.nav__title') || document.querySelector('.nav__inner .brand'))?.after(finder);
 
   const build = (className) => {
     const nav = el('nav', className);
@@ -1429,6 +1555,139 @@ function perkRow(b) {
 }
 
 // Inicio: nivel, siguiente objetivo, formas de ganar, racha, ventajas y comunidad.
+/* Inicio: resumen de la actividad (volumen del mes con su línea, cuatro
+   cifras clave, volumen diario y objetivos del mes), con profile.volume. */
+const DAY = 86_400_000;
+// 104.214.026 → 104,2M USDT; 1.528.612.132 → 1.528,6M USDT.
+const formatVol = (n) => (n >= 1e6 ? `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, useGrouping: 'always' }).format(n / 1e6)}M USDT` : formatUsdt(n));
+// Techo redondo para el eje: 4.916.853 → 5M; 13.811 → 15K.
+// Con cuántas divisiones, para que cada raya caiga en un número redondo (5M → 1M, 2M, …).
+function niceMax(v) {
+  if (v <= 0) return { max: 1, steps: 4 };
+  const p = 10 ** Math.floor(Math.log10(v));
+  const [m, steps] = [[1, 5], [1.5, 3], [2, 4], [2.5, 5], [3, 3], [4, 4], [5, 5], [6, 3], [8, 4], [10, 5]].find(([m]) => m * p >= v);
+  return { max: m * p, steps };
+}
+
+function renderSpark(svg, values) {
+  const w = 240;
+  const h = 64;
+  let acc = 0;
+  const cum = values.map((x) => (acc += x || 0));
+  const max = Math.max(acc, 1);
+  const pts = cum.map((y, i) => [cum.length > 1 ? (i / (cum.length - 1)) * w : w, h - 4 - (y / max) * (h - 8)]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const grad = svgEl('linearGradient', { id: 'spark-grad', x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad.append(svgEl('stop', { offset: 0, 'stop-color': '#8b7bff', 'stop-opacity': 0.35 }), svgEl('stop', { offset: 1, 'stop-color': '#8b7bff', 'stop-opacity': 0 }));
+  const defs = svgEl('defs');
+  defs.append(grad);
+  svg.replaceChildren(
+    defs,
+    svgEl('path', { d: `${line} L${w} ${h} L0 ${h} Z`, fill: 'url(#spark-grad)' }),
+    svgEl('path', { d: line, class: 'stat-hero__line' })
+  );
+}
+
+// Volumen de cada día del mes: el eje X es el mes entero y la línea llega hasta hoy.
+function renderDailyChart(svg, days, elapsed, monthStart) {
+  const W = 640;
+  const H = 240;
+  const L = 56;
+  const R = 10;
+  const T = 12;
+  const B = 28;
+  const values = days.slice(0, elapsed);
+  const { max, steps } = niceMax(Math.max(...values, 0));
+  const x = (i) => L + (days.length > 1 ? (i / (days.length - 1)) * (W - L - R) : 0);
+  const y = (v) => T + (1 - v / max) * (H - T - B);
+  const nodes = [];
+  const grad = svgEl('linearGradient', { id: 'daily-grad', x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad.append(svgEl('stop', { offset: 0, 'stop-color': '#8b7bff', 'stop-opacity': 0.32 }), svgEl('stop', { offset: 1, 'stop-color': '#8b7bff', 'stop-opacity': 0 }));
+  const defs = svgEl('defs');
+  defs.append(grad);
+  nodes.push(defs);
+  for (let k = 0; k <= steps; k++) {
+    const v = (max / steps) * k;
+    nodes.push(svgEl('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'chart-card__grid' }));
+    const t = svgEl('text', { x: L - 10, y: y(v) + 4, class: 'chart-card__axis', 'text-anchor': 'end' });
+    t.textContent = v ? formatCompact(v) : '0';
+    nodes.push(t);
+  }
+  const month = MONTHS[lbankDate(monthStart).getUTCMonth()].slice(0, 3);
+  for (let i = 0; i < days.length; i += 5) {
+    const t = svgEl('text', { x: x(i), y: H - 8, class: 'chart-card__axis', 'text-anchor': !i ? 'start' : i === days.length - 1 ? 'end' : 'middle' });
+    t.textContent = `${i + 1} ${month}`;
+    nodes.push(t);
+  }
+  if (values.length) {
+    const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+    const last = values.length - 1;
+    nodes.push(svgEl('path', { d: `${line} L${x(last).toFixed(1)} ${y(0)} L${x(0)} ${y(0)} Z`, fill: 'url(#daily-grad)' }));
+    nodes.push(svgEl('path', { d: line, class: 'chart-card__line' }));
+    nodes.push(svgEl('circle', { cx: x(last), cy: y(values[last]), r: 4, class: 'chart-card__dot' }));
+    // Al pasar el ratón por un día, su volumen.
+    values.forEach((v, i) => {
+      const hit = svgEl('rect', { x: x(i) - (W - L - R) / days.length / 2, y: T, width: (W - L - R) / days.length, height: H - T - B, class: 'chart-card__hit' });
+      const tip = svgEl('title');
+      tip.textContent = `${i + 1} de ${MONTHS[lbankDate(monthStart).getUTCMonth()]}: ${formatUsdt(v)}`;
+      hit.append(tip);
+      nodes.push(hit);
+    });
+  }
+  svg.replaceChildren(...nodes);
+}
+
+function renderStats(profile) {
+  const sec = document.querySelector('[data-stats-sec]');
+  const v = profile.volume;
+  if (!sec || !v) return;
+  const days = Array.isArray(v.monthDays) && v.monthDays.length ? v.monthDays : [v.month || 0];
+  const ref = profile.checkedAt || Date.now();
+  const elapsed = Math.max(1, Math.min(days.length, Math.floor((ref - v.monthStart) / DAY) + 1));
+  const upto = days.slice(0, elapsed);
+
+  setText('[data-stat-month]', formatVol(v.month || 0));
+  setText('[data-stat-prev]', `Mes pasado: ${formatVol(v.previousMonth || 0)}`);
+  setText('[data-stat-day]', `Día ${elapsed} de ${days.length}`);
+  renderSpark(sec.querySelector('[data-stat-spark]'), upto);
+
+  setText('[data-kpi-week]', formatVol(v.week || 0));
+  setText('[data-kpi-total]', formatVol(v.lifetime || 0));
+  if (profile.since) {
+    const d = lbankDate(profile.since);
+    setText('[data-kpi-total-note]', `Desde ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`);
+  }
+  setText('[data-kpi-tier]', profile.tier.name);
+  setText('[data-kpi-tier-note]', profile.next ? `${profile.progress} % hacia ${profile.next.name}` : 'El nivel más alto');
+  setText('[data-kpi-days]', String(upto.filter((x) => x > 0).length));
+  setText('[data-kpi-days-note]', `de ${elapsed} ${elapsed === 1 ? 'día' : 'días'} este mes`);
+
+  renderDailyChart(sec.querySelector('[data-stat-chart]'), days, elapsed, v.monthStart);
+
+  // Objetivos del mes: solo socios de LBANK (BingX no tiene premios).
+  const goals = profile.prizes === false ? [] : profile.goals?.items || [];
+  sec.querySelector('[data-stat-goals-card]').hidden = !goals.length;
+  sec.querySelector('.stats__row').classList.toggle('is-single', !goals.length);
+  sec.querySelector('[data-stat-goals]').replaceChildren(
+    ...goals.map((g) => {
+      const pct = Math.min(100, Math.floor(((v.month || 0) / g.min) * 100));
+      const li = el('li', `mgoal${g.reached ? ' is-reached' : ''}`);
+      const top = el('div', 'mgoal__top');
+      const name = el('span', 'mgoal__name');
+      if (g.reached) name.append(icon('i-check'));
+      name.append(el('span', '', `${g.name} de volumen`));
+      top.append(name, el('span', 'mgoal__pct', g.reached ? `+${formatNumber(g.prize)} USDT` : `${pct} %`));
+      const bar = el('div', 'mgoal__bar');
+      const fill = el('i');
+      fill.style.width = `${pct}%`;
+      bar.append(fill);
+      li.append(top, bar);
+      return li;
+    })
+  );
+  sec.hidden = false;
+}
+
 function renderDashboard(profile) {
   home.profile = profile;
   const unlocked = profile.benefits.filter((b) => b.unlocked);
@@ -1449,6 +1708,7 @@ function renderDashboard(profile) {
   );
   document.querySelectorAll('[data-medal]').forEach((m) => setMedal(m, profile.tier.id));
   renderHeroLevel(profile);
+  renderStats(profile);
   document.querySelector('[data-card-perks]').replaceChildren(
     ...(unlocked.length ? unlocked.slice(0, 3) : profile.benefits.slice(0, 1)).map((b) => el('span', '', b.title.split(' ')[0]))
   );
@@ -4111,7 +4371,8 @@ const FG_ZONES = [['miedo-extremo', 'Miedo extremo', 25], ['miedo', 'Miedo', 46]
 const fgZone = (v) => FG_ZONES.find((z) => v <= z[2]) || FG_ZONES.at(-1);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svgEl(tag, attrs = {}) {
-  const n = document.createElementNS(SVG_NS, tag);
+  // El espacio de nombres escrito aquí: svgEl también se usa al arrancar (buildSearch), antes de llegar a SVG_NS.
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
 }
