@@ -496,8 +496,8 @@ const SIDE_GROUPS = [
       ]
     : [['Ganar', ['ranking', 'logros', 'beneficios']]]),
   ['Tu nivel', ['ventajas', 'indicadores']],
-  // EMA 200 fuera del menú (la página /socios/ema/ sigue existiendo).
-  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'ballenas', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
+  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['reto10k']],
 ];
 const PAGE_META = {
@@ -644,7 +644,7 @@ const MOBILE_GROUPS = [
       ]
     : [['Ganar', ['ranking', 'logros', 'beneficios', 'ventajas']]]),
   ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'indicadores']],
-  ['Mercado', ['ballenas', 'noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
+  ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
 ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping 1min → Scalping).
