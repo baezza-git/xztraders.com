@@ -121,7 +121,7 @@
           <a href="#faq">FAQ</a>
         </nav>
         <div class="nav__cta">
-          <a class="btn btn--ghost btn--sm" href="#entrar" data-open-login data-nav-login>
+          <a class="btn btn--ghost btn--sm" href="/acceso/" data-nav-login>
             <svg aria-hidden="true"><use href="#i-user" /></svg>
             <span data-nav-label>Acceso socios</span>
           </a>
@@ -341,7 +341,7 @@
               <a class="btn btn--lg" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Registrarme en LBANK <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
               <a class="btn btn--lg" href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
             </div>
-            <p class="lp-note"><a class="link" href="#entrar" data-open-login>Ya soy socio: entrar con mi UID</a></p>
+            <p class="lp-note"><a class="link" href="/acceso/">Ya soy socio: entrar con mi UID</a></p>
           </header>
         </div>
       </section>
@@ -361,7 +361,7 @@
           <nav class="footer__links" aria-label="Enlaces">
             <a href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Registrarme en LBANK</a>
             <a href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX</a>
-            <a href="#entrar" data-open-login>Acceso socios</a>
+            <a href="/acceso/">Acceso socios</a>
             <a href="#niveles">Niveles</a>
             <a href="#estrategia">Qué tienes</a>
             <a href="#faq">FAQ</a>
@@ -379,49 +379,6 @@
       </div>
       <p class="wordmark" aria-hidden="true">XZ TRADERS</p>
     </footer>
-
-    <!-- ACCESO SOCIOS: se abre con «Acceso socios» o con /#entrar (el panel está en /panel/) -->
-    <div class="login-modal" id="entrar" data-login-modal hidden>
-      <div class="login-modal__backdrop" data-login-close></div>
-      <div class="login-modal__box" role="dialog" aria-modal="true" aria-labelledby="login-title">
-        <button class="login-modal__close" type="button" data-login-close aria-label="Cerrar">
-          <svg aria-hidden="true"><use href="#i-close" /></svg>
-        </button>
-        <p class="eyebrow">Acceso socios</p>
-        <h2 class="login-modal__title" id="login-title">Entra con tu UID</h2>
-        <div class="login-ex" role="group" aria-label="¿Con qué exchange eres socio?" data-login-exchanges>
-          <button type="button" class="is-on" aria-pressed="true" data-login-exchange="lbank">LBANK</button>
-          <button type="button" aria-pressed="false" data-login-exchange="bingx">BingX</button>
-        </div>
-        <form class="login" id="login-form" novalidate>
-          <label class="login__label" for="uid" data-login-label>Tu UID de LBANK</label>
-          <div class="login__row">
-            <input
-              class="login__input"
-              id="uid"
-              name="uid"
-              type="text"
-              inputmode="text"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              maxlength="24"
-              placeholder="LBA3232332"
-              required
-            />
-            <button class="btn login__submit" type="submit">
-              <span class="login__spinner" aria-hidden="true"></span>
-              <span>Entrar</span>
-              <svg aria-hidden="true"><use href="#i-arrow" /></svg>
-            </button>
-          </div>
-          <p class="login__hint" data-login-hint>Está en tu perfil de LBANK y empieza por LBA. Sin contraseña.</p>
-        </form>
-        <div class="login__result" id="login-result" role="status" aria-live="polite"></div>
-        <p class="login-modal__join">¿Aún no eres socio? <a class="link" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-login-join>Regístrate en LBANK con nuestro enlace</a></p>
-        <p class="login-modal__help">¿Problemas para entrar? <a class="link" href="#entrar" data-link="contact">Habla con Soporte</a>.</p>
-      </div>
-    </div>
 
     <!-- CTA fija en móvil: a los 3 pasos para entrar (con sesión, al área de socios) -->
     <div class="mobile-cta" id="mobile-cta">

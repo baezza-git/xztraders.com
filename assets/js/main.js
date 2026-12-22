@@ -1100,41 +1100,7 @@ function initLogin() {
   const result = document.getElementById('login-result');
   if (!form || !result) return;
 
-  // Portada: el acceso es una ventana que se abre con «Acceso socios» (o con
-  // /#entrar, adonde llevan las páginas de socio sin sesión). Con sesión, al panel.
-  const modal = document.querySelector('[data-login-modal]');
-  if (modal) {
-    let opener = null;
-    const open = () => {
-      opener = document.activeElement;
-      modal.hidden = false;
-      document.body.classList.add('modal-open');
-      if (location.hash !== '#entrar') history.replaceState(null, '', '#entrar');
-      form.elements.uid.focus({ preventScroll: true });
-    };
-    const close = () => {
-      if (modal.hidden) return;
-      modal.hidden = true;
-      document.body.classList.remove('modal-open');
-      history.replaceState(null, '', location.pathname + location.search);
-      opener?.focus?.({ preventScroll: true });
-    };
-    document.addEventListener('click', (event) => {
-      if (event.target.closest('[data-login-close]')) return close();
-      const link = event.target.closest('[data-open-login]');
-      if (!link) return;
-      event.preventDefault();
-      if (session.get()) return window.location.assign(PANEL_URL);
-      open();
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') close();
-    });
-    const fromHash = () => location.hash === '#entrar' && !session.get() && modal.hidden && open();
-    window.addEventListener('hashchange', fromHash);
-    fromHash();
-  }
-
+  // El formulario está en /acceso/ (antes, en una ventana de la portada).
   const input = form.elements.uid;
   const button = form.querySelector('button[type="submit"]');
   // LBANK o BingX: cambia el texto del campo y el enlace de registro.
@@ -1153,7 +1119,8 @@ function initLogin() {
     const join = document.querySelector('[data-login-join]');
     if (join) {
       join.href = bingx ? LINKS.bingx : LINKS.lbank;
-      join.textContent = `Regístrate en ${bingx ? 'BingX' : 'LBANK'} con nuestro enlace`;
+      // En /acceso/, el texto corto de una página de login.
+      join.textContent = join.hasAttribute('data-login-join-short') ? `¿Primera vez aquí? Crea tu cuenta en ${bingx ? 'BingX' : 'LBANK'}` : `Regístrate en ${bingx ? 'BingX' : 'LBANK'} con nuestro enlace`;
     }
     result.replaceChildren();
   };
@@ -1165,6 +1132,11 @@ function initLogin() {
     const link = event.target.closest('[data-open-login]');
     if (link) setExchange(link.dataset.exchange || 'lbank');
   });
+  // Página de acceso: /acceso/?exchange=bingx abre con BingX; el cursor, ya en el UID.
+  if (PAGE === 'acceso') {
+    setExchange(new URLSearchParams(location.search).get('exchange') === 'bingx' ? 'bingx' : 'lbank');
+    input.focus({ preventScroll: true });
+  }
   // Formato básico: la API dice si el UID es válido.
   const UID_PATTERN = /^[0-9A-Z]{5,24}$/;
 
@@ -2387,7 +2359,7 @@ function renderLockedPerks() {
 }
 
 function initPerksPage() {
-  const goHome = () => window.location.replace('/#entrar');
+  const goHome = () => window.location.replace('/acceso/');
   if (!session.get()) return goHome();
   fetchProfile()
     .then((profile) => {
@@ -2476,7 +2448,7 @@ function renderIndicatorsPage(profile) {
 }
 
 function initIndicatorsPage() {
-  const goHome = () => window.location.replace('/#entrar');
+  const goHome = () => window.location.replace('/acceso/');
   if (!session.get()) return goHome();
   fetchProfile()
     .then((profile) => {
@@ -3156,7 +3128,7 @@ function renderTourRules(t) {
 // Página /panel/: necesita sesión; si no hay, vuelve a la portada.
 function initDashboard() {
   const token = session.get();
-  const goHome = () => window.location.replace('/#entrar');
+  const goHome = () => window.location.replace('/acceso/');
   if (!token) return goHome();
 
   const loading = document.querySelector('[data-dash-loading]');
@@ -6250,7 +6222,7 @@ function initHelpChat() {
     actions: () => [
       linkBtn('Registrarme en LBANK', LINKS.lbank, { primary: true }),
       linkBtn('Registrarme en BingX', LINKS.bingx, { primary: true }),
-      linkBtn('Ya soy socio: entrar con mi UID', '#entrar', { external: false, attrs: { 'data-open-login': '' } }),
+      linkBtn('Ya soy socio: entrar con mi UID', '/acceso/', { external: false }),
     ],
   };
   const HUMAN = {
@@ -6372,6 +6344,9 @@ function initHelpChat() {
   });
   document.body.append(box, fab);
 }
+
+// El acceso de socios es ahora una página propia: los enlaces antiguos a /#entrar llevan a /acceso/.
+if (PAGE === 'inicio' && location.hash === '#entrar') window.location.replace('/acceso/');
 
 const GATED = applyDepositGate(PAGE);
 initMoney(PAGE);

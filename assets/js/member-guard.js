@@ -17,5 +17,5 @@
   } catch (e) {
     ok = false;
   }
-  if (!ok) window.location.replace('/#entrar');
+  if (!ok) window.location.replace('/acceso/');
 })();
