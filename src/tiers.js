@@ -351,8 +351,6 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
     prizes: !bingx,
     // Cashback diario (src/cashback.js): lo paga LBANK, así que solo socios de LBANK.
     cashback: bingx ? { lbankOnly: true } : buildCashback(stats, now),
-    // Análisis de su trading con el volumen de cada día (src/analysis.js).
-    analysis: stats?.analysis && typeof stats.analysis === 'object' ? stats.analysis : null,
     tasks: buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange }),
     volume: {
       lifetime,

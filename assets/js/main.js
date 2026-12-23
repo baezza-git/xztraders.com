@@ -1802,7 +1802,6 @@ function renderDashboard(profile) {
 
   renderCelebration(profile);
   renderCashbackCard(profile);
-  renderAnalysis(profile);
 
   // Tus herramientas: lo que ya tiene (o tendría con el depósito o su primera
   // operación). Los indicadores bloqueados van juntos en una sola fila.
@@ -2430,127 +2429,6 @@ function renderCashbackCard(profile) {
       : `Opera hoy y lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}, automático en tu cuenta de LBANK.`
   );
   setText('[data-cbc-month]', formatCb(cb.month));
-  setText('[data-cbc-vol]', profile.volume?.month ? `con ${formatVol(profile.volume.month)} de volumen` : '');
-}
-
-/* Análisis de su trading (profile.analysis, src/analysis.js): cómo opera,
-   cuándo, consejos según sus datos y el win rate (con datos de operaciones,
-   que LBANK no nos da: de momento, solo el ejemplo de la cuenta demo). */
-const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const DOW_LONG = ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'];
-
-function anaTips(a) {
-  const tips = [];
-  if (a.spikes > 0)
-    tips.push({ icon: 'i-shield', title: 'Cuidado con los días de más', text: `${a.spikes === 1 ? 'Tuviste 1 día' : `Tuviste ${a.spikes} días`} con más del triple de tu volumen normal. Operar de más suele salir caro: ponte un máximo de operaciones al día.` });
-  if (a.limit != null && a.limit < 50)
-    tips.push({ icon: 'i-target', title: 'Entra con órdenes límite', text: `Solo el ${a.limit} % de tu volumen fue con órdenes límite. Con límite entras a tu precio, sin perseguir el mercado, y además te sale más barato.`, href: '/socios/estrategia/', link: 'Ver la estrategia' });
-  if (a.d30 > 0 && a.d30 < 15)
-    tips.push({ icon: 'i-calendar', title: 'Gana constancia', text: `Has operado ${a.d30} de los últimos 30 días. Fija tus días y tus horas de trading, y cúmplelos.` });
-  if (a.streak >= 7)
-    tips.push({ icon: 'i-check', title: 'Descansar también es operar', text: `Llevas ${a.streak} días seguidos operando. Entra cuando haya señal, no por mantener la racha.` });
-  tips.push({ icon: 'i-analysis', title: 'Sigue el plan de cada operación', text: 'El indicador te marca entrada, take profit y stop loss. Respeta el stop y no lo muevas.', href: '/socios/estrategia/', link: 'Mi estrategia' });
-  tips.push({ icon: 'i-video', title: 'Repasa la gestión del riesgo', text: 'Arriesga siempre la misma parte de tu cuenta en cada operación. Está en la academia, paso a paso.', href: '/socios/academia/', link: 'Ir a la academia' });
-  return tips.slice(0, 3);
-}
-
-function renderAnalysis(profile) {
-  const box = document.querySelector('[data-ana]');
-  const a = profile.analysis;
-  if (!box) return;
-  box.hidden = !a || !a.d30;
-  if (box.hidden) return;
-
-  const metric = (label, value, note, bar, tone) => {
-    const li = el('li', 'ana__m');
-    li.append(el('span', 'ana__m-label', label), el('strong', `ana__m-value${tone ? ` is-${tone}` : ''}`, value));
-    if (note) li.append(el('small', 'ana__m-note', note));
-    if (bar != null) {
-      const b = el('span', 'ana__bar');
-      const i = el('i');
-      i.style.width = `${Math.max(2, Math.min(100, bar))}%`;
-      b.append(i);
-      li.append(b);
-    }
-    return li;
-  };
-  const [w0, w1] = a.wk || [0, 0];
-  const trend = w1 > 0 ? Math.round(((w0 - w1) / w1) * 100) : null;
-  const items = [
-    metric('Días operados', `${a.d30} de 30`, a.d30 >= 20 ? 'Muy constante' : a.d30 >= 12 ? 'Constante' : 'Pocos días', (a.d30 / 30) * 100),
-    metric('Volumen 30 días', formatVol(a.vol30), `Media de ${formatVol(a.avg)} por día operado`),
-    metric('Últimos 7 días', trend == null ? formatVol(w0) : `${trend > 0 ? '+' : ''}${trend} %`, trend == null ? 'Últimos 7 días' : `${formatVol(w0)} frente a ${formatVol(w1)} los 7 anteriores`, null, trend == null ? '' : trend >= 0 ? 'up' : 'down'),
-    metric('Mejor día', a.best ? formatVol(a.best[1]) : '—', a.best ? `El ${cbDay(a.best[0])}` : ''),
-    metric('Racha', `${a.streak} ${a.streak === 1 ? 'día' : 'días'}`, `Tu mejor racha: ${a.maxStreak} días seguidos`),
-  ];
-  if (a.limit != null) items.push(metric('Órdenes límite', `${a.limit} %`, 'De tu volumen (estimado)', a.limit));
-  document.querySelector('[data-ana-metrics]').replaceChildren(...items);
-
-  // Día de la semana: barras con el % del volumen de los 90 días.
-  const dow = Array.isArray(a.dow) ? a.dow : null;
-  const bars = document.querySelector('[data-ana-dow]');
-  if (dow) {
-    const max = Math.max(...dow, 1);
-    const top = dow.indexOf(max);
-    setText('[data-ana-dow-best]', `· tu día fuerte: ${DOW_LONG[top]}`);
-    bars.replaceChildren(
-      ...dow.map((p, i) => {
-        const col = el('span', `ana__dow-col${i === top ? ' is-top' : ''}`);
-        const bar = el('i');
-        bar.style.height = `${Math.max(4, (p / max) * 100)}%`;
-        col.title = `${DOW_LONG[i]}: ${p} % de tu volumen`;
-        col.append(el('small', '', `${p}%`), bar, el('b', '', DOW[i]));
-        return col;
-      })
-    );
-  }
-  bars.closest('.ana__dow').hidden = !dow;
-
-  document.querySelector('[data-ana-tips]').replaceChildren(
-    ...anaTips(a).map((t) => {
-      const li = el('li', 'ana__tip');
-      li.append(icon(t.icon));
-      const body = el('div');
-      body.append(el('strong', '', t.title), el('p', '', t.text));
-      if (t.href) {
-        const link = el('a', 'ana__tip-link', `${t.link} →`);
-        link.href = t.href;
-        body.append(link);
-      }
-      li.append(body);
-      return li;
-    })
-  );
-
-  // Win rate: hace falta el detalle de las operaciones (próximamente).
-  const win = document.querySelector('[data-ana-win]');
-  const head = el('header', 'pcard__head');
-  const hd = el('div');
-  hd.append(el('h3', 'pcard__title', 'Win rate y resultados'), el('p', 'pcard__sub', profile.demo ? 'Ejemplo de la cuenta demo' : 'Con el detalle de tus operaciones'));
-  head.append(hd, el('b', 'ana__soon', profile.demo ? 'EJEMPLO' : 'PRÓXIMAMENTE'));
-  const grid = el('ul', 'ana__win-grid');
-  const demo = profile.demo;
-  const cellW = (label, value, note, tone) => {
-    const li = el('li');
-    li.append(el('span', '', label), el('strong', tone ? `is-${tone}` : '', demo ? value : '—'));
-    if (note && demo) li.append(el('small', '', note));
-    return li;
-  };
-  grid.append(
-    cellW('Win rate', '58 %', '123 de 212 operaciones', 'up'),
-    cellW('Beneficio / pérdida', '1,4', 'Ganas 1,4 por cada 1 que pierdes'),
-    cellW('Mejor par', 'BTCUSDT', '61 % de aciertos'),
-    cellW('Peor hora', '22:00–00:00', 'Win rate del 41 %', 'down')
-  );
-  const foot = el(
-    'p',
-    'ana__win-note',
-    demo
-      ? 'Así se verá con el detalle de tus operaciones: aciertos, pares y horas en las que mejor y peor operas.'
-      : 'Para ver tu win rate, tus mejores pares y tus mejores horas, podrás conectar tu cuenta de LBANK con una clave de solo lectura.'
-  );
-  win.classList.toggle('is-locked', !demo);
-  win.replaceChildren(head, grid, foot);
 }
 
 // Página /cashback/: último pago, próximo, mes, total, día a día y calculadora.
