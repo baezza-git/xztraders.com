@@ -313,3 +313,10 @@ Todo lo que pasa solo cada día (horas, qué hace, dónde mirar si falla y qué 
 - Cada cuenta se revisa una vez al día, una cada 6 s (límite de LBANK); si no da tiempo, las que faltan van primero en la pasada siguiente.
 - Baja: enlace a `/baja/` en cada email y cabecera `List-Unsubscribe` (un clic en Gmail) → `POST /api/baja` con la firma de `unsubToken`. Columnas `mail_*` de `supabase/socios.sql`.
 - Para apagarlo sin tocar código: variable `CORREOS_OFF=1` en Netlify.
+
+## App web (instalar en el móvil)
+
+- **Ficha de la app:** `manifest.webmanifest` (nombre, colores, se abre en `/socios/`, atajos a Scalping 1min, Intradía 1H y Noticias) e iconos `assets/img/app-192.png`, `app-512.png`, `app-maskable-512.png` (Android, recortable) y `apple-touch-icon.png` (iPhone). Cada página la enlaza con `<link rel="manifest">` y las etiquetas `apple-mobile-web-app-*`; la CSP ya permite `manifest-src 'self'`.
+- **Instalar:** `initInstall` (main.js). En Android, Chrome manda `beforeinstallprompt` y el botón «Instalar» abre su ventana. En iPhone y iPad no hay botón posible: se abre una guía (Compartir → «Añadir a pantalla de inicio»). Sale un aviso en el Inicio (móvil y tableta; «Ahora no» lo oculta 30 días) y la casilla «Instalar app» en el menú «Más». Abierta ya como app (`display-mode: standalone`), no sale nada.
+- En iPhone, la app instalada no comparte la sesión con Safari: la primera vez hay que entrar con email y contraseña.
+- Sin service worker (no hace falta para instalarla y así no hay copias viejas de la web).

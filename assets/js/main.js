@@ -45,6 +45,26 @@ const API = {
   miedo: `${API_BASE}/api/mercado/miedo`,
 };
 
+// App web: estado de la instalación (lo usan initInstall y el menú «Más»).
+let installEvent = null;
+const IS_APP = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const INSTALL_HIDE_KEY = 'xz_app_oculta';
+const canInstall = () => !IS_APP && (Boolean(installEvent) || IS_IOS);
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installEvent = event;
+  refreshInstall();
+});
+window.addEventListener('appinstalled', () => {
+  installEvent = null;
+  refreshInstall();
+});
+
+const PHONE_D = 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2ZM12 7v7m-3-3 3 3 3-3M10.5 18.5h3';
+const SHARE_D = 'M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1';
+const ADD_D = 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM12 8v8M8 12h8';
+
 // La sesión es un token firmado por la API. Se guarda en este navegador
 // hasta que caduca (12 h) o el socio pulsa «Salir».
 const TOKEN_KEY = 'xz_socio';
@@ -955,6 +975,7 @@ function buildMobileMenu(page) {
     group('Comunidad', [
       tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
+      installTile(),
     ])
   );
   const foot = el('div', 'mmenu__foot');
@@ -4801,6 +4822,143 @@ function initBaja() {
   on.addEventListener('click', () => send(true));
 }
 
+// ---------- App web (manifest.webmanifest)
+// En Android (Chrome, Edge, Samsung): «Instalar app» con un toque (el aviso
+// beforeinstallprompt del navegador). En iPhone y iPad no hay botón posible:
+// se enseña cómo hacerlo (Compartir → «Añadir a pantalla de inicio»). A quien
+// ya la abre como app no se le enseña nada.
+function svgPath(d, cls = '') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  if (cls) svg.setAttribute('class', cls);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.8');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+
+async function startInstall() {
+  if (installEvent) {
+    const event = installEvent;
+    installEvent = null;
+    event.prompt();
+    try {
+      await event.userChoice;
+    } catch {}
+    refreshInstall();
+    return;
+  }
+  if (IS_IOS) iosInstallGuide();
+}
+
+// iPhone y iPad: los dos pasos, en una hoja que sube desde abajo.
+function iosInstallGuide() {
+  document.querySelector('.appguide')?.remove();
+  const sheet = el('div', 'appguide');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', 'Instalar la app de XZ TRADERS');
+  const box = el('div', 'appguide__box');
+  const close = el('button', 'appguide__close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Cerrar');
+  close.append(icon('i-close'));
+  const appIcon = el('img', 'appguide__icon');
+  appIcon.src = '/assets/img/app-192.png';
+  appIcon.alt = '';
+  const step = (n, text, d) => {
+    const li = el('li', 'appguide__step');
+    li.append(el('span', 'appguide__n', String(n)), el('span', '', text), svgPath(d, 'appguide__glyph'));
+    return li;
+  };
+  const steps = el('ol', 'appguide__steps');
+  steps.append(
+    step(1, 'Pulsa el botón Compartir de Safari (abajo o arriba, junto a la dirección).', SHARE_D),
+    step(2, 'Baja y elige «Añadir a pantalla de inicio». Luego, «Añadir».', ADD_D),
+  );
+  box.append(close, appIcon, el('h2', 'appguide__title', 'Instala XZ TRADERS en tu iPhone'), el('p', 'appguide__text', 'Te quedará el icono en la pantalla de inicio y se abrirá a pantalla completa, como una app. La primera vez, entra con tu email y contraseña.'), steps);
+  sheet.append(box);
+  const shut = () => sheet.remove();
+  close.addEventListener('click', shut);
+  sheet.addEventListener('click', (event) => event.target === sheet && shut());
+  document.addEventListener('keydown', function onKey(event) {
+    if (event.key !== 'Escape') return;
+    shut();
+    document.removeEventListener('keydown', onKey);
+  });
+  document.body.append(sheet);
+  close.focus();
+}
+
+// Casilla «Instalar app» del menú «Más» (oculta si no se puede).
+function installTile() {
+  const b = el('button', 'mmenu__tile mmenu__tile--app');
+  b.type = 'button';
+  b.dataset.installApp = '';
+  b.hidden = !canInstall();
+  b.append(svgPath(PHONE_D), el('span', '', 'Instalar app'));
+  return b;
+}
+
+// Aviso en el Inicio (móvil y tableta), que se puede cerrar durante 30 días.
+function installCard() {
+  const card = el('section', 'appcard container');
+  card.dataset.installCard = '';
+  const img = el('img', 'appcard__icon');
+  img.src = '/assets/img/app-192.png';
+  img.alt = '';
+  const text = el('div', 'appcard__text');
+  text.append(el('strong', '', 'Lleva XZ TRADERS en tu móvil'), el('span', '', 'Instálala como app: un toque desde tu pantalla de inicio y a pantalla completa.'));
+  const go = el('button', 'btn appcard__go');
+  go.type = 'button';
+  go.dataset.installApp = '';
+  go.textContent = 'Instalar';
+  const x = el('button', 'appcard__close');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Ahora no');
+  x.append(icon('i-close'));
+  x.addEventListener('click', () => {
+    try {
+      localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now()));
+    } catch {}
+    card.remove();
+  });
+  card.append(img, text, go, x);
+  return card;
+}
+
+function installCardHidden() {
+  try {
+    return Date.now() - Number(localStorage.getItem(INSTALL_HIDE_KEY) || 0) < 30 * 86_400_000;
+  } catch {
+    return false;
+  }
+}
+
+function refreshInstall() {
+  const ok = canInstall();
+  document.querySelectorAll('.mmenu__tile--app').forEach((b) => (b.hidden = !ok));
+  const card = document.querySelector('[data-install-card]');
+  if (!ok) card?.remove();
+  else if (!card && PAGE === 'panel' && !installCardHidden() && window.matchMedia('(max-width: 1024px)').matches) {
+    document.querySelector('[data-dash-content] .page-head')?.after(installCard());
+  }
+}
+
+function initInstall() {
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-install-app]')) startInstall();
+  });
+  if (IS_APP) document.documentElement.classList.add('is-app');
+  refreshInstall();
+}
+
 // Visitas para el informe diario (src/estadisticas.js): solo la página y si
 // llega de fuera de la web. Sin cookies ni nada guardado en el navegador. Las
 // páginas preparadas por detrás (precarga) cuentan solo si se abren.
@@ -7004,6 +7162,7 @@ else {
 }
 if (PAGE === 'baja') initBaja();
 hideMasterLinks();
+initInstall();
 initVisit();
 initPrerender();
 initEnter();
