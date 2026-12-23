@@ -15027,3 +15027,19 @@ body[data-page="panel"] .page-head + section {
     font-size: clamp(3rem, 4.9vw, 4.4rem);
   }
 }
+
+/* Botón de socios de la portada: «Acceso socios» en escritorio y «Acceder» en
+   móvil, para que quepan «XZ TRADERS» y «Entrar gratis» */
+.nav__lbl-short {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .nav__lbl-long {
+    display: none;
+  }
+
+  .nav__lbl-short {
+    display: inline;
+  }
+}
