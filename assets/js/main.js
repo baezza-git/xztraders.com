@@ -444,8 +444,9 @@ const MEMBER_TABS = [
   // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés.
   { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
-  // Cashback diario (src/cashback.js): solo socios de LBANK.
-  { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback' },
+  // Cashback diario (src/cashback.js): solo socios de LBANK. De momento,
+  // próximamente (CB_SOON): sin cifras, solo cómo será y la calculadora.
+  { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback', soon: true },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
@@ -513,7 +514,7 @@ const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
   estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
-  cashback: ['Cashback', 'Lo que te devuelve cada operación, pagado cada día a las 4:00'],
+  cashback: ['Cashback', 'Próximamente: lo que te devolverá cada operación, pagado cada día a las 4:00'],
   logros: ['Logros', 'Tu colección de logros: se mintean con número de serie'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
   ranking: ['Ranking', 'Tu puesto entre todos los traders de XZ TRADERS este mes'],
@@ -595,7 +596,6 @@ function buildSide(page) {
         link.append(badge);
       }
       if (id === 'beneficios') link.append(el('span', 'side__usdt side__usdt--bonus', 'BONUS'));
-      if (id === 'cashback' && !pageLocked(id)) link.append(el('span', 'side__usdt side__usdt--daily', 'DIARIO'));
       nav.append(link);
     }
   }
@@ -825,7 +825,7 @@ function buildMobileMenu(page) {
         money ? '💰 Gana dinero real' : title,
         pages.map((id) => {
           const tab = MEMBER_TABS.find((t) => t.page === id);
-          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id), daily: id === 'cashback' && !pageLocked(id) });
+          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id), soon: tab.soon });
         })
       )
     );
@@ -2488,15 +2488,23 @@ function initCashbackCalc() {
   renderCashbackCalc();
 }
 
+// Próximamente: la página enseña cómo será y la calculadora, sin cifras.
+const CB_SOON = true;
+
 function initCashbackPage() {
   const goHome = () => window.location.replace('/acceso/');
   if (!session.get()) return goHome();
   initCashbackCalc();
+  document.querySelectorAll('[data-cb-live]').forEach((n) => (n.hidden = CB_SOON));
+  document.querySelectorAll('[data-cb-soon]').forEach((n) => (n.hidden = !CB_SOON));
   fetchProfile()
     .then((profile) => {
       if (!profile) return goHome();
-      renderCashbackPage(profile);
-      keepFresh(profile, renderCashbackPage);
+      if (CB_SOON) renderUid();
+      else {
+        renderCashbackPage(profile);
+        keepFresh(profile, renderCashbackPage);
+      }
       document.querySelector('[data-dash-loading]').hidden = true;
       document.querySelector('[data-dash-content]').hidden = false;
       document.getElementById('top').setAttribute('aria-busy', 'false');
