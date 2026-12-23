@@ -6395,7 +6395,37 @@ function initHelpChat() {
 }
 
 // El acceso de socios es ahora una página propia: los enlaces antiguos a /#entrar llevan a /acceso/.
+/* Tablas anchas (Ciclo BTC, Miedo y codicia): en pantallas estrechas avisa de
+   que se deslizan («Desliza para ver más»), con sombra en el borde que tiene
+   más contenido y la primera columna fija. */
+function initScrollHints() {
+  document.querySelectorAll('.cy-table-wrap').forEach((wrap) => {
+    if (wrap.parentElement.classList.contains('scrollx')) return;
+    const box = el('div', 'scrollx');
+    const hint = el('p', 'scrollx__hint');
+    hint.setAttribute('aria-hidden', 'true');
+    hint.append(el('span', '', 'Desliza para ver más'), icon('i-arrow'));
+    wrap.before(box);
+    box.append(hint, wrap);
+    const update = () => {
+      const max = wrap.scrollWidth - wrap.clientWidth;
+      box.classList.toggle('is-scrollable', max > 4);
+      box.classList.toggle('can-left', wrap.scrollLeft > 4);
+      box.classList.toggle('can-right', wrap.scrollLeft < max - 4);
+      if (wrap.scrollLeft > 24) box.classList.add('is-seen');
+    };
+    wrap.addEventListener('scroll', update, { passive: true });
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(update);
+      observer.observe(wrap);
+      if (wrap.firstElementChild) observer.observe(wrap.firstElementChild);
+    }
+    update();
+  });
+}
+
 if (PAGE === 'inicio' && location.hash === '#entrar') window.location.replace('/acceso/');
+initScrollHints();
 
 const GATED = applyDepositGate(PAGE);
 initMoney(PAGE);

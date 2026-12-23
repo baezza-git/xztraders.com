@@ -15872,3 +15872,82 @@ body[data-page="panel"] .page-head + section {
     color: var(--text-3);
   }
 }
+
+/* Tablas que se deslizan (Ciclo BTC, Miedo y codicia; main.js initScrollHints) */
+.scrollx {
+  position: relative;
+}
+
+.scrollx__hint {
+  display: none;
+}
+
+.scrollx.is-scrollable .scrollx__hint {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--violet-hi);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: color 0.3s;
+}
+
+.scrollx__hint svg {
+  width: 15px;
+  height: 15px;
+  animation: scrollx-nudge 1.4s ease-in-out infinite;
+}
+
+.scrollx.is-seen .scrollx__hint {
+  color: var(--text-3);
+}
+
+.scrollx.is-seen .scrollx__hint svg {
+  animation: none;
+}
+
+/* Sombra en el lado que tiene más contenido */
+.scrollx::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  background: linear-gradient(90deg, rgba(15, 15, 20, 0), rgb(15, 15, 20));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.scrollx.can-right::after {
+  opacity: 1;
+}
+
+/* Ciclo: primera columna fija para no perder de qué ciclo es cada dato */
+.scrollx.is-scrollable .cy-table:not(.fg-table) th:first-child,
+.scrollx.is-scrollable .cy-table:not(.fg-table) td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: rgb(15, 15, 20);
+  transition: box-shadow 0.2s;
+}
+
+.scrollx.can-left .cy-table:not(.fg-table) th:first-child,
+.scrollx.can-left .cy-table:not(.fg-table) td:first-child {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), 12px 0 14px -8px rgba(0, 0, 0, 0.95);
+}
+
+@keyframes scrollx-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrollx__hint svg {
+    animation: none;
+  }
+}
