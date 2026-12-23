@@ -15043,3 +15043,16 @@ body[data-page="panel"] .page-head + section {
     display: inline;
   }
 }
+
+/* ==========================================================================
+   Área de socios en escritorio: el contenido a todo el ancho (sin el límite
+   de 1.120 px centrado), con 32 px de margen a cada lado.
+   ========================================================================== */
+@media (min-width: 1021px) {
+  body.has-side main .container,
+  body.has-side .footer .container {
+    max-width: none;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
