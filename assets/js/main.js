@@ -2434,7 +2434,8 @@ function renderCashbackCard(profile) {
 }
 
 /* Análisis de su trading (profile.analysis, src/analysis.js): cómo opera,
-   cuándo y consejos según sus datos. */
+   cuándo, consejos según sus datos y el win rate (con datos de operaciones,
+   que LBANK no nos da: de momento, solo el ejemplo de la cuenta demo). */
 const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DOW_LONG = ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'];
 
@@ -2520,6 +2521,36 @@ function renderAnalysis(profile) {
       return li;
     })
   );
+
+  // Win rate: hace falta el detalle de las operaciones (próximamente).
+  const win = document.querySelector('[data-ana-win]');
+  const head = el('header', 'pcard__head');
+  const hd = el('div');
+  hd.append(el('h3', 'pcard__title', 'Win rate y resultados'), el('p', 'pcard__sub', profile.demo ? 'Ejemplo de la cuenta demo' : 'Con el detalle de tus operaciones'));
+  head.append(hd, el('b', 'ana__soon', profile.demo ? 'EJEMPLO' : 'PRÓXIMAMENTE'));
+  const grid = el('ul', 'ana__win-grid');
+  const demo = profile.demo;
+  const cellW = (label, value, note, tone) => {
+    const li = el('li');
+    li.append(el('span', '', label), el('strong', tone ? `is-${tone}` : '', demo ? value : '—'));
+    if (note && demo) li.append(el('small', '', note));
+    return li;
+  };
+  grid.append(
+    cellW('Win rate', '58 %', '123 de 212 operaciones', 'up'),
+    cellW('Beneficio / pérdida', '1,4', 'Ganas 1,4 por cada 1 que pierdes'),
+    cellW('Mejor par', 'BTCUSDT', '61 % de aciertos'),
+    cellW('Peor hora', '22:00–00:00', 'Win rate del 41 %', 'down')
+  );
+  const foot = el(
+    'p',
+    'ana__win-note',
+    demo
+      ? 'Así se verá con el detalle de tus operaciones: aciertos, pares y horas en las que mejor y peor operas.'
+      : 'Para ver tu win rate, tus mejores pares y tus mejores horas, podrás conectar tu cuenta de LBANK con una clave de solo lectura.'
+  );
+  win.classList.toggle('is-locked', !demo);
+  win.replaceChildren(head, grid, foot);
 }
 
 // Página /cashback/: último pago, próximo, mes, total, día a día y calculadora.
