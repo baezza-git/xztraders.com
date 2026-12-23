@@ -134,6 +134,15 @@ scripts/check-uid.mjs      Prueba la conexión con LBANK desde tu ordenador
 test/                      Tests (npm test)
 ```
 
+## Cuentas de socio (email y contraseña)
+
+Con `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` y `RESEND_API_KEY` definidas, se entra con una cuenta de email verificado (`src/cuentas.js`):
+
+- **Crear cuenta** (`POST /api/registro { email, password, uid, exchange }`): comprueba el UID igual que el login de antes (registrado con el enlace de XZ TRADERS) y manda un email (Resend) con el enlace `https://xztraders.com/acceso/#verificar=…` (48 h). Hasta confirmarlo no se puede entrar. Un email y un UID, una sola cuenta confirmada.
+- **Confirmar** (`POST /api/verificar { token }`), **entrar** (`POST /api/login { email, password }`), **reenviar** (`POST /api/reenviar`), **contraseña olvidada** (`POST /api/olvido`, enlace `#restablecer=…` de 1 hora) y **cambiarla** (`POST /api/restablecer { token, password }`). Reenviar y olvido responden siempre igual, exista o no la cuenta; como mucho un email por minuto y cuenta.
+- Contraseñas con scrypt; de los enlaces solo se guarda el SHA-256. La tabla es `socios` en Supabase (`supabase/socios.sql`), con RLS y sin políticas: solo la API, con la clave de servicio, la lee.
+- Las sesiones antiguas (solo con el UID) dejan de valer y la web lleva a «Crear cuenta». La actualización del panel abierto sigue mandando el UID con la sesión de la cuenta. Sin esas variables, todo funciona como antes (UID).
+
 ## Cómo funciona
 
 `POST /api/login` con `{ "uid": "LBA32323", "password": "…" }`:
@@ -196,6 +205,11 @@ Se configuran en Netlify, en *Site configuration → Environment variables*. Nun
 | `BINGX_API_KEY`         | Para BingX  | Clave de la API de agentes de BingX (acceso de socios de BingX). Márcala como secreta. Sin ella, el acceso con BingX sale como «muy pronto» |
 | `BINGX_API_SECRET`      | Para BingX  | Clave secreta de la misma API. Márcala como secreta |
 | `LOGIN_PASSWORD`        | No          | Contraseña de socios (la misma para todos). Sin ella (ahora), basta el UID; si se activa, hay que volver a poner el campo de contraseña en la portada. Márcala como secreta; si la cambias, las sesiones abiertas siguen valiendo hasta que caduquen (12 h) |
+| `SUPABASE_URL`          | Para las cuentas | URL del proyecto de Supabase (Settings → API), p. ej. `https://abcd.supabase.co` |
+| `SUPABASE_SERVICE_KEY`  | Para las cuentas | Clave `service_role` (secret) de Supabase. Márcala como secreta; nunca en la web |
+| `RESEND_API_KEY`        | Para las cuentas | Clave de la API de Resend. Márcala como secreta |
+| `MAIL_FROM`             | No          | Remitente de los emails (`XZ TRADERS <no-reply@xztraders.com>`); el dominio tiene que estar verificado en Resend |
+| `SITE_URL`              | No          | Web de los enlaces de los emails (`https://xztraders.com`) |
 | `TORNEO_ADMIN_KEY`      | Para `/socios/admin/` | Clave de la página de administración del torneo (12 caracteres o más, larga y aleatoria) |
 | `REQUIRE_DIRECT_INVITE` | No (`true`) | `false` acepta también a los invitados por tus subafiliados            |
 | `SESSION_HOURS`         | No (`12`)   | Horas que dura la sesión                                               |

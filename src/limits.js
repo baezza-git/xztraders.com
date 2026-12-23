@@ -122,6 +122,18 @@ export async function checkLoginLimits({ ip, uid, secret, now, store }) {
   return null;
 }
 
+/**
+ * Cuentas de socio (registro, entrar con email, enlaces…): los mismos límites
+ * por IP y red que el login, y por email (no cuenta como un UID distinto).
+ */
+export async function checkEmailLimits({ ip, email, secret, now, store }) {
+  const blocked = await checkLoginLimits({ ip, uid: null, secret, now, store });
+  if (blocked || !email) return blocked;
+  const s = withFallback(store);
+  if (await bump(s, `mail/${hash(email, secret)}`, LIMITS.uidAttempts, now)) return 'uid';
+  return null;
+}
+
 // Antes de llamar a LBANK (solo si el resultado no está en caché).
 // refresh: actualización en segundo plano, que no puede usar las últimas plazas.
 export async function checkLbankBudget({ now, store, refresh = false }) {

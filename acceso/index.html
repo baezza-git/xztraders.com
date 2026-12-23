@@ -12,7 +12,7 @@
     <!-- Fondo negro desde el primer instante, antes de que carguen fuentes y estilos -->
     <style>html,body{background:#000;color:#fafafa}.sprite{position:absolute;width:0;height:0;overflow:hidden}</style>
     <title>Acceso socios · XZ TRADERS</title>
-    <meta name="description" content="Entra al área de socios de XZ TRADERS con tu UID de LBANK o BingX, sin contraseña." />
+    <meta name="description" content="Entra al área de socios de XZ TRADERS con tu email, o crea tu cuenta con tu UID de LBANK o BingX." />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://xztraders.com/acceso/" />
 
@@ -102,38 +102,81 @@
           <span>XZ TRADERS</span>
         </a>
 
-        <h1 class="access-card__title" id="login-title">Accede a tu panel</h1>
-        <p class="access-card__lead">Escribe tu UID y entra al área de socios, sin contraseña.</p>
+        <h1 class="access-card__title" id="login-title" data-acc-title>Accede a tu panel</h1>
+        <p class="access-card__lead" data-acc-lead>Entra con tu email y tu contraseña. ¿Primera vez o venías con tu UID? Crea tu cuenta en un minuto.</p>
 
-        <div class="login-ex access-card__ex" role="group" aria-label="¿Con qué exchange eres socio?" data-login-exchanges>
-          <button type="button" class="is-on" aria-pressed="true" data-login-exchange="lbank">LBANK</button>
-          <button type="button" aria-pressed="false" data-login-exchange="bingx">BingX</button>
+        <!-- Cuentas de socio (main.js, initLogin): entrar, crear cuenta, contraseña olvidada y los enlaces del email -->
+        <div class="acc-tabs" role="tablist" aria-label="Acceso" data-acc-tabs>
+          <button type="button" role="tab" class="is-on" aria-selected="true" data-acc-tab="entrar">Entrar</button>
+          <button type="button" role="tab" aria-selected="false" data-acc-tab="registro">Crear cuenta</button>
         </div>
 
-        <!-- El mismo formulario que antes iba en la ventana de la portada (main.js, initLogin) -->
-        <form class="access-form" id="login-form" novalidate>
-          <label class="access-form__label" for="uid" data-login-label>Tu UID de LBANK</label>
-          <input
-            class="access-form__input"
-            id="uid"
-            name="uid"
-            type="text"
-            inputmode="text"
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck="false"
-            maxlength="24"
-            placeholder="LBA3232332"
-            required
-          />
-          <p class="access-form__hint" data-login-hint>Está en tu perfil de LBANK y empieza por LBA. Sin contraseña.</p>
-          <a class="access-form__join" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-login-join data-login-join-short>¿Primera vez aquí? Crea tu cuenta en LBANK</a>
+        <form class="access-form" id="login-form" data-acc-pane="entrar" novalidate>
+          <label class="access-form__label" for="login-email">Email</label>
+          <input class="access-form__input access-form__input--text" id="login-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          <label class="access-form__label access-form__label--gap" for="login-password">Contraseña</label>
+          <input class="access-form__input access-form__input--text" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required />
+          <button type="button" class="access-form__link" data-acc-go="olvido">¿Has olvidado tu contraseña?</button>
           <button class="btn btn--block access-form__submit login__submit" type="submit">
             <span class="login__spinner" aria-hidden="true"></span>
             <span>Entrar al panel</span>
             <svg aria-hidden="true"><use href="#i-arrow" /></svg>
           </button>
         </form>
+
+        <form class="access-form" id="register-form" data-acc-pane="registro" novalidate hidden>
+          <p class="access-form__label">¿Con qué exchange eres socio?</p>
+          <div class="login-ex access-form__ex" role="group" aria-label="¿Con qué exchange eres socio?" data-login-exchanges>
+            <button type="button" class="is-on" aria-pressed="true" data-login-exchange="lbank">LBANK</button>
+            <button type="button" aria-pressed="false" data-login-exchange="bingx">BingX</button>
+          </div>
+          <label class="access-form__label access-form__label--gap" for="uid" data-login-label>Tu UID de LBANK</label>
+          <input class="access-form__input" id="uid" name="uid" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="LBA3232332" required />
+          <p class="access-form__hint" data-login-hint>Está en tu perfil de LBANK y empieza por LBA.</p>
+          <a class="access-form__join" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-login-join data-login-join-short>¿Aún no tienes cuenta? Créala en LBANK</a>
+          <label class="access-form__label access-form__label--gap" for="reg-email">Email</label>
+          <input class="access-form__input access-form__input--text" id="reg-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          <label class="access-form__label access-form__label--gap" for="reg-password">Contraseña</label>
+          <input class="access-form__input access-form__input--text" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+          <p class="access-form__hint">Mínimo 8 caracteres.</p>
+          <button class="btn btn--block access-form__submit login__submit" type="submit">
+            <span class="login__spinner" aria-hidden="true"></span>
+            <span>Crear mi cuenta</span>
+            <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+          </button>
+          <p class="access-form__fine">Te mandaremos un email para confirmarlo. Solo lo usamos para tu cuenta de socio.</p>
+        </form>
+
+        <form class="access-form" id="forgot-form" data-acc-pane="olvido" novalidate hidden>
+          <label class="access-form__label" for="forgot-email">Email de tu cuenta</label>
+          <input class="access-form__input access-form__input--text" id="forgot-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          <button class="btn btn--block access-form__submit login__submit" type="submit">
+            <span class="login__spinner" aria-hidden="true"></span>
+            <span>Mandarme el enlace</span>
+            <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+          </button>
+          <button type="button" class="access-form__link access-form__link--center" data-acc-go="entrar">← Volver a entrar</button>
+        </form>
+
+        <form class="access-form" id="reset-form" data-acc-pane="restablecer" novalidate hidden>
+          <label class="access-form__label" for="reset-password">Contraseña nueva</label>
+          <input class="access-form__input access-form__input--text" id="reset-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+          <p class="access-form__hint">Mínimo 8 caracteres.</p>
+          <button class="btn btn--block access-form__submit login__submit" type="submit">
+            <span class="login__spinner" aria-hidden="true"></span>
+            <span>Guardar y entrar</span>
+            <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+          </button>
+        </form>
+
+        <!-- Mensajes: email enviado, activando la cuenta… -->
+        <div class="acc-msg" data-acc-pane="mensaje" hidden>
+          <span class="acc-msg__icon" aria-hidden="true"><svg><use href="#i-check" /></svg></span>
+          <p class="acc-msg__text" data-acc-msg></p>
+          <button type="button" class="btn btn--ghost btn--block" data-acc-resend hidden>Reenviar el email</button>
+          <button type="button" class="access-form__link access-form__link--center" data-acc-go="entrar">← Volver a entrar</button>
+        </div>
+
         <div class="login__result access-card__result" id="login-result" role="status" aria-live="polite"></div>
 
         <p class="access-card__help">¿Problemas para entrar? <a class="link" href="/" data-link="contact">Habla con Soporte</a></p>

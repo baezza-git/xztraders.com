@@ -2,7 +2,10 @@
    API del área de socios. La función de Netlify (netlify/functions/api.mjs)
    solo llama aquí. La web está en GitHub Pages (otro dominio), así que
    responde con CORS a los orígenes de ALLOWED_ORIGINS.
-     POST /api/login   { uid } → comprueba en LBANK y da el token y el panel
+     POST /api/login   { email, password } → entra con la cuenta (src/cuentas.js)
+                       { uid } → solo la actualización del panel abierto (o sin registro activo)
+     POST /api/registro, /api/verificar, /api/reenviar, /api/olvido, /api/restablecer
+                       → cuentas de socio con email verificado (src/cuentas.js)
      GET  /api/me      → panel del token (Authorization: Bearer <token>)
      GET  /api/torneo  → clasificación del torneo semanal, solo con sesión (src/torneo/)
      GET  /api/admin/torneo  → administración del torneo (X-Admin-Key = TORNEO_ADMIN_KEY)
@@ -12,8 +15,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { LBankError } from './lbank.js';
 import { checkMember, parseUid, readConfig } from './member.js';
-import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession } from './session.js';
-import { adminFailure, adminLocked, checkLbankBudget, checkLoginLimits, resetLimits } from './limits.js';
+import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession as readRawSession } from './session.js';
+import { AccountsError, MAIL_GAP_MS, RESET_HOURS, VERIFY_HOURS, accountsEnabled, checkPassword, dummyCheck, hashPassword, newToken, normalizeEmail, passwordProblem, resendMailer, resetEmail, supabaseAccounts, tokenHash, validToken, verifyEmail } from './cuentas.js';
+import { adminFailure, adminLocked, checkEmailLimits, checkLbankBudget, checkLoginLimits, resetLimits } from './limits.js';
 import { buildProfile, depositLocked, exchangeOf } from './tiers.js';
 import { KEYS as TORNEO_KEYS, markPaid, readAdmin, readRanking, readTournament } from './torneo/job.js';
 import { achievementContext, evaluateAchievements } from './logros.js';
@@ -148,6 +152,16 @@ function hasSecret(env) {
   return String(env.SESSION_SECRET || '').length >= 32;
 }
 
+// Sesión del socio. Con el registro activo (src/cuentas.js), solo valen las
+// abiertas con una cuenta de email verificado (acc) y la demo: las antiguas,
+// solo con el UID, dejan de valer y la web lleva a crear la cuenta.
+function memberSession(request, env, now) {
+  const session = readRawSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return null;
+  if (accountsEnabled(env) && !session.acc && !session.demo) return null;
+  return session;
+}
+
 // Contraseña de socios (LOGIN_PASSWORD; sin ella, basta el UID). Las
 // actualizaciones en segundo plano de la web llevan la sesión abierta del mismo
 // UID y no la necesitan. Los intentos fallidos cuentan en los límites de arriba.
@@ -159,64 +173,264 @@ function passwordOk(env, password, refresh) {
 }
 
 const LIMIT_CODES = { ip: 'rate_limited', uid: 'rate_limited', uids: 'too_many_uids' };
+const limitResponse = (blocked) => {
+  console.warn(`Login bloqueado por límite: ${blocked}`);
+  return json({ ok: false, code: LIMIT_CODES[blocked] }, 429, { 'Retry-After': blocked === 'uids' ? '3600' : '600' });
+};
 
-async function login(request, env, { fetchImpl, now, ip, store, limitStore }) {
-  const config = readConfig(env);
-  if (!config.apiKey || !config.secretKey || !hasSecret(env)) {
-    console.error('Faltan secretos: LBANK_API_KEY, LBANK_API_SECRET o SESSION_SECRET (32+ caracteres)');
-    return json({ ok: false, code: 'unavailable' }, 503);
-  }
-
-  let payload = null;
+async function readBody(request) {
   try {
     const text = await request.text();
-    if (text.length <= 1024) payload = JSON.parse(text);
+    if (text.length <= 2048) return JSON.parse(text);
   } catch {}
-  // Acceso con BingX (src/bingx.js). Sin sus claves en Netlify, en espera.
-  if (payload?.exchange === 'bingx') {
-    if (!hasBingx(env)) return json({ ok: false, code: 'bingx_pending' }, 200);
-    return loginBingx(request, env, payload, { fetchImpl, now, ip, store, limitStore });
-  }
-  const demo = isDemoUid(payload?.uid);
-  const id = parseUid(payload?.uid);
-  const uid = demo ? DEMO_UID : id ? id.openId || id.numOpenId : null;
+  return null;
+}
 
+/**
+ * Comprueba un UID de LBANK o BingX (registrado con el enlace de XZ TRADERS,
+ * depósito, volumen…), con los límites y la caché de siempre. Devuelve
+ * { error: Response } o { uid, result, refresh, demo }.
+ * - previous: la sesión abierta (si es del mismo UID, es una actualización).
+ * - onlyRefresh: si no es una actualización, para antes de llamar al exchange
+ *   (con el registro activo, ya no se entra solo con el UID).
+ * - askPassword: comprueba LOGIN_PASSWORD (el acceso antiguo con UID).
+ * - limits: false con el UID guardado de una cuenta (ya contó en sus límites).
+ */
+async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limitStore }, { previous = null, onlyRefresh = false, askPassword = false, password, limits = true } = {}) {
+  if (!hasSecret(env)) {
+    console.error('Falta SESSION_SECRET (32+ caracteres)');
+    return { error: json({ ok: false, code: 'unavailable' }, 503) };
+  }
+  if (exchange === 'bingx') {
+    if (!hasBingx(env)) return { error: json({ ok: false, code: 'bingx_pending' }, 200) };
+    const uid = parseBingxUid(rawUid);
+    const key = uid ? `bx:${uid}` : null;
+    const blocked = limits && (await checkLoginLimits({ ip, uid: key, secret: env.SESSION_SECRET, now, store: limitStore }));
+    if (blocked) return { error: limitResponse(blocked) };
+    if (!uid) return { error: json({ ok: false, code: 'invalid_uid' }, 400) };
+    const refresh = previous?.uid === uid;
+    if (onlyRefresh && !refresh) return { error: json({ ok: false, code: 'registro_requerido' }, 200) };
+    if (askPassword && !passwordOk(env, password, refresh)) return { error: json({ ok: false, code: 'bad_password' }, 401) };
+    let result = await cachedResult(key, now, limitStore);
+    if (!result) {
+      try {
+        result = { ...(await checkBingxMember(uid, bingxConfig(env), fetchImpl, now, store)), checkedAt: now };
+      } catch (err) {
+        if (!(err instanceof BingXError)) throw err;
+        console.error(`BingX: ${err.message} (code=${err.code}, status=${err.status})`);
+        return { error: json({ ok: false, code: 'unavailable' }, 502) };
+      }
+      await storeResult(key, result, now, limitStore);
+    }
+    return { uid, result, refresh, demo: false };
+  }
+
+  const config = readConfig(env);
+  if (!config.apiKey || !config.secretKey) {
+    console.error('Faltan secretos: LBANK_API_KEY o LBANK_API_SECRET');
+    return { error: json({ ok: false, code: 'unavailable' }, 503) };
+  }
+  const demo = isDemoUid(rawUid);
+  const id = parseUid(rawUid);
+  const uid = demo ? DEMO_UID : id ? id.openId || id.numOpenId : null;
   // Límites antes de nada (también cuentan los intentos con UID no válido).
-  const blocked = await checkLoginLimits({ ip, uid, secret: env.SESSION_SECRET, now, store: limitStore });
-  if (blocked) {
-    console.warn(`Login bloqueado por límite: ${blocked}`);
-    return json({ ok: false, code: LIMIT_CODES[blocked] }, 429, { 'Retry-After': blocked === 'uids' ? '3600' : '600' });
-  }
-  if (demo) {
-    const session = { uid: DEMO_UID, at: now, stats: demoStats(now), demo: true };
-    return json({ ok: true, token: createSession(session, env.SESSION_SECRET, now, sessionHours(env)), profile: buildProfile(session, env, now) }, 200);
-  }
-  if (!id) return json({ ok: false, code: 'invalid_uid' }, 400);
+  const blocked = limits && (await checkLoginLimits({ ip, uid, secret: env.SESSION_SECRET, now, store: limitStore }));
+  if (blocked) return { error: limitResponse(blocked) };
+  if (demo) return { uid: DEMO_UID, result: { ok: true, stats: demoStats(now), checkedAt: now }, refresh: previous?.uid === DEMO_UID, demo: true };
+  if (!id) return { error: json({ ok: false, code: 'invalid_uid' }, 400) };
   // Con la sesión abierta del mismo UID: actualización en segundo plano del panel.
-  const refresh = readSession(readBearer(request), env.SESSION_SECRET, now)?.uid === uid;
-  if (!passwordOk(env, payload?.password, refresh)) return json({ ok: false, code: 'bad_password' }, 401);
+  const refresh = previous?.uid === uid;
+  if (onlyRefresh && !refresh) return { error: json({ ok: false, code: 'registro_requerido' }, 200) };
+  if (askPassword && !passwordOk(env, password, refresh)) return { error: json({ ok: false, code: 'bad_password' }, 401) };
 
   let result = await cachedResult(uid, now, limitStore);
   if (!result) {
     if (await checkLbankBudget({ now, store: limitStore, refresh })) {
       console.warn('Login en espera: cupo de LBANK del minuto agotado');
-      return json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' });
+      return { error: json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' }) };
     }
     try {
       result = { ...(await checkMember(id, config, fetchImpl, now, store)), checkedAt: now };
     } catch (err) {
       if (!(err instanceof LBankError)) throw err;
       console.error(`LBANK: ${err.message} (code=${err.code}, status=${err.status})`);
-      return json({ ok: false, code: 'unavailable' }, 502);
+      return { error: json({ ok: false, code: 'unavailable' }, 502) };
     }
     await storeResult(uid, result, now, limitStore);
   }
+  return { uid, result, refresh, demo: false };
+}
 
-  if (!result.ok) return json({ ok: false, code: result.code }, 200);
+// Token y panel de una sesión (con la cuenta, si la hay).
+function sessionResponse(env, now, { uid, result, demo, acc }) {
+  const session = { uid, at: result.checkedAt, stats: result.stats, ...(demo ? { demo: true } : {}), ...(acc ? { acc } : {}) };
+  return json({ ok: true, token: createSession(session, env.SESSION_SECRET, now, sessionHours(env)), profile: buildProfile(session, env, now) }, 200);
+}
 
-  const session = { uid, at: result.checkedAt, stats: result.stats };
-  const token = createSession(session, env.SESSION_SECRET, now, sessionHours(env));
-  return json({ ok: true, token, profile: buildProfile(session, env, now) }, 200);
+async function login(request, env, ctx) {
+  const payload = await readBody(request);
+  if (payload && 'email' in payload) return accountLogin(env, payload, ctx);
+  // Con el UID: la actualización en segundo plano del panel abierto (lleva la
+  // sesión), la cuenta demo o, sin el registro activo, el acceso de antes.
+  const previous = memberSession(request, env, ctx.now);
+  const exchange = payload?.exchange === 'bingx' ? 'bingx' : 'lbank';
+  const onlyRefresh = accountsEnabled(env) && !(exchange === 'lbank' && isDemoUid(payload?.uid));
+  const check = await checkUid(env, exchange, payload?.uid, ctx, { previous, onlyRefresh, askPassword: true, password: payload?.password });
+  if (check.error) return check.error;
+  if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
+  return sessionResponse(env, ctx.now, { ...check, acc: previous?.uid === check.uid ? previous.acc : undefined });
+}
+
+// ───────────────────────── Cuentas de socio (src/cuentas.js)
+
+function accountsOf(env, { accounts, fetchImpl }) {
+  if (!accountsEnabled(env) || !hasSecret(env)) return null;
+  return accounts || supabaseAccounts(env, fetchImpl);
+}
+
+const mailerOf = (env, { mailer, fetchImpl }) => mailer || resendMailer(env, fetchImpl);
+const iso = (ms) => new Date(ms).toISOString();
+const expired = (value, now) => !value || Date.parse(value) <= now;
+
+// Límites por IP y por email (los mismos contadores que el login).
+const mailLimits = (env, email, { ip, now, limitStore }) => checkEmailLimits({ ip, email, secret: env.SESSION_SECRET, now, store: limitStore });
+
+async function sendVerify(env, ctx, account, now) {
+  const token = newToken();
+  await ctx.accounts.update(account.id, { verify_hash: tokenHash(token), verify_exp: iso(now + VERIFY_HOURS * 3_600_000), mail_at: iso(now) });
+  await mailerOf(env, ctx)({ to: account.email, ...verifyEmail(env, token) });
+}
+
+const recentlyMailed = (account, now) => account.mail_at && now - Date.parse(account.mail_at) < MAIL_GAP_MS;
+
+// Errores de Supabase o Resend: «unavailable», sin detalles.
+async function withAccounts(env, ctx, fn) {
+  const accounts = accountsOf(env, ctx);
+  if (!accounts) return json({ ok: false, code: 'unavailable' }, 503);
+  try {
+    return await fn({ ...ctx, accounts });
+  } catch (err) {
+    if (!(err instanceof AccountsError)) throw err;
+    console.error(`Cuentas: ${err.message}`);
+    return json({ ok: false, code: 'unavailable' }, 502);
+  }
+}
+
+// POST /api/registro { email, password, uid, exchange }
+function register(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const body = await readBody(request);
+    const email = normalizeEmail(body?.email);
+    const blocked = await mailLimits(env, email, c);
+    if (blocked) return limitResponse(blocked);
+    if (!email) return json({ ok: false, code: 'email_invalid' }, 400);
+    const problem = passwordProblem(body?.password);
+    if (problem) return json({ ok: false, code: problem }, 400);
+    const exchange = body?.exchange === 'bingx' ? 'bingx' : 'lbank';
+    if (exchange === 'lbank' && isDemoUid(body?.uid) && !env.DEMO_ACCOUNTS) return json({ ok: false, code: 'invalid_uid' }, 400);
+
+    const existing = await c.accounts.byEmail(email);
+    if (existing?.verified) return json({ ok: false, code: 'email_taken' }, 409);
+    // El UID tiene que ser de un socio (registrado con el enlace de XZ TRADERS).
+    const check = await checkUid(env, exchange, body?.uid, c);
+    if (check.error) return check.error;
+    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
+    if (await c.accounts.verifiedByUid(exchange, check.uid)) return json({ ok: false, code: 'uid_taken' }, 409);
+
+    const row = { email, pass_hash: await hashPassword(body.password), exchange, uid: check.uid };
+    // Sin confirmar todavía: se puede volver a registrar (otra contraseña u otro UID).
+    let account = existing ? await c.accounts.update(existing.id, row) : await c.accounts.insert(row);
+    if (!account) return json({ ok: false, code: 'email_taken' }, 409);
+    if (!recentlyMailed(existing || {}, c.now)) await sendVerify(env, c, account, c.now);
+    return json({ ok: true, sent: true }, 200);
+  });
+}
+
+// POST /api/verificar { token } → confirma el email y abre la sesión.
+function verify(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const body = await readBody(request);
+    const blocked = await mailLimits(env, null, c);
+    if (blocked) return limitResponse(blocked);
+    if (!validToken(body?.token)) return json({ ok: false, code: 'token_invalid' }, 400);
+    const account = await c.accounts.byVerifyHash(tokenHash(body.token));
+    if (!account || expired(account.verify_exp, c.now)) return json({ ok: false, code: 'token_invalid' }, 400);
+    if (await c.accounts.verifiedByUid(account.exchange, account.uid)) return json({ ok: false, code: 'uid_taken' }, 409);
+    const done = await c.accounts.update(account.id, { verified: true, verified_at: iso(c.now), verify_hash: null, verify_exp: null, mail_at: null, last_login: iso(c.now) });
+    if (!done) return json({ ok: false, code: 'uid_taken' }, 409);
+    const check = await checkUid(env, account.exchange, account.uid, c, { limits: false });
+    if (check.error) return check.error;
+    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
+    return sessionResponse(env, c.now, { ...check, acc: account.id });
+  });
+}
+
+// POST /api/login { email, password }
+function accountLogin(env, body, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const email = normalizeEmail(body?.email);
+    const blocked = await mailLimits(env, email, c);
+    if (blocked) return limitResponse(blocked);
+    const account = email ? await c.accounts.byEmail(email) : null;
+    const good = account ? await checkPassword(body?.password, account.pass_hash) : await dummyCheck(body?.password);
+    if (!account || !good) return json({ ok: false, code: 'bad_credentials' }, 401);
+    if (!account.verified) return json({ ok: false, code: 'not_verified' }, 403);
+    const check = await checkUid(env, account.exchange, account.uid, c, { limits: false });
+    if (check.error) return check.error;
+    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
+    await c.accounts.update(account.id, { last_login: iso(c.now) });
+    return sessionResponse(env, c.now, { ...check, acc: account.id });
+  });
+}
+
+// POST /api/reenviar { email } → otra vez el email de confirmación. Siempre
+// responde igual, exista o no la cuenta.
+function resendVerify(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const body = await readBody(request);
+    const email = normalizeEmail(body?.email);
+    const blocked = await mailLimits(env, email, c);
+    if (blocked) return limitResponse(blocked);
+    const account = email ? await c.accounts.byEmail(email) : null;
+    if (account && !account.verified && !recentlyMailed(account, c.now)) await sendVerify(env, c, account, c.now);
+    return json({ ok: true, sent: true }, 200);
+  });
+}
+
+// POST /api/olvido { email } → enlace para cambiar la contraseña (1 hora).
+function forgot(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const body = await readBody(request);
+    const email = normalizeEmail(body?.email);
+    const blocked = await mailLimits(env, email, c);
+    if (blocked) return limitResponse(blocked);
+    const account = email ? await c.accounts.byEmail(email) : null;
+    if (account?.verified && !recentlyMailed(account, c.now)) {
+      const token = newToken();
+      await c.accounts.update(account.id, { reset_hash: tokenHash(token), reset_exp: iso(c.now + RESET_HOURS * 3_600_000), mail_at: iso(c.now) });
+      await mailerOf(env, c)({ to: account.email, ...resetEmail(env, token) });
+    }
+    return json({ ok: true, sent: true }, 200);
+  });
+}
+
+// POST /api/restablecer { token, password } → contraseña nueva y sesión abierta.
+function resetPassword(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const body = await readBody(request);
+    const blocked = await mailLimits(env, null, c);
+    if (blocked) return limitResponse(blocked);
+    if (!validToken(body?.token)) return json({ ok: false, code: 'token_invalid' }, 400);
+    const problem = passwordProblem(body?.password);
+    if (problem) return json({ ok: false, code: problem }, 400);
+    const account = await c.accounts.byResetHash(tokenHash(body.token));
+    if (!account || expired(account.reset_exp, c.now)) return json({ ok: false, code: 'token_invalid' }, 400);
+    await c.accounts.update(account.id, { pass_hash: await hashPassword(body.password), reset_hash: null, reset_exp: null, last_login: iso(c.now) });
+    const check = await checkUid(env, account.exchange, account.uid, c, { limits: false });
+    if (check.error) return check.error;
+    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
+    return sessionResponse(env, c.now, { ...check, acc: account.id });
+  });
 }
 
 // Indicador XZ Scalping (src/scalping.js): velas y señales, solo con sesión y
@@ -226,7 +440,7 @@ const SCALPING_CACHE_MS = { 1: 10_000, 5: 30_000 };
 const scalpingCache = new Map(); // `${coin}:${tf}` → { candles, view, at }
 
 async function scalping(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   const url = new URL(request.url);
@@ -253,7 +467,7 @@ const INTRADIA_CACHE_MS = 60_000;
 const intradiaCache = new Map(); // `${coin}:${tf}` → { candles, view, at }
 
 async function intradia(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   const url = new URL(request.url);
@@ -276,39 +490,9 @@ async function intradia(request, env, { now, fetchImpl }) {
 
 // Acceso con el UID de BingX: mismos límites y caché que LBANK, con «bx:»
 // delante del UID para no mezclarlo con los UID numéricos de LBANK.
-async function loginBingx(request, env, payload, { fetchImpl, now, ip, store, limitStore }) {
-  const uid = parseBingxUid(payload?.uid);
-  const key = uid ? `bx:${uid}` : null;
-  const blocked = await checkLoginLimits({ ip, uid: key, secret: env.SESSION_SECRET, now, store: limitStore });
-  if (blocked) {
-    console.warn(`Login bloqueado por límite: ${blocked}`);
-    return json({ ok: false, code: LIMIT_CODES[blocked] }, 429, { 'Retry-After': blocked === 'uids' ? '3600' : '600' });
-  }
-  if (!uid) return json({ ok: false, code: 'invalid_uid' }, 400);
-  const refresh = readSession(readBearer(request), env.SESSION_SECRET, now)?.uid === uid;
-  if (!passwordOk(env, payload?.password, refresh)) return json({ ok: false, code: 'bad_password' }, 401);
-
-  let result = await cachedResult(key, now, limitStore);
-  if (!result) {
-    try {
-      result = { ...(await checkBingxMember(uid, bingxConfig(env), fetchImpl, now, store)), checkedAt: now };
-    } catch (err) {
-      if (!(err instanceof BingXError)) throw err;
-      console.error(`BingX: ${err.message} (code=${err.code}, status=${err.status})`);
-      return json({ ok: false, code: 'unavailable' }, 502);
-    }
-    await storeResult(key, result, now, limitStore);
-  }
-  if (!result.ok) return json({ ok: false, code: result.code }, 200);
-
-  const session = { uid, at: result.checkedAt, stats: result.stats };
-  const token = createSession(session, env.SESSION_SECRET, now, sessionHours(env));
-  return json({ ok: true, token, profile: buildProfile(session, env, now) }, 200);
-}
-
 // Academia (src/academia.js): módulos y clases, solo con sesión de socio.
 function academia(request, env, { now }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   return json({ ok: true, modulos: academiaForMembers() }, 200);
@@ -316,7 +500,7 @@ function academia(request, env, { now }) {
 
 // Mapa de calor de liquidaciones (src/heatmap.js): solo con sesión de socio.
 async function heatmap(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   const url = new URL(request.url);
@@ -342,7 +526,7 @@ const NEWS_CACHE_MS = 60_000;
 const newsCache = new Map(); // 'cripto' → { items, at }
 
 async function news(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   const feed = String(new URL(request.url).searchParams.get('feed') || 'cripto');
@@ -367,7 +551,7 @@ const CYCLE_CACHE_MS = 60 * 60_000;
 let cycleCache = null; // { data, at }
 
 async function cycle(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   if (!cycleCache || now - cycleCache.at > CYCLE_CACHE_MS) {
@@ -387,7 +571,7 @@ const FNG_CACHE_MS = 30 * 60_000;
 let fngCache = null; // { data, at }
 
 async function fearGreed(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   if (!fngCache || now - fngCache.at > FNG_CACHE_MS) {
@@ -443,7 +627,7 @@ export function buildRanking(data, { uid, volume = 0, now }) {
 }
 
 async function ranking(request, env, { now, tournamentStore }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   if (exchangeOf(session.stats) === 'bingx') return json({ ok: false, code: 'lbank_only' }, 200);
@@ -492,7 +676,7 @@ async function bestPlaces(tournamentStore, now) {
 }
 
 async function achievements(request, env, { now, store, achievementStore = store, tournamentStore }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   const uid = session.uid;
@@ -560,7 +744,7 @@ const WHALES_CACHE_MS = 2 * 60_000;
 let whalesCache = null; // { data, at }
 
 async function whales(request, env, { now, fetchImpl }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
   if (!whalesCache || now - whalesCache.at > WHALES_CACHE_MS) {
@@ -576,7 +760,7 @@ async function whales(request, env, { now, fetchImpl }) {
 
 // Torneo semanal: solo con sesión de socio.
 async function tournament(request, env, { now, tournamentStore }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (!tournamentCache || now - tournamentCache.at > TOURNAMENT_CACHE_MS) {
     try {
@@ -628,7 +812,7 @@ async function admin(request, env, { now, ip, limitStore, tournamentStore, trigg
 }
 
 function me(request, env, { now }) {
-  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   return json({ ok: true, profile: buildProfile(session, env, now) }, 200);
 }
@@ -643,17 +827,22 @@ export async function handleApi(request, env, options = {}) {
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
   else if (request.method === 'OPTIONS') response = new Response(null, { status: 204 });
   else if (!allowed.includes(request.method)) response = json({ ok: false, code: 'method_not_allowed' }, 405, { Allow: allowed.join(', ') });
   else if (!originAllowed(request, env)) response = json({ ok: false, code: 'forbidden' }, 403);
-  else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore });
+  else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/registro') response = await register(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/verificar') response = await verify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/reenviar') response = await resendVerify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/olvido') response = await forgot(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/restablecer') response = await resetPassword(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store, tournamentStore });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });

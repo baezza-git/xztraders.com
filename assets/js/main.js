@@ -25,6 +25,11 @@ const LINKS = {
 const API_BASE = 'https://xztraders-socios.netlify.app';
 const API = {
   login: `${API_BASE}/api/login`,
+  registro: `${API_BASE}/api/registro`,
+  verificar: `${API_BASE}/api/verificar`,
+  reenviar: `${API_BASE}/api/reenviar`,
+  olvido: `${API_BASE}/api/olvido`,
+  restablecer: `${API_BASE}/api/restablecer`,
   me: `${API_BASE}/api/me`,
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
@@ -71,7 +76,7 @@ const LOGIN_MESSAGES = {
   },
   not_registered: {
     title: 'Aún no eres socio de XZ TRADERS',
-    text: 'Esta cuenta no está registrada con el enlace de XZ TRADERS. Regístrate en LBANK con nuestro enlace, deposita 100 USDT o USDC y vuelve a entrar con tu UID. Si acabas de registrarte, espera unos 10 minutos.',
+    text: 'Esta cuenta no está registrada con el enlace de XZ TRADERS. Regístrate en LBANK con nuestro enlace, deposita 100 USDT o USDC y vuelve a crear tu cuenta con tu UID. Si acabas de registrarte, espera unos 10 minutos.',
     actions: [{ label: 'Registrarme en LBANK', link: 'lbank', primary: true }],
   },
   not_direct: {
@@ -81,7 +86,7 @@ const LOGIN_MESSAGES = {
   },
   bingx_pending: {
     title: 'El acceso con BingX llega muy pronto',
-    text: 'Estamos conectando BingX para comprobar las cuentas. Si ya te registraste con el enlace de XZ TRADERS y depositaste, guarda tu UID: en unos días podrás entrar con él.',
+    text: 'Estamos conectando BingX para comprobar las cuentas. Si ya te registraste con el enlace de XZ TRADERS y depositaste, guarda tu UID: en unos días podrás crear tu cuenta con él.',
   },
   rate_limited: {
     title: 'Demasiados intentos',
@@ -98,6 +103,39 @@ const LOGIN_MESSAGES = {
   unavailable: {
     title: 'No hemos podido comprobarlo ahora',
     text: 'Inténtalo de nuevo en unos minutos.',
+  },
+  // Cuentas de socio (email y contraseña).
+  bad_credentials: {
+    title: 'Email o contraseña incorrectos',
+    text: 'Revisa los dos. Si no recuerdas la contraseña, pulsa «¿Has olvidado tu contraseña?». Si aún no tienes cuenta, créala en «Crear cuenta».',
+  },
+  email_invalid: {
+    title: 'Revisa tu email',
+    text: 'Escríbelo completo, por ejemplo nombre@gmail.com.',
+  },
+  password_short: {
+    title: 'Contraseña demasiado corta',
+    text: 'Usa al menos 8 caracteres.',
+  },
+  password_long: {
+    title: 'Contraseña demasiado larga',
+    text: 'Usa como mucho 128 caracteres.',
+  },
+  email_taken: {
+    title: 'Ya hay una cuenta con este email',
+    text: 'Entra con tu contraseña en «Entrar». Si no la recuerdas, pulsa «¿Has olvidado tu contraseña?».',
+  },
+  uid_taken: {
+    title: 'Este UID ya tiene una cuenta',
+    text: 'Ya hay una cuenta de socio confirmada con este UID. Entra con su email; si no es tuya, escribe a Soporte.',
+  },
+  token_invalid: {
+    title: 'El enlace ha caducado o ya se usó',
+    text: 'Pide otro: para activar la cuenta, intenta entrar y te ofrecemos reenviarlo; para la contraseña, pulsa «¿Has olvidado tu contraseña?».',
+  },
+  registro_requerido: {
+    title: 'Ahora se entra con email y contraseña',
+    text: 'Crea tu cuenta una sola vez en «Crear cuenta», con tu UID, tu email y una contraseña.',
   },
 };
 
@@ -465,12 +503,15 @@ const MEMBER_TABS = [
 ];
 const MEMBER_PAGES = MEMBER_TABS.filter((tab) => tab.page).map((tab) => tab.page);
 
-function logout() {
+function logout(rejected = false) {
+  // Sesión antigua (solo con el UID): la API ya no la acepta; lleva a crear la cuenta.
+  const old = sessionData();
+  const oldSession = Boolean(old && !old.acc && !old.demo);
   session.clear();
   try {
     sessionStorage.removeItem(UID_VISIBLE_KEY);
   } catch {}
-  window.location.assign('/');
+  window.location.assign(rejected && oldSession ? '/acceso/?motivo=registro' : '/');
 }
 
 // Menú de escritorio: el aspecto completo (texto del logo e iconos) si cabe;
@@ -1142,16 +1183,82 @@ function initSessionNav() {
   if (ctaLabel) ctaLabel.textContent = 'Ir a mi panel';
 }
 
-// Portada: formulario del UID. Al entrar, lleva al panel (/socios/).
+// Página de acceso (/acceso/): cuentas de socio con email verificado.
+// Entrar (email y contraseña), Crear cuenta (exchange, UID, email y
+// contraseña), contraseña olvidada y los enlaces del email:
+// /acceso/#verificar=TOKEN y /acceso/#restablecer=TOKEN.
+async function accountPost(url, body) {
+  try {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (response.status === 429) return { ok: false, code: 'rate_limited' };
+    return await response.json().catch(() => ({ ok: false, code: 'unavailable' }));
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
+}
+
 function initLogin() {
   const form = document.getElementById('login-form');
   const result = document.getElementById('login-result');
   if (!form || !result) return;
+  const registerForm = document.getElementById('register-form');
+  const forgotForm = document.getElementById('forgot-form');
+  const resetForm = document.getElementById('reset-form');
+  const panes = document.querySelectorAll('[data-acc-pane]');
+  const tabs = document.querySelector('[data-acc-tabs]');
+  const msgText = document.querySelector('[data-acc-msg]');
+  const resend = document.querySelector('[data-acc-resend]');
+  const LEADS = {
+    entrar: ['Accede a tu panel', 'Entra con tu email y tu contraseña. ¿Primera vez o venías con tu UID? Crea tu cuenta en un minuto.'],
+    registro: ['Crea tu cuenta de socio', 'Con tu UID de LBANK o BingX (registrado con el enlace de XZ TRADERS), tu email y una contraseña.'],
+    olvido: ['¿Has olvidado tu contraseña?', 'Escribe el email de tu cuenta y te mandamos un enlace para elegir una nueva.'],
+    restablecer: ['Elige tu contraseña nueva', 'Al guardarla, entras directamente a tu panel.'],
+  };
+  let pendingEmail = '';
 
-  // El formulario está en /acceso/ (antes, en una ventana de la portada).
-  const input = form.elements.uid;
-  const button = form.querySelector('button[type="submit"]');
-  // LBANK o BingX: cambia el texto del campo y el enlace de registro.
+  const show = (name, { focus = true, keepResult = false } = {}) => {
+    panes.forEach((p) => {
+      p.hidden = p.dataset.accPane !== name;
+    });
+    tabs?.querySelectorAll('[data-acc-tab]').forEach((t) => {
+      const on = t.dataset.accTab === name;
+      t.classList.toggle('is-on', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    if (tabs) tabs.hidden = !(name === 'entrar' || name === 'registro');
+    if (LEADS[name]) {
+      setText('[data-acc-title]', LEADS[name][0]);
+      setText('[data-acc-lead]', LEADS[name][1]);
+    }
+    if (!keepResult) result.replaceChildren();
+    if (focus) document.querySelector(`[data-acc-pane="${name}"] input:not([type="hidden"])`)?.focus({ preventScroll: true });
+  };
+  // Pantalla de mensaje (email enviado, activando la cuenta…).
+  const message = (title, text, { withResend = false, back = true } = {}) => {
+    show('mensaje', { focus: false });
+    setText('[data-acc-title]', title);
+    setText('[data-acc-lead]', '');
+    if (msgText) msgText.textContent = text;
+    if (resend) resend.hidden = !withResend;
+    document.querySelectorAll('[data-acc-pane="mensaje"] [data-acc-go]').forEach((b) => (b.hidden = !back));
+  };
+
+  tabs?.addEventListener('click', (event) => {
+    const t = event.target.closest('[data-acc-tab]');
+    if (t) show(t.dataset.accTab);
+  });
+  document.querySelectorAll('[data-acc-go]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const target = b.dataset.accGo;
+      // El email ya escrito pasa de un formulario a otro.
+      const email = form.elements.email.value || registerForm?.elements.email.value || '';
+      if (target === 'olvido' && forgotForm && !forgotForm.elements.email.value) forgotForm.elements.email.value = email;
+      show(target);
+    })
+  );
+
+  // LBANK o BingX en «Crear cuenta»: cambia el texto del UID y el enlace de registro.
+  const uidInput = registerForm?.elements.uid;
   let loginExchange = 'lbank';
   const setExchange = (ex) => {
     loginExchange = ex === 'bingx' ? 'bingx' : 'lbank';
@@ -1162,57 +1269,157 @@ function initLogin() {
       b.setAttribute('aria-pressed', String(on));
     });
     setText('[data-login-label]', `Tu UID de ${bingx ? 'BingX' : 'LBANK'}`);
-    setText('[data-login-hint]', bingx ? 'Está en tu perfil de BingX (solo números). Sin contraseña.' : 'Está en tu perfil de LBANK y empieza por LBA. Sin contraseña.');
-    input.placeholder = bingx ? '1234567890' : 'LBA3232332';
+    setText('[data-login-hint]', bingx ? 'Está en tu perfil de BingX (solo números).' : 'Está en tu perfil de LBANK y empieza por LBA.');
+    if (uidInput) uidInput.placeholder = bingx ? '1234567890' : 'LBA3232332';
     const join = document.querySelector('[data-login-join]');
     if (join) {
       join.href = bingx ? LINKS.bingx : LINKS.lbank;
-      // En /acceso/, el texto corto de una página de login.
-      join.textContent = join.hasAttribute('data-login-join-short') ? `¿Primera vez aquí? Crea tu cuenta en ${bingx ? 'BingX' : 'LBANK'}` : `Regístrate en ${bingx ? 'BingX' : 'LBANK'} con nuestro enlace`;
+      join.textContent = `¿Aún no tienes cuenta? Créala en ${bingx ? 'BingX' : 'LBANK'}`;
     }
-    result.replaceChildren();
   };
   document.querySelector('[data-login-exchanges]')?.addEventListener('click', (event) => {
     const b = event.target.closest('[data-login-exchange]');
-    if (b) setExchange(b.dataset.loginExchange);
+    if (b) {
+      setExchange(b.dataset.loginExchange);
+      result.replaceChildren();
+    }
   });
-  document.addEventListener('click', (event) => {
-    const link = event.target.closest('[data-open-login]');
-    if (link) setExchange(link.dataset.exchange || 'lbank');
-  });
-  // Página de acceso: /acceso/?exchange=bingx abre con BingX; el cursor, ya en el UID.
-  if (PAGE === 'acceso') {
-    setExchange(new URLSearchParams(location.search).get('exchange') === 'bingx' ? 'bingx' : 'lbank');
-    input.focus({ preventScroll: true });
-  }
-  // Formato básico: la API dice si el UID es válido.
-  const UID_PATTERN = /^[0-9A-Z]{5,24}$/;
 
+  // Botón ocupado mientras responde la API.
+  const busy = (f, on) => {
+    f.classList.toggle('is-loading', on);
+    const b = f.querySelector('button[type="submit"]');
+    if (b) b.disabled = on;
+    if (on) result.replaceChildren();
+  };
+  const enter = (data) => {
+    session.set(data.token);
+    window.location.assign(PANEL_URL);
+  };
+  const fail = (code, f) => {
+    result.replaceChildren(loginErrorBox(code, loginExchange));
+    if (f) busy(f, false);
+    // En el móvil, el aviso puede quedar debajo del teclado o del botón.
+    result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const readEmail = (f) => {
+    const email = f.elements.email.value.trim().toLowerCase();
+    f.elements.email.value = email;
+    return email;
+  };
+  const sentText = (email) => `Te hemos mandado un email a ${email}. Abre el enlace para activar tu cuenta y entrar. Si no lo ves en unos minutos, mira en Spam o Promociones.`;
+
+  // Entrar
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const uid = input.value.replace(/\s+/g, '').toUpperCase();
-    input.value = uid;
-
-    if (!UID_PATTERN.test(uid)) {
-      result.replaceChildren(loginErrorBox('invalid_uid'));
-      input.focus();
-      return;
+    const email = readEmail(form);
+    const password = form.elements.password.value;
+    if (!EMAIL_PATTERN.test(email)) return fail('email_invalid'), form.elements.email.focus();
+    if (!password) return fail('bad_credentials'), form.elements.password.focus();
+    busy(form, true);
+    const data = await accountPost(API.login, { email, password });
+    if (data.ok && data.token) return enter(data);
+    if (data.code === 'not_verified') {
+      pendingEmail = email;
+      busy(form, false);
+      return message('Confirma tu email', `Antes de entrar, confirma tu email: abre el enlace que te mandamos a ${email}. ¿No lo encuentras? Te mandamos otro.`, { withResend: true });
     }
-
-    form.classList.add('is-loading');
-    button.disabled = true;
-    result.replaceChildren();
-
-    const data = await requestLogin(uid, { exchange: loginExchange });
-    if (data.ok && data.token) {
-      session.set(data.token);
-      window.location.assign(PANEL_URL);
-      return;
-    }
-    result.replaceChildren(loginErrorBox(data.code, loginExchange));
-    form.classList.remove('is-loading');
-    button.disabled = false;
+    fail(data.code, form);
   });
+
+  // Crear cuenta
+  registerForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const uid = uidInput.value.replace(/\s+/g, '').toUpperCase();
+    uidInput.value = uid;
+    const email = readEmail(registerForm);
+    const password = registerForm.elements.password.value;
+    if (!/^[0-9A-Z]{5,24}$/.test(uid)) return fail('invalid_uid'), uidInput.focus();
+    if (!EMAIL_PATTERN.test(email)) return fail('email_invalid'), registerForm.elements.email.focus();
+    if (password.length < 8) return fail('password_short'), registerForm.elements.password.focus();
+    busy(registerForm, true);
+    const data = await accountPost(API.registro, { email, password, uid, exchange: loginExchange });
+    busy(registerForm, false);
+    if (!data.ok) return fail(data.code);
+    pendingEmail = email;
+    registerForm.elements.password.value = '';
+    message('Revisa tu email', sentText(email), { withResend: true });
+  });
+
+  // Reenviar el email de confirmación
+  resend?.addEventListener('click', async () => {
+    if (!pendingEmail) return;
+    resend.disabled = true;
+    const data = await accountPost(API.reenviar, { email: pendingEmail });
+    if (data.ok) {
+      if (msgText) msgText.textContent = `${sentText(pendingEmail)} (Te lo hemos vuelto a mandar.)`;
+      setTimeout(() => {
+        resend.disabled = false;
+      }, 60_000);
+    } else {
+      resend.disabled = false;
+      fail(data.code);
+    }
+  });
+
+  // Contraseña olvidada
+  forgotForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = readEmail(forgotForm);
+    if (!EMAIL_PATTERN.test(email)) return fail('email_invalid'), forgotForm.elements.email.focus();
+    busy(forgotForm, true);
+    const data = await accountPost(API.olvido, { email });
+    busy(forgotForm, false);
+    if (!data.ok) return fail(data.code);
+    message('Revisa tu email', `Si ${email} tiene una cuenta de socio, te llegará un enlace para elegir una contraseña nueva. Caduca en 1 hora. Mira también en Spam.`);
+  });
+
+  // Enlaces del email (el token va detrás de «#»: no sale de este navegador).
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const verifyToken = hash.get('verificar');
+  const resetToken = hash.get('restablecer');
+  if (verifyToken || resetToken) history.replaceState(null, '', location.pathname + location.search);
+  // Enlace pegado en esta misma pestaña (solo cambia el «#»): se vuelve a cargar.
+  window.addEventListener('hashchange', () => {
+    if (/^#(verificar|restablecer)=/.test(location.hash)) location.reload();
+  });
+
+  resetForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = resetForm.elements.password.value;
+    if (password.length < 8) return fail('password_short'), resetForm.elements.password.focus();
+    busy(resetForm, true);
+    const data = await accountPost(API.restablecer, { token: resetToken, password });
+    if (data.ok && data.token) return enter(data);
+    fail(data.code, resetForm);
+  });
+
+  const params = new URLSearchParams(location.search);
+  setExchange(params.get('exchange') === 'bingx' ? 'bingx' : 'lbank');
+  if (verifyToken) {
+    message('Activando tu cuenta…', 'Un segundo: estamos confirmando tu email.', { back: false });
+    accountPost(API.verificar, { token: verifyToken }).then((data) => {
+      if (data.ok && data.token) {
+        message('¡Cuenta activada!', 'Tu email está confirmado. Entrando a tu panel…', { back: false });
+        setTimeout(() => enter(data), 900);
+        return;
+      }
+      show('entrar', { focus: false });
+      fail(data.code);
+    });
+  } else if (resetToken) {
+    show('restablecer');
+  } else if (params.has('registro') || params.has('exchange') || params.get('motivo') === 'registro') {
+    // Venía con el UID (sesión antigua) o desde un enlace de «Crear cuenta».
+    show('registro', { focus: false });
+    if (params.get('motivo') === 'registro') {
+      setText('[data-acc-title]', 'Ahora se entra con email y contraseña');
+      setText('[data-acc-lead]', 'Para proteger tu cuenta, crea tu acceso una sola vez con tu UID, tu email y una contraseña. Tu nivel y tu historial siguen igual.');
+    }
+  } else {
+    show('entrar');
+  }
 }
 
 const TIER_LEADS = {
@@ -1832,6 +2039,15 @@ function renderDashboard(profile) {
   document.getElementById('top').setAttribute('aria-busy', 'false');
 }
 
+// Sesión que la API ya no acepta. Si era de las antiguas (solo con el UID, sin
+// cuenta de email), /acceso/ abre en «Crear cuenta» con el aviso.
+let accessUrl = '/acceso/';
+function dropSession() {
+  const data = sessionData();
+  if (data && !data.acc && !data.demo) accessUrl = '/acceso/?motivo=registro';
+  session.clear();
+}
+
 // Panel de la sesión (GET /api/me). Sin sesión válida devuelve null y la borra.
 async function fetchProfile() {
   const token = session.get();
@@ -1839,7 +2055,7 @@ async function fetchProfile() {
   const response = await fetch(API.me, { headers: { Authorization: `Bearer ${token}` } });
   const data = await response.json();
   if (data?.ok && data.profile) return data.profile;
-  session.clear();
+  dropSession();
   return null;
 }
 
@@ -2497,7 +2713,7 @@ function initCashbackCalc() {
 const CB_SOON = true;
 
 function initCashbackPage() {
-  const goHome = () => window.location.replace('/acceso/');
+  const goHome = () => window.location.replace(accessUrl);
   if (!session.get()) return goHome();
   initCashbackCalc();
   document.querySelectorAll('[data-cb-live]').forEach((n) => (n.hidden = CB_SOON));
@@ -2562,7 +2778,7 @@ function renderIndicatorsPage(profile) {
 }
 
 function initIndicatorsPage() {
-  const goHome = () => window.location.replace('/acceso/');
+  const goHome = () => window.location.replace(accessUrl);
   if (!session.get()) return goHome();
   fetchProfile()
     .then((profile) => {
@@ -3242,7 +3458,7 @@ function renderTourRules(t) {
 // Página /panel/: necesita sesión; si no hay, vuelve a la portada.
 function initDashboard() {
   const token = session.get();
-  const goHome = () => window.location.replace('/acceso/');
+  const goHome = () => window.location.replace(accessUrl);
   if (!token) return goHome();
 
   const loading = document.querySelector('[data-dash-loading]');
@@ -3254,7 +3470,7 @@ function initDashboard() {
         renderDashboard(data.profile);
         keepFresh(data.profile, renderDashboard);
       } else {
-        session.clear();
+        dropSession();
         goHome();
       }
     })
@@ -3395,7 +3611,7 @@ async function initAcademia() {
   try {
     const res = await fetch(API.academia, { headers: { Authorization: `Bearer ${session.get()}` } });
     const body = await res.json();
-    if (body.code === 'no_session') return logout();
+    if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     modules = body.modulos;
   } catch (err) {
@@ -3915,7 +4131,7 @@ async function xzLoad() {
     const res = await fetch(`${IS_INTRADIA ? API.intradia : API.scalping}?moneda=${coin}&tf=${xzTf}`, { headers: { Authorization: `Bearer ${session.get()}` } });
     const body = await res.json();
     if (seq !== xz.seq || !xz.active) return; // llegó tarde: ya se pidió otra cosa
-    if (body.code === 'no_session') return logout();
+    if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     if (IS_INTRADIA) idRender(body.intradia, fresh);
     else xzRender(body.scalping, fresh);
@@ -4194,7 +4410,7 @@ function initNews() {
     try {
       const res = await fetch(`${API.noticias}?feed=${encodeURIComponent(asked)}`, { headers: { Authorization: `Bearer ${session.get()}` } });
       const body = await res.json();
-      if (body.code === 'no_session') return logout();
+      if (body.code === 'no_session') return logout(true);
       if (!body.ok) throw new Error(body.code);
       if (asked !== feed) return;
       const items = body.noticias.items;
@@ -4649,7 +4865,7 @@ async function initCycle() {
   try {
     const res = await fetch(API.ciclo, { headers: { Authorization: `Bearer ${session.get()}` } });
     const body = await res.json();
-    if (body.code === 'no_session') return logout();
+    if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     c = body.ciclo;
   } catch (err) {
@@ -4806,7 +5022,7 @@ async function initFear() {
   try {
     const res = await fetch(API.miedo, { headers: { Authorization: `Bearer ${session.get()}` } });
     const body = await res.json();
-    if (body.code === 'no_session') return logout();
+    if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     m = body.miedo;
   } catch (err) {
@@ -6204,14 +6420,14 @@ function initHelpChat() {
       ol.append(
         el('li', '', 'Regístrate en LBANK o BingX con nuestro enlace.'),
         el('li', '', 'Deposita 100 USDT o USDC en tu cuenta del exchange (LBANK o BingX): siguen siendo tuyos.'),
-        el('li', '', 'Entra con tu UID y se desbloquea todo.')
+        el('li', '', 'Crea tu cuenta de socio con tu UID y tu email, y se desbloquea todo.')
       );
       return [el('p', '', 'Son 3 pasos:'), ol];
     },
     actions: () => [
       linkBtn('Registrarme en LBANK', LINKS.lbank, { primary: true }),
       linkBtn('Registrarme en BingX', LINKS.bingx, { primary: true }),
-      linkBtn('Ya soy socio: entrar con mi UID', '/acceso/', { external: false }),
+      linkBtn('Ya soy socio: entrar', '/acceso/', { external: false }),
     ],
   };
   const HUMAN = {
