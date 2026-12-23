@@ -78,3 +78,14 @@ describe('/api/mercado/intradia', () => {
     assert.equal(s.stats.dias, 50);
   });
 });
+
+describe('función de Netlify', () => {
+  it('declara todas las rutas de la API (si falta una, Netlify da 404)', () => {
+    const fn = readFileSync(new URL('../netlify/functions/api.mjs', import.meta.url), 'utf8');
+    const handler = readFileSync(new URL('../src/handler.js', import.meta.url), 'utf8');
+    const declared = new Set([...fn.match(/path: \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
+    const routes = [...handler.match(/const allowed = \{([^}]+)\}/)[1].matchAll(/'(\/api\/[^']+)':/g)].map((m) => m[1]);
+    assert.ok(routes.includes('/api/mercado/intradia'));
+    for (const r of routes) assert.ok(declared.has(r), `falta ${r} en netlify/functions/api.mjs`);
+  });
+});
