@@ -339,3 +339,7 @@ También en la página: `initStepBanner()` lo pone debajo de la cabecera (no en 
 ## Textos
 
 Web sencilla: frases cortas, con marketing, que inviten a operar como trader de XZ TRADERS sin presionar. Sin resultados ni testimonios inventados; se mantienen «No es un pago» y «no es una recomendación de inversión».
+
+## Alta de socio en 3 pasos
+
+`onboardCard()` (main.js) sustituye al antiguo aviso de bloqueo y a la lista de tareas mientras falte alguno de estos pasos: **Tu cuenta** (con nuestro enlace) → **Depósito** (100 USDT o USDC) → **1.ª operación**. Arriba, los 3 pasos y en cuál está; debajo, el paso de ahora: título, por qué, qué hacer (2 o 3 pasos cortos), uno o dos botones y «¿Dudas? Habla con Soporte» (Telegram). En las páginas bloqueadas, además, «Desbloquea X en N pasos». Con los 3 pasos hechos, el Inicio vuelve a la lista de niveles (XZ BRONCE, XZ PLATA).

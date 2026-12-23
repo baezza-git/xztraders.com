@@ -16425,3 +16425,271 @@ body[data-page="panel"] .page-head + section {
 .task--warn .tasks__bar i {
   background: linear-gradient(90deg, #e8a923, #ffd56b);
 }
+
+/* ---------- Alta de socio en 3 pasos (main.js, onboardCard) */
+.onb-wrap__head {
+  margin-bottom: 14px;
+}
+.onb {
+  --c: 240, 185, 58; /* ámbar: cuenta y depósito */
+  max-width: 760px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--c), 0.45);
+  border-radius: 22px;
+  background:
+    radial-gradient(80% 60% at 0% 0%, rgba(var(--c), 0.14), rgba(var(--c), 0) 70%),
+    #0c0c11;
+  box-shadow: 0 30px 80px -50px rgba(var(--c), 0.7);
+}
+.onb.onb--s3 {
+  --c: 139, 124, 255;
+}
+.onb-wrap .onb {
+  max-width: none;
+}
+.lockgate .onb {
+  margin: 0 auto;
+}
+.onb__lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 22px;
+  border-bottom: 1px solid rgba(var(--c), 0.2);
+  color: rgb(var(--c));
+  font-size: 13.5px;
+  font-weight: 650;
+  background: rgba(var(--c), 0.08);
+}
+.onb__lock svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* Los 3 pasos, en una línea */
+.onb__steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 20px 22px 4px;
+  list-style: none;
+}
+.onb__step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+}
+.onb__step + .onb__step::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: calc(50% + 20px);
+  left: calc(-50% + 20px);
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.onb__step.is-done + .onb__step::before {
+  background: #2ee08a;
+}
+.onb__dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 700;
+  background: #121218;
+}
+.onb__dot svg {
+  width: 15px;
+  height: 15px;
+}
+.onb__step.is-done .onb__dot {
+  border-color: transparent;
+  color: #04170d;
+  background: #2ee08a;
+}
+.onb__step.is-now .onb__dot {
+  border-color: transparent;
+  color: #1a1305;
+  background: rgb(var(--c));
+  box-shadow: 0 0 0 5px rgba(var(--c), 0.18);
+}
+.onb--s3 .onb__step.is-now .onb__dot {
+  color: #fff;
+}
+.onb__label {
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.onb__step.is-done .onb__label {
+  color: var(--text-2);
+}
+.onb__step.is-now .onb__label {
+  color: var(--text);
+}
+
+/* El paso de ahora */
+.onb__now {
+  padding: 18px 22px 22px;
+}
+.onb__kicker {
+  margin: 0 0 6px;
+  color: rgb(var(--c));
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.onb__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.onb__why {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 14.5px;
+}
+.onb__how {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  counter-reset: onb;
+  list-style: none;
+}
+.onb__how li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.45;
+  counter-increment: onb;
+}
+.onb__how li::before {
+  content: counter(onb);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: rgb(var(--c));
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(var(--c), 0.14);
+  transform: translateY(-1px);
+}
+.onb__progress {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+  margin-top: 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.onb__progress p {
+  margin: 0;
+}
+.onb__progress .tasks__bar i {
+  background: linear-gradient(90deg, #e8a923, #ffd56b);
+}
+.onb__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 20px;
+}
+.onb__link {
+  padding: 0;
+  border: 0;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+  background: none;
+  cursor: pointer;
+}
+.onb__link:hover {
+  color: var(--text);
+}
+.onb__note {
+  margin: 12px 0 0;
+  color: #f5d27a;
+  font-size: 13.5px;
+}
+.onb__risk {
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.onb__now .uidfix,
+.onb__now .uidfix__notice {
+  margin-top: 16px;
+}
+.onb__help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--text-2);
+  font-size: 14px;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.02);
+  transition: background-color 0.2s, color 0.2s;
+}
+.onb__help:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+.onb__help svg {
+  width: 17px;
+  height: 17px;
+  color: var(--violet-hi);
+}
+.onb__help strong {
+  color: var(--text);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .onb__steps {
+    padding: 18px 12px 2px;
+  }
+  .onb__now {
+    padding: 16px 18px 20px;
+  }
+  .onb__title {
+    font-size: 19px;
+  }
+  .onb__actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .onb__lock,
+  .onb__help {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+.onb__actions .btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 14.5px;
+}

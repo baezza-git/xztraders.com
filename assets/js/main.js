@@ -1710,59 +1710,139 @@ function initStepBanner(gated) {
   head.after(sec);
 }
 
-// Aviso para depositar: en Ventajas e Indicadores, encima; en las pestañas
-// bloqueadas (GATED_PAGES), en lugar de la página.
-function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL, big = false, pending = null } = {}) {
-  const box = el('div', `lockbox${big ? ' lockbox--big' : ''}`);
-  const badge = el('span', 'lockbox__icon');
-  badge.append(icon('i-lock'));
-  const body = el('div', 'lockbox__body');
-  // Cuenta con un UID que aún no sale como socio: primero, verificarlo.
-  if (pending) {
-    body.append(
-      el('h2', 'lockbox__title', `Verifica tu cuenta de ${EXCHANGE_NAME} para desbloquear ${what}`),
-      el(
-        'p',
-        'lockbox__text',
-        pending === 'not_direct'
-          ? `Tu cuenta de ${EXCHANGE_NAME} es de otro enlace. Créala con el de XZ TRADERS para ser socio. ¿Dudas? Escribe a Soporte.`
-          : `Aún no te vemos como socio. Crea tu cuenta con nuestro enlace; si acabas de hacerlo, se activa sola en unos minutos.`
-      )
-    );
-    const actions = el('div', 'lockbox__actions');
-    actions.append(linkButton(`Registrarme en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true));
-    if (document.body.dataset.page !== 'panel') {
-      const tasks = el('a', 'link lockbox__tasks', 'Ver mis tareas →');
-      tasks.href = '/socios/#tareas';
-      actions.append(tasks);
-    }
-    body.append(actions);
-    box.append(badge, body);
-    return box;
+/* ---------- Alta de socio en 3 pasos (Inicio y páginas bloqueadas)
+   Cuenta con nuestro enlace → depósito mínimo → primera operación. Se ve en
+   qué paso está, qué tiene que hacer (2 o 3 pasos cortos), un botón para
+   hacerlo y Soporte siempre a mano. */
+const ONB_STEPS = ['Tu cuenta', 'Depósito', '1.ª operación'];
+
+function onbCopy(stage, pending) {
+  const ex = EXCHANGE_NAME;
+  if (stage === 1 && pending === 'not_direct') {
+    return {
+      title: `Tu cuenta de ${ex} es de otro enlace`,
+      why: 'Para ser socio, tiene que estar creada con el enlace de XZ TRADERS.',
+      how: ['Crea una cuenta nueva con nuestro enlace.', 'Cambia aquí tu UID por el de la cuenta nueva.'],
+    };
   }
-  body.append(
-    el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} tienes todo XZ TRADERS. No es un pago: el dinero sigue siendo tuyo.`)
-  );
-  if (amount > 0) {
-    const progress = el('div', 'lockbox__progress');
+  if (stage === 1) {
+    return {
+      title: `Crea tu cuenta de ${ex} con nuestro enlace`,
+      why: 'Así te reconocemos como socio de XZ TRADERS. Es gratis.',
+      how: [`Pulsa «Crear cuenta» y regístrate en ${ex}.`, 'Vuelve aquí y pulsa «Ya me he registrado».'],
+    };
+  }
+  if (stage === 2) {
+    return {
+      title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${ex}`,
+      why: 'No es un pago: el dinero sigue siendo tuyo y operas con él.',
+      how: [`Abre ${ex} y pulsa «Depositar».`, `Elige USDT o USDC y deposita ${MIN_DEPOSIT} o más.`, 'Todo se desbloquea solo en unos minutos.'],
+    };
+  }
+  return {
+    title: 'Haz tu primera operación de futuros',
+    why: 'Y desbloqueas todos los indicadores XZ TRADERS.',
+    how: [`Abre los futuros de ${ex}.`, 'Abre y cierra tu primera operación.', 'Tus indicadores se desbloquean solos.'],
+    risk: 'Opera solo con lo que puedas permitirte perder.',
+  };
+}
+
+// «Ya me he registrado» fuera del Inicio: pregunta al exchange y recarga.
+function onbRecheck(note) {
+  const button = el('button', 'btn btn--ghost', 'Ya me he registrado');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    button.textContent = 'Comprobando…';
+    const data = await requestLogin(sessionUid(), { refresh: true });
+    if (data.ok && data.token && !data.profile?.pending) {
+      saveSession(data.token, data.profile);
+      location.reload();
+      return;
+    }
+    if (data.ok && data.token) saveSession(data.token, data.profile);
+    button.disabled = false;
+    button.textContent = 'Ya me he registrado';
+    note.hidden = false;
+    note.textContent = data.ok ? `Aún no te vemos como socio. Si acabas de registrarte, espera unos minutos y vuelve a probar.` : (LOGIN_MESSAGES[data.code] || LOGIN_MESSAGES.unavailable).text;
+  });
+  return button;
+}
+
+// stage: 1, 2 o 3. what: lo que se desbloquea (páginas bloqueadas).
+// extra(stage): botones y formularios del Inicio (comprobar y cambiar UID).
+// need: el paso con el que se desbloquea (2 el depósito; 3 los indicadores).
+function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_GUIDE_URL, what = null, need = 2, inicio = false, extra = null }) {
+  const c = onbCopy(stage, pending);
+  const card = el('div', `onb onb--s${stage}`);
+
+  if (what) {
+    const lock = el('p', 'onb__lock');
+    const left = need - stage + 1;
+    lock.append(icon('i-lock'), el('span', '', left === 1 ? `Te queda 1 paso para desbloquear ${what}` : `Desbloquea ${what} en ${left} pasos`));
+    card.append(lock);
+  }
+
+  const steps = el('ol', 'onb__steps');
+  steps.setAttribute('aria-label', `Paso ${stage} de 3`);
+  ONB_STEPS.forEach((label, i) => {
+    const n = i + 1;
+    const state = n < stage ? 'done' : n === stage ? 'now' : 'later';
+    const li = el('li', `onb__step is-${state}`);
+    if (state === 'now') li.setAttribute('aria-current', 'step');
+    const dot = el('span', 'onb__dot', state === 'done' ? '' : String(n));
+    if (state === 'done') dot.append(icon('i-check'));
+    li.append(dot, el('span', 'onb__label', label));
+    steps.append(li);
+  });
+  card.append(steps);
+
+  const now = el('div', 'onb__now');
+  now.append(el('p', 'onb__kicker', `Paso ${stage} de 3 · Ahora`), el('h2', 'onb__title', c.title), el('p', 'onb__why', c.why));
+  const how = el('ol', 'onb__how');
+  c.how.forEach((t) => how.append(el('li', '', t)));
+  now.append(how);
+
+  if (stage === 2 && amount > 0) {
+    const progress = el('div', 'onb__progress');
     const bar = el('div', 'tasks__bar');
     const fill = el('i');
     fill.style.width = `${Math.min(100, (amount / MIN_DEPOSIT) * 100)}%`;
     bar.append(fill);
-    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} ${DEPOSIT_COINS}`), bar);
-    body.append(progress);
+    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} USDT`), bar);
+    now.append(progress);
   }
-  const actions = el('div', 'lockbox__actions');
-  actions.append(linkButton('Cómo depositar', isSafeUrl(guideUrl) ? guideUrl : DEPOSIT_GUIDE_URL, true), linkButton(`Abrir ${EXCHANGE_NAME}`, LINKS['lbank-home']));
-  if (document.body.dataset.page !== 'panel') {
-    const tasks = el('a', 'link lockbox__tasks', 'Ver mis tareas →');
-    tasks.href = '/socios/#tareas';
-    actions.append(tasks);
+
+  const actions = el('div', 'onb__actions');
+  const note = el('p', 'onb__note');
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  if (stage === 1) {
+    actions.append(linkButton(pending === 'not_direct' ? 'Crear cuenta nueva' : `Crear cuenta en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true));
+    if (extra) actions.append(...extra(stage));
+    else if (pending === 'not_direct') {
+      const fix = el('a', 'btn btn--ghost', 'Cambiar mi UID');
+      fix.href = '/socios/#tareas';
+      actions.append(fix);
+    } else actions.append(onbRecheck(note));
+  } else if (stage === 2) {
+    actions.append(linkButton(`Depositar en ${EXCHANGE_NAME}`, LINKS['lbank-home'], true), linkButton('Ver cómo se hace', isSafeUrl(guideUrl) ? guideUrl : DEPOSIT_GUIDE_URL));
+  } else {
+    actions.append(linkButton(TRADE_LABEL, LINKS.trade, true));
   }
-  body.append(actions);
-  box.append(badge, body);
-  return box;
+  now.append(actions, note);
+  if (c.risk) now.append(el('p', 'onb__risk', c.risk));
+  card.append(now);
+
+  const help = el('a', 'onb__help');
+  help.href = LINKS.contact;
+  help.target = '_blank';
+  help.rel = 'noopener';
+  const helpText = el('span', '', '¿Dudas? ');
+  helpText.append(el('strong', '', 'Habla con Soporte'));
+  help.append(icon('i-chat'), helpText);
+  card.append(help);
+  return card;
 }
 
 // Ventajas e Indicadores: el aviso encima de la lista (se quita al depositar).
@@ -1773,7 +1853,7 @@ function setDepositNotice(profile) {
   const sec = el('section', 'dash-sec dash-sec--tight');
   sec.dataset.lockbox = '';
   const wrap = el('div', 'container');
-  wrap.append(depositBox({ amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl, pending: profile.pending }));
+  wrap.append(onboardCard({ stage: profile.pending ? 1 : 2, pending: profile.pending, amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl, what: PAGE === 'indicadores' ? 'tus indicadores' : 'todo', need: PAGE === 'indicadores' ? 3 : 2 }));
   sec.append(wrap);
   content.querySelector('.dash-hero')?.after(sec);
 }
@@ -1822,7 +1902,8 @@ function applyDepositGate(page) {
   const main = document.querySelector('main');
   const sec = el('section', 'dash-sec lockgate');
   const wrap = el('div', 'container');
-  wrap.append(depositBox({ what: GATED_PAGES[page], amount: depositState().amount, pending: depositState().pending, big: true }));
+  const st = depositState();
+  wrap.append(onboardCard({ stage: st.pending ? 1 : 2, pending: st.pending, amount: st.amount, what: GATED_PAGES[page] }));
   sec.append(wrap);
   main.replaceChildren(sec);
   main.setAttribute('aria-busy', 'false');
@@ -1950,6 +2031,29 @@ function renderTasks(profile) {
   sec.hidden = !tasks.length || done === tasks.length;
   if (sec.hidden) return;
   const active = tasks.find((t) => !t.done);
+  const box = sec.querySelector('.tasks');
+  sec.querySelector('[data-onb]')?.remove();
+  const stage = { registro: 1, deposito: 2, operar: 3 }[active.id];
+  box.hidden = Boolean(stage);
+  if (stage) {
+    const wrap = el('div', 'onb-wrap');
+    wrap.dataset.onb = '';
+    const head = el('header', 'onb-wrap__head');
+    head.append(el('p', 'eyebrow', 'Activa tu cuenta de socio'), el('h2', 'dash-title', stage === 3 ? 'Último paso: tu primera operación' : stage === 2 ? 'Te quedan 2 pasos para tenerlo todo' : 'Tres pasos y tienes todo XZ TRADERS'));
+    wrap.append(head);
+    const card = onboardCard({
+      stage,
+      pending: profile.pending,
+      amount: active.current,
+      guideUrl: profile.depositGuideUrl,
+      inicio: true,
+      extra: () => (profile.pending === 'not_direct' ? [uidFixToggle()] : [onbRecheckInicio(profile), uidFixLink()]),
+    });
+    if (stage === 1) card.querySelector('.onb__now').append(...uidFixer(profile));
+    wrap.append(card);
+    box.after(wrap);
+    return;
+  }
   setText(
     '[data-tasks-title]',
     active.id === 'registro'
@@ -2023,8 +2127,8 @@ function notPartnerNotice(profile) {
     title: `Tu UID ${maskedUid(profile.uid)} aún no aparece como socio`,
     text:
       profile.pending === 'not_direct'
-        ? `Está registrado con el enlace de otra persona. Si tienes otra cuenta creada con el enlace de XZ TRADERS, cambia el UID; si no, escribe a Soporte.`
-        : `Revisa que sea el UID de tu perfil de ${EXCHANGE_NAME} y, si está mal, cámbialo. Si acabas de registrarte, espera unos minutos. Si el UID es correcto y sigue sin aparecer, escribe a Soporte.`,
+        ? `Es de otro enlace. Si tienes una cuenta con el de XZ TRADERS, cambia aquí el UID.`
+        : `Comprueba que es el UID de tu perfil de ${EXCHANGE_NAME}. Si acabas de registrarte, espera unos minutos.`,
   };
 }
 
@@ -2045,6 +2149,22 @@ function recheckButton(profile) {
     renderTasks(profile);
   });
   return button;
+}
+
+// Inicio: «Ya me he registrado» con el aviso y el formulario del UID.
+function onbRecheckInicio(profile) {
+  const b = recheckButton(profile);
+  b.className = 'btn btn--ghost';
+  b.textContent = 'Ya me he registrado';
+  return b;
+}
+
+// «¿Tu UID está mal?», como enlace pequeño (abre el formulario).
+function uidFixLink() {
+  const b = uidFixToggle();
+  b.className = 'onb__link';
+  b.textContent = '¿Tu UID está mal? Cámbialo';
+  return b;
 }
 
 function uidFixToggle() {
