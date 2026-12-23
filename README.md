@@ -290,3 +290,20 @@ Los UID van ocultos (`LBA***1538`) pero son únicos, así que la web busca la en
 
 - **Área de socios:** `initEnter` (main.js) añade `.xz-enter` al mostrarse la página (si se preparó por detrás, al abrirla). Con eso las secciones suben con un fundido una detrás de otra, las barras de progreso se llenan y las cifras del panel cuentan desde 0 (`countUp`, solo la primera vez). Las tarjetas se elevan al pasar el ratón y los botones se hunden al pulsar. Con «reducir movimiento» no hay animaciones.
 - **Portada:** `assets/js/beams.js` solo carga `beams-scene.js` (el fondo 3D con three.js, ~180 KB) cuando la página ya está pintada y el navegador está libre; con «ahorro de datos» no se carga y se queda el fondo CSS.
+
+## Emails automáticos según la fase del socio
+
+`src/correos.js`. Cada día a las 16:07 y 17:07 UTC (`netlify/functions/correos-cron.mjs` → función de fondo `correos-job.mjs`) se revisa con el exchange cada cuenta confirmada (no la master ni las dadas de baja) y se decide su fase:
+
+| Fase | Cuándo | Emails (días desde que entra en la fase) |
+| --- | --- | --- |
+| `uid` | su UID aún no sale como socio de XZ TRADERS | 1, 3 y 7 |
+| `deposito` | es socio, sin el depósito mínimo | 1, 4 y 10 |
+| `operar` | ha depositado, sin su primera operación de futuros | 1, 3 y 8 |
+| `activo` | ha operado en los últimos 30 días | solo «ya tienes todo desbloqueado» al llegar desde las anteriores |
+| `inactivo` | 30 días o más sin operar | al cumplir 30, 37 y 60 días |
+
+- Nunca más de un email cada 2 días. Al cambiar de fase empieza la serie de la nueva.
+- Cada cuenta se revisa una vez al día, una cada 6 s (límite de LBANK); si no da tiempo, las que faltan van primero en la pasada siguiente.
+- Baja: enlace a `/baja/` en cada email y cabecera `List-Unsubscribe` (un clic en Gmail) → `POST /api/baja` con la firma de `unsubToken`. Columnas `mail_*` de `supabase/socios.sql`.
+- Para apagarlo sin tocar código: variable `CORREOS_OFF=1` en Netlify.

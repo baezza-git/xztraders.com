@@ -38,3 +38,12 @@ grant select, insert, update on public.socios to service_role;
 -- para enseñar la pantalla. Se marca a mano en Supabase:
 --   update public.socios set master = true where email = '...';
 alter table public.socios add column if not exists master boolean not null default false;
+
+-- Emails automáticos según la fase del socio (src/correos.js).
+alter table public.socios add column if not exists mail_optout     boolean not null default false; -- se dio de baja
+alter table public.socios add column if not exists mail_stage      text;        -- uid, deposito, operar, activo o inactivo
+alter table public.socios add column if not exists mail_stage_at   timestamptz; -- desde cuándo está en esa fase
+alter table public.socios add column if not exists mail_step       integer not null default 0; -- emails de la fase ya enviados
+alter table public.socios add column if not exists mail_last_at    timestamptz; -- último email automático
+alter table public.socios add column if not exists mail_checked_at timestamptz; -- última revisión con el exchange
+create index if not exists socios_mail_checked on public.socios (mail_checked_at nulls first) where verified and not master and not mail_optout;

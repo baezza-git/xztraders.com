@@ -15989,3 +15989,12 @@ body[data-page="panel"] .page-head + section {
   transform: translateY(0) scale(0.97);
   transition-duration: 0.08s;
 }
+
+/* Página /baja/ (emails automáticos) */
+.baja__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+  margin-top: 24px;
+}

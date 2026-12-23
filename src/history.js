@@ -91,9 +91,11 @@ export function summarize(days, now) {
   let month = 0;
   let previousMonth = 0;
   let lifetime = 0;
+  let lastTrade = null; // día de la última operación (para los emails de src/correos.js)
   for (const [date, amount] of Object.entries(days)) {
     const ts = Number(date);
     lifetime += amount;
+    if (amount > 0 && (lastTrade === null || ts > lastTrade)) lastTrade = ts;
     if (ts >= week) weekTotal += amount;
     if (ts >= starts.current) {
       month += amount;
@@ -112,5 +114,6 @@ export function summarize(days, now) {
     weekStart: week,
     monthDays: monthDays.map(round),
     monthStart: starts.current,
+    lastTrade,
   };
 }

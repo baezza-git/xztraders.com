@@ -33,6 +33,7 @@ import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './notic
 import { loadCycle } from './ciclo.js';
 import { loadFng } from './miedo.js';
 import { fetchTopTraders } from './ballenas.js';
+import { unsubOk } from './correos.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -284,6 +285,33 @@ async function accountCheck(env, account, ctx) {
   const check = await checkUid(env, account.exchange, account.uid, ctx, { limits: false });
   if (check.error || check.result.ok) return check;
   return { ...check, result: pendingResult(account.exchange, check.result.code, ctx.now) };
+}
+
+// Emails automáticos (src/correos.js): la misma comprobación que al entrar,
+// para la tarea diaria (netlify/functions/correos-job.mjs).
+export const mailCheck = (env, ctx) => (account) => accountCheck(env, account, { ip: 'correos', fetchImpl: fetch, ...ctx, now: ctx.now ?? Date.now() });
+
+// POST /api/baja ({u, t} o ?u=&t=, con {alta: true} para volver a recibirlos):
+// deja de mandar los emails automáticos. El enlace va firmado (unsubToken).
+// También es el «darse de baja con un clic» de Gmail (List-Unsubscribe-Post).
+async function unsubscribe(request, env, ctx) {
+  const url = new URL(request.url);
+  const body = (await readBody(request)) || {};
+  const u = String(body.u ?? url.searchParams.get('u') ?? '');
+  const t = String(body.t ?? url.searchParams.get('t') ?? '');
+  if (!unsubOk(env, u, t)) return json({ ok: false, code: 'invalid_link' }, 400);
+  const accounts = accountsOf(env, ctx);
+  if (!accounts) return json({ ok: false, code: 'unavailable' }, 503);
+  const optout = body.alta !== true;
+  try {
+    const row = await accounts.update(u, { mail_optout: optout });
+    if (!row) return json({ ok: false, code: 'invalid_link' }, 400);
+  } catch (err) {
+    if (!(err instanceof AccountsError)) throw err;
+    console.error(err.message);
+    return json({ ok: false, code: 'unavailable' }, 502);
+  }
+  return json({ ok: true, optout }, 200);
 }
 
 // UID con el formato del exchange (sin preguntar al exchange): el de la cuenta.
@@ -892,7 +920,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -906,6 +934,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/olvido') response = await forgot(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
   else if (path === '/api/restablecer') response = await resetPassword(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
   else if (path === '/api/cambiar-uid') response = await changeUid(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/baja') response = await unsubscribe(request, env, { fetchImpl, accounts });
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store, tournamentStore });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });

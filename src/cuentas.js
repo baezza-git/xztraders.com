@@ -106,6 +106,9 @@ export function supabaseAccounts(env, fetchImpl = fetch) {
     byVerifyHash: (hash) => one(`verify_hash=${eq(hash)}`),
     byResetHash: (hash) => one(`reset_hash=${eq(hash)}`),
     verifiedByUid: (exchange, uid) => one(`exchange=${eq(exchange)}&uid=${eq(uid)}&verified=is.true`),
+    // Emails automáticos (src/correos.js): cuentas confirmadas, sin la master ni
+    // las dadas de baja, las que llevan más tiempo sin revisar primero.
+    forMail: (limit = 1000) => call(`?select=*&verified=is.true&master=is.false&mail_optout=is.false&order=mail_checked_at.asc.nullsfirst&limit=${limit}`),
     async insert(row) {
       const out = await call('', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
       if (out.conflict) return null;
@@ -133,6 +136,12 @@ export function memoryAccounts() {
     byVerifyHash: async (hash) => clone(find((r) => r.verify_hash === hash)),
     byResetHash: async (hash) => clone(find((r) => r.reset_hash === hash)),
     verifiedByUid: async (exchange, uid) => clone(find((r) => r.verified && r.exchange === exchange && r.uid === uid)),
+    forMail: async (limit = 1000) =>
+      [...rows.values()]
+        .filter((r) => r.verified && r.master !== true && r.mail_optout !== true)
+        .sort((a, b) => (Date.parse(a.mail_checked_at) || 0) - (Date.parse(b.mail_checked_at) || 0))
+        .slice(0, limit)
+        .map(clone),
     async insert(row) {
       if (find((r) => r.email === row.email) || uidTaken(row)) return null;
       const r = { id: `acc-${next++}`, verified: false, created_at: new Date().toISOString(), ...row };
@@ -154,11 +163,11 @@ export function memoryAccounts() {
 
 export function resendMailer(env, fetchImpl = fetch) {
   const from = env.MAIL_FROM || 'XZ TRADERS <no-reply@xztraders.com>';
-  return async ({ to, subject, html, text }) => {
+  return async ({ to, subject, html, text, headers }) => {
     const res = await fetchImpl('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [to], subject, html, text }),
+      body: JSON.stringify({ from, to: [to], subject, html, text, ...(headers ? { headers } : {}) }),
       signal: AbortSignal.timeout(8000),
     }).catch((err) => {
       throw new AccountsError(`Resend: ${err?.name || 'error de red'}`);
@@ -167,7 +176,7 @@ export function resendMailer(env, fetchImpl = fetch) {
   };
 }
 
-const siteUrl = (env) => String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '');
+export const siteUrl = (env) => String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '');
 // El token va detrás de «#»: no llega a ningún servidor ni sale en el Referer.
 export const verifyLink = (env, token) => `${siteUrl(env)}/acceso/#verificar=${token}`;
 export const resetLink = (env, token) => `${siteUrl(env)}/acceso/#restablecer=${token}`;
@@ -176,8 +185,11 @@ export const resetLink = (env, token) => `${siteUrl(env)}/acceso/#restablecer=${
 // Mail). El logo es un PNG de la web (los emails no muestran SVG).
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-function layout(env, { preheader, title, intro, button, link, foot }) {
+// intro: un texto o varios párrafos. points: lista con ✓ (opcional). note:
+// aviso aparte (riesgo). unsubscribe: enlace de baja (emails de marketing).
+export function layout(env, { preheader, title, intro, button, link, foot, kicker = 'Área de socios', points = [], note = '', unsubscribe = '' }) {
   const site = siteUrl(env);
+  const paras = [].concat(intro);
   const font = "font-family:'Geist','Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const html = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(title)}</title></head>
@@ -189,15 +201,17 @@ function layout(env, { preheader, title, intro, button, link, foot }) {
 <tr><td style="background:#0f0f14;border:1px solid #23232c;border-radius:20px;overflow:hidden">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td style="height:3px;line-height:3px;font-size:0;background:#8b7bff;background-image:linear-gradient(90deg,#5b4bdb,#8b7bff,#c3c1ff);border-radius:20px 20px 0 0">&nbsp;</td></tr>
-<tr><td style="padding:36px 36px 0;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#a99dff">Área de socios</td></tr>
+<tr><td style="padding:36px 36px 0;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#a99dff">${esc(kicker)}</td></tr>
 <tr><td style="padding:10px 36px 0;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.3px;color:#ffffff">${esc(title)}</td></tr>
-<tr><td style="padding:14px 36px 0;font-size:15.5px;line-height:1.65;color:#b4b4c0">${esc(intro)}</td></tr>
+${paras.map((p) => `<tr><td style="padding:14px 36px 0;font-size:15.5px;line-height:1.65;color:#b4b4c0">${esc(p)}</td></tr>`).join('\n')}
+${points.length ? `<tr><td style="padding:18px 36px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${points.map((p) => `<tr><td width="28" valign="top" style="padding:6px 0;font-size:15px;line-height:1.5;color:#a99dff;font-weight:700">&#10003;</td><td style="padding:6px 0;font-size:15px;line-height:1.5;color:#e4e4ec">${esc(p)}</td></tr>`).join('')}</table></td></tr>` : ''}
 <tr><td style="padding:28px 36px 8px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-radius:999px;background:#ececf2">
 <a href="${link}" style="display:inline-block;padding:15px 30px;border-radius:999px;background:#ececf2;color:#08080b;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:.2px">${esc(button)}&nbsp;&nbsp;&rarr;</a>
 </td></tr></table>
 </td></tr>
 <tr><td style="padding:14px 36px 0;font-size:13px;line-height:1.6;color:#80808c">${esc(foot)}</td></tr>
+${note ? `<tr><td style="padding:16px 36px 0"><div style="padding:12px 14px;border:1px solid #2a2a34;border-radius:12px;background:#121218;font-size:12.5px;line-height:1.6;color:#8c8c98">${esc(note)}</div></td></tr>` : ''}
 <tr><td style="padding:24px 36px 0"><div style="height:1px;line-height:1px;font-size:0;background:#23232c">&nbsp;</div></td></tr>
 <tr><td style="padding:18px 36px 0;font-size:12px;line-height:1.6;color:#686874">¿El botón no funciona? Copia y pega este enlace en tu navegador:</td></tr>
 <tr><td style="padding:4px 36px 32px;font-size:12px;line-height:1.6;word-break:break-all"><a href="${link}" style="color:#a99dff;text-decoration:underline">${link}</a></td></tr>
@@ -205,11 +219,24 @@ function layout(env, { preheader, title, intro, button, link, foot }) {
 </td></tr>
 <tr><td style="padding:22px 24px 0;font-size:12px;line-height:1.7;color:#686874;text-align:center">Por seguridad, nunca te pediremos tu contraseña ni las claves de tu exchange.</td></tr>
 <tr><td style="padding:10px 24px 0;font-size:12px;line-height:1.7;color:#55555f;text-align:center"><a href="${site}/" style="color:#80808c;text-decoration:none">xztraders.com</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://t.me/baezza" style="color:#80808c;text-decoration:none">Soporte</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="${site}/privacidad/" style="color:#80808c;text-decoration:none">Privacidad</a></td></tr>
-<tr><td style="padding:10px 24px 0;font-size:11px;line-height:1.6;color:#4a4a54;text-align:center">© ${new Date().getUTCFullYear()} XZ TRADERS. Has recibido este email porque se usó esta dirección en xztraders.com.</td></tr>
+<tr><td style="padding:10px 24px 0;font-size:11px;line-height:1.6;color:#4a4a54;text-align:center">© ${new Date().getUTCFullYear()} XZ TRADERS. ${unsubscribe ? `Te escribimos porque tienes cuenta en xztraders.com. <a href="${unsubscribe}" style="color:#80808c;text-decoration:underline">Dejar de recibir estos emails</a>` : 'Has recibido este email porque se usó esta dirección en xztraders.com.'}</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;
-  const text = `XZ TRADERS · Área de socios\n\n${title}\n\n${intro}\n\n${button}: ${link}\n\n${foot}\n\nPor seguridad, nunca te pediremos tu contraseña ni las claves de tu exchange.\n\nxztraders.com · Soporte: https://t.me/baezza · Privacidad: ${site}/privacidad/`;
+  const text = [
+    `XZ TRADERS · ${kicker}`,
+    title,
+    ...paras,
+    points.map((p) => `✓ ${p}`).join('\n'),
+    `${button}: ${link}`,
+    foot,
+    note,
+    'Por seguridad, nunca te pediremos tu contraseña ni las claves de tu exchange.',
+    `xztraders.com · Soporte: https://t.me/baezza · Privacidad: ${site}/privacidad/`,
+    unsubscribe ? `Dejar de recibir estos emails: ${unsubscribe}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   return { html, text };
 }
 

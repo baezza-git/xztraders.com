@@ -25,6 +25,7 @@ const LINKS = {
 const API_BASE = 'https://xztraders-socios.netlify.app';
 const API = {
   login: `${API_BASE}/api/login`,
+  baja: `${API_BASE}/api/baja`,
   registro: `${API_BASE}/api/registro`,
   verificar: `${API_BASE}/api/verificar`,
   reenviar: `${API_BASE}/api/reenviar`,
@@ -4765,6 +4766,39 @@ function initNews() {
 /* Estrategia + Indicador Japonés (/socios/estrategia/): el vídeo de YouTube
    sale del atributo data-strat-video de la página (el ID del vídeo). Vacío,
    se queda el aviso de «Vídeo en preparación». */
+// Página /baja/ (enlace de los emails automáticos: #u=<cuenta>&t=<firma>):
+// dejar de recibirlos o volver a recibirlos.
+function initBaja() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const u = q.get('u');
+  const t = q.get('t');
+  const msg = document.querySelector('[data-baja-msg]');
+  const off = document.querySelector('[data-baja-off]');
+  const on = document.querySelector('[data-baja-on]');
+  if (!u || !t) {
+    msg.textContent = 'Este enlace no es válido. Usa el enlace del último email que te enviamos o escríbenos a Soporte.';
+    off.hidden = true;
+    return;
+  }
+  const send = async (alta) => {
+    off.disabled = on.disabled = true;
+    try {
+      const res = await fetch(API.baja, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ u, t, alta }) });
+      const body = await res.json();
+      if (!body.ok) throw new Error(body.code);
+      msg.textContent = body.optout ? 'Listo: ya no te enviaremos más emails automáticos. Si cambias de idea, puedes volver a recibirlos aquí.' : 'Listo: volverás a recibir nuestros emails.';
+      off.hidden = body.optout;
+      on.hidden = !body.optout;
+    } catch (err) {
+      msg.textContent = err.message === 'invalid_link' ? 'Este enlace no es válido. Escríbenos a Soporte y te damos de baja.' : 'No hemos podido guardarlo. Inténtalo de nuevo en unos minutos.';
+    } finally {
+      off.disabled = on.disabled = false;
+    }
+  };
+  off.addEventListener('click', () => send(false));
+  on.addEventListener('click', () => send(true));
+}
+
 // Animación de entrada de las páginas de socio (styles.css, .xz-enter): las
 // secciones suben un poco al aparecer, una detrás de otra. Si la página se ha
 // preparado por detrás (precarga), espera a que se muestre para animarla.
@@ -6948,6 +6982,7 @@ else {
   if (PAGE === 'ema' && !GATED) initEma();
   if (PAGE === 'ballenas' && !GATED) initWhales();
 }
+if (PAGE === 'baja') initBaja();
 hideMasterLinks();
 initPrerender();
 initEnter();
