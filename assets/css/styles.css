@@ -16693,3 +16693,180 @@ body[data-page="panel"] .page-head + section {
   padding: 10px 18px;
   font-size: 14.5px;
 }
+
+/* ---------- Transiciones entre paneles (View Transitions entre páginas)
+   La página sale hacia arriba en un instante y la nueva entra desde abajo.
+   El menú lateral y la barra de abajo se quedan quietos; la opción activa
+   (.xz-pill) se desliza de un botón al otro. */
+::view-transition-old(root) {
+  animation: xz-vt-out 0.14s cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(root) {
+  animation: xz-vt-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes xz-vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes xz-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+::view-transition-group(xz-side-pill),
+::view-transition-group(xz-tab-pill) {
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(xz-side-pill),
+::view-transition-new(xz-side-pill),
+::view-transition-old(xz-tab-pill),
+::view-transition-new(xz-tab-pill) {
+  height: 100%;
+}
+
+.side__link,
+.tabbar__link {
+  position: relative;
+  isolation: isolate;
+}
+.xz-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.side .xz-pill {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 2px 0 0 var(--violet-hi);
+  view-transition-name: xz-side-pill;
+}
+.side .side__link:has(> .xz-pill) {
+  background: transparent;
+}
+.tabbar.mbar .xz-pill {
+  background: linear-gradient(180deg, rgba(139, 123, 255, 0.3), rgba(139, 123, 255, 0.12));
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.38);
+  view-transition-name: xz-tab-pill;
+}
+.tabbar.mbar .tabbar__link:has(> .xz-pill) {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Barra de abajo: el icono se hunde un poco al tocar */
+.tabbar.mbar .tabbar__link svg {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tabbar.mbar .tabbar__link:active svg {
+  transform: scale(0.86);
+}
+
+/* ---------- Secciones que entran al hacer scroll (main.js, initScrollIn) */
+.xz-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: none !important;
+}
+.xz-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- «Cargando…»: el texto brilla (main.js, initLoadingShine) */
+.is-loading {
+  background: linear-gradient(90deg, var(--text-3) 0%, var(--text-3) 35%, #fff 50%, var(--text-3) 65%, var(--text-3) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: xz-shine 1.6s linear infinite;
+}
+@keyframes xz-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* ---------- Alta en 3 pasos: la línea se rellena y el paso de ahora late */
+.onb__step.is-done + .onb__step::before {
+  transform-origin: left center;
+  animation: xz-fill 0.7s 0.15s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes xz-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.onb__step.is-now .onb__dot {
+  animation: xz-beat 2.4s ease-in-out infinite;
+}
+@keyframes xz-beat {
+  0%,
+  100% {
+    box-shadow: 0 0 0 5px rgba(var(--c), 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(var(--c), 0.05);
+  }
+}
+.onb__step.is-done .onb__dot {
+  animation: xz-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes xz-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.onb__how li {
+  animation: xz-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.onb__how li:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.onb__how li:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+/* Botones: brillo que cruza al pasar el ratón (solo con ratón) */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(.btn--ghost) {
+    position: relative;
+    overflow: hidden;
+  }
+  .btn:not(.btn--ghost)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  .btn:not(.btn--ghost):hover::after {
+    transform: translateX(120%);
+    transition: transform 0.7s ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xz-reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .is-loading,
+  .onb__step.is-now .onb__dot,
+  .onb__step.is-done .onb__dot,
+  .onb__step.is-done + .onb__step::before,
+  .onb__how li {
+    animation: none;
+  }
+}

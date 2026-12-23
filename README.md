@@ -285,13 +285,23 @@ Los UID van ocultos (`LBA***1538`) pero son únicos, así que la web busca la en
 ## Navegación instantánea en el área de socios
 
 - **Precarga** (Chrome y Edge): `initPrerender` en `main.js` añade unas reglas `speculationrules` (`PRERENDER_RULES`) que descargan ya las páginas de `/socios/` y preparan del todo la que vas a abrir al pasar el ratón o tocar el enlace. La CSP de cada página de socio lleva la huella sha256 de `PRERENDER_RULES`: si cambias las reglas, cambia también la huella (lo comprueba `test/api.test.js`).
-- **Transición suave** entre páginas (`@view-transition` en `styles.css`, Chrome, Edge y Safari 18.2+): el menú lateral y las barras se quedan quietos.
+- **Transición entre paneles** (`@view-transition` en `styles.css`, Chrome, Edge y Safari 18.2+): la página sale hacia arriba y la nueva entra desde abajo; el menú lateral y las barras se quedan quietos y la opción activa (`.xz-pill`, la añade `sideLink` y la barra de abajo) se desliza de un botón al otro. `main.min.js` lleva `blocking="render"` en las páginas de socio: el navegador no pinta hasta que los menús están puestos, así no aparecen de golpe ni parpadean en la transición.
 - **Copias en el navegador** (`dataCache`, sessionStorage, se borran al salir): el panel de `/api/me` va con su token (`saveSession`, `cachedProfile`), así que Inicio y el resto de páginas lo pintan al momento; noticias, ciclo, miedo y codicia, ballenas y academia se guardan unos minutos (`apiJson`).
 
 ## Animaciones y carga
 
-- **Área de socios:** `initEnter` (main.js) añade `.xz-enter` al mostrarse la página (si se preparó por detrás, al abrirla). Con eso las secciones suben con un fundido una detrás de otra, las barras de progreso se llenan y las cifras del panel cuentan desde 0 (`countUp`, solo la primera vez). Las tarjetas se elevan al pasar el ratón y los botones se hunden al pulsar. Con «reducir movimiento» no hay animaciones.
+- **Área de socios:** `initEnter` (main.js) añade `.xz-enter` al mostrarse la página (si se preparó por detrás, al abrirla). Con eso las secciones suben con un fundido una detrás de otra, las barras de progreso se llenan y las cifras del panel cuentan desde 0 (`countUp`, solo la primera vez). Las tarjetas se elevan al pasar el ratón y los botones se hunden al pulsar. Las secciones que están más abajo entran al hacer scroll (`initScrollIn`, `.xz-reveal`), los textos «Cargando…» brillan mientras llegan los datos (`initLoadingShine`), en el alta en 3 pasos la línea se rellena y el paso de ahora late, y los botones tienen un brillo al pasar el ratón. Con «reducir movimiento» no hay animaciones.
 - **Portada:** `assets/js/beams.js` solo carga `beams-scene.js` (el fondo 3D con three.js, ~180 KB) cuando la página ya está pintada y el navegador está libre; con «ahorro de datos» no se carga y se queda el fondo CSS.
+
+## JavaScript y estilos comprimidos
+
+Las páginas cargan `assets/js/main.min.js` y `assets/css/styles.min.css`, sin comentarios ni espacios (un 30 % menos que descargar y que leer en el móvil). Se edita siempre el original (`main.js`, `styles.css`) y después:
+
+```
+npm run build
+```
+
+`scripts/build.mjs` usa esbuild (versión fija) y pone en la primera línea de cada `.min` la huella del original; `test/build.test.js` falla si están desfasados o si alguna página carga el original. Al cambiarlos, sube también el `?v=` de las páginas.
 
 ## Operación diaria, registros e informe
 

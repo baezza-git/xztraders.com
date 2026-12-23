@@ -698,6 +698,7 @@ function sideLink(href, label, iconId, { current = false, external = false, hot 
   }
   if (current) a.setAttribute('aria-current', 'page');
   a.append(icon(iconId), el('span', '', label));
+  if (current) a.append(el('span', 'xz-pill'));
   if (hot) a.append(el('span', 'side__hot', 'HOT'));
   if (soon) a.append(el('span', 'side__hot side__soon', 'PRONTO'));
   if (locked) {
@@ -844,6 +845,7 @@ function buildMobileBar(page) {
       const current = id === 'mercado' ? inMarket : !inBar && !inMarket;
       if (current) a.setAttribute('aria-current', 'page');
       a.append(icon(id === 'mercado' ? 'i-analysis' : 'i-menu'), el('span', '', id === 'mercado' ? 'Mercado' : 'Más'));
+      if (current) a.append(el('span', 'xz-pill'));
       // Hay un paso pendiente (arriba del menú «Más»): un punto en el botón.
       if (id === 'menu' && nextStep()) a.append(el('span', 'mbar__dot'));
     } else {
@@ -852,6 +854,7 @@ function buildMobileBar(page) {
       a.href = tab.href;
       if (id === page) a.setAttribute('aria-current', 'page');
       a.append(icon(tab.icon), el('span', '', tabLabel(tab, true)));
+      if (id === page) a.append(el('span', 'xz-pill'));
       if (pageLocked(id)) {
         const lock = icon('i-lock');
         lock.setAttribute('class', 'tabbar__lock');
@@ -5175,6 +5178,53 @@ function initInstall() {
   refreshInstall();
 }
 
+// Secciones que entran al hacer scroll: solo las que están por debajo de la
+// pantalla al cargar (las de arriba ya tienen su animación de entrada).
+function initScrollIn() {
+  if (REDUCE_MOTION || !('IntersectionObserver' in window) || !MEMBER_PAGES.includes(PAGE)) return;
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add('is-in');
+        io.unobserve(e.target);
+      }
+    },
+    { rootMargin: '0px 0px -6% 0px' }
+  );
+  const mark = () => {
+    const h = window.innerHeight;
+    document.querySelectorAll('main .dash-sec:not(.xz-reveal), main .pcard:not(.xz-reveal)').forEach((n) => {
+      if (n.closest('.xz-reveal')) return;
+      const r = n.getBoundingClientRect();
+      if (!r.height || r.top < h) return;
+      n.classList.add('xz-reveal');
+      io.observe(n);
+    });
+  };
+  mark();
+  setTimeout(mark, 700);
+  window.addEventListener('load', () => setTimeout(mark, 100), { once: true });
+}
+
+// «Cargando…»: el texto brilla mientras llegan los datos.
+const LOADING_SEL = '.ac-msg, .cy-msg, .ecal__loading, .hm__msg, .liq-empty, .news__empty, .vp-msg, .rk-empty, [data-news-status], [data-tp-loading-text], .dash-state p';
+function initLoadingShine() {
+  const root = document.querySelector('main');
+  if (!root || REDUCE_MOTION) return;
+  let queued = false;
+  const update = () => {
+    queued = false;
+    root.querySelectorAll(LOADING_SEL).forEach((n) => n.classList.toggle('is-loading', /^Cargando/.test(n.textContent.trim())));
+  };
+  update();
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(update);
+  }).observe(root, { subtree: true, childList: true, characterData: true });
+}
+
 // Visitas para el informe diario (src/estadisticas.js): solo la página y si
 // llega de fuera de la web. Sin cookies ni nada guardado en el navegador. Las
 // páginas preparadas por detrás (precarga) cuentan solo si se abren.
@@ -7380,6 +7430,8 @@ else {
 if (PAGE === 'baja') initBaja();
 hideMasterLinks();
 initInstall();
+initScrollIn();
+initLoadingShine();
 initVisit();
 initPrerender();
 initEnter();
