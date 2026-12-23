@@ -143,3 +143,12 @@ Lista completa en el README («Variables de entorno»). Las de estas tareas:
 2. Web: subir a la rama `main` de GitHub. GitHub Pages la publica en 1 o 2 minutos.
 3. Servidor: desplegar en Netlify (proyecto `xztraders-socios`) desde la carpeta del repositorio. El despliegue vuelve a pasar `npm test`.
 4. Cambios de la base de datos: aplicar el SQL nuevo de `supabase/socios.sql` en Supabase antes de publicar el servidor que lo usa.
+
+## Medición temporal: cada cuánto actualizan LBANK y BingX (hasta el 28-12-2026)
+
+Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depósito y el saldo, así que se mide. `netlify/functions/frescura-cron.mjs` (a los 22, 37 y 52 de cada hora, fuera del rato del torneo) lanza `frescura-job.mjs`, que pregunta por los 6 primeros del ranking del mes de LBANK y por hasta 4 cuentas verificadas de BingX, y deja en Netlify (Logs → Functions → `frescura-job`) una línea `{"evento":"frescura", …}`:
+
+- `vol` / `com`: volumen de futuros y comisión de anteayer, ayer y hoy (días de LBANK, UTC+8).
+- `saldo`, `depositoHoy`, `totalDep`, `dep7` y `dep7Ultimo` (hora del último depósito de los últimos 7 días).
+
+Los socios van anónimos (`u`, huella del UID con `SESSION_SECRET`). Solo lee y cuenta en el cupo de LBANK de la API (`checkLbankBudget`): si está lleno, espera. Se para sola el 28-12-2026 (`FRESCURA_HASTA` en `src/frescura.js`); después se pueden borrar los dos archivos de `netlify/functions/` y `src/frescura.js`.
