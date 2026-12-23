@@ -97,7 +97,15 @@ const session = {
  * - Los datos de mercado (noticias, ciclo, miedo, ballenas, academia) se
  *   guardan unos minutos (apiJson).
  */
-const CACHE_PREFIX = 'xzc:';
+// Con la versión de main.js (?v=): al publicar, la copia vieja deja de valer
+// y el panel se pide de nuevo con los textos nuevos.
+const CACHE_PREFIX = `xzc:${(() => {
+  try {
+    return new URL(document.currentScript.src).searchParams.get('v') || '';
+  } catch {
+    return '';
+  }
+})()}:`;
 const dataCache = {
   get(key, maxAgeMs) {
     try {
@@ -1961,7 +1969,9 @@ function renderTasks(profile) {
   document.querySelector('[data-tasks]').replaceChildren(
     ...tasks.map((t, i) => {
       const state = t.done ? 'is-done' : t === active ? 'is-active' : 'is-later';
-      const li = el('li', `task ${state}`);
+      // Verificar el UID y depositar, en ámbar, como en el menú.
+      const warn = state === 'is-active' && (t.id === 'registro' || t.id === 'deposito');
+      const li = el('li', `task ${state}${warn ? ' task--warn' : ''}`);
       const dot = el('span', 'task__dot', t.done || state === 'is-later' ? '' : String(i + 1));
       if (t.done) dot.append(icon('i-check'));
       else if (state === 'is-later') dot.append(icon('i-lock'));
