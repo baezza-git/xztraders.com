@@ -79,7 +79,9 @@ export class AccountsError extends Error {}
 
 export function supabaseAccounts(env, fetchImpl = fetch) {
   const base = `${String(env.SUPABASE_URL).replace(/\/+$/, '')}/rest/v1/socios`;
-  const headers = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' };
+  // Clave nueva (sb_secret_…): solo en «apikey». La antigua (service_role, un JWT): también como Bearer.
+  const key = String(env.SUPABASE_SERVICE_KEY).trim();
+  const headers = { apikey: key, 'Content-Type': 'application/json', Accept: 'application/json', ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) };
   const call = async (query, init = {}) => {
     const res = await fetchImpl(`${base}${query}`, { ...init, headers: { ...headers, ...(init.headers || {}) }, signal: AbortSignal.timeout(8000) }).catch((err) => {
       throw new AccountsError(`Supabase: ${err?.name || 'error de red'}`);

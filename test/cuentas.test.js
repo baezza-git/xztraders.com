@@ -232,7 +232,7 @@ describe('Supabase y Resend (peticiones reales simuladas)', () => {
     const seen = [];
     const fetchImpl = async (url, init = {}) => {
       if (String(url).includes('supabase.co')) {
-        seen.push({ url: String(url), method: init.method || 'GET', key: init.headers?.apikey });
+        seen.push({ url: String(url), method: init.method || 'GET', key: init.headers?.apikey, auth: init.headers?.Authorization });
         throw new TypeError('fetch failed');
       }
       return fakeLBank(USERS)(url);
@@ -246,5 +246,6 @@ describe('Supabase y Resend (peticiones reales simuladas)', () => {
     assert.equal((await res.json()).code, 'unavailable');
     assert.equal(seen[0].url, 'https://demo.supabase.co/rest/v1/socios?select=*&limit=1&email=eq.a%40ejemplo.com');
     assert.equal(seen[0].key, 'service');
+    assert.equal(seen[0].auth, undefined); // las claves sb_secret_ no van como Bearer
   });
 });
