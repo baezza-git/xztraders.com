@@ -16194,3 +16194,125 @@ body[data-page="panel"] .page-head + section {
   height: 24px;
   color: #4d9bff;
 }
+
+/* ---------- Siguiente paso, arriba del menú (main.js, nextStep/stepCard) */
+.nextstep {
+  --c: 240, 185, 58; /* ámbar: UID y depósito */
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 11px 12px;
+  border: 1px solid rgba(var(--c), 0.5);
+  border-radius: 14px;
+  color: var(--text);
+  text-decoration: none;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(var(--c), 0.2), rgba(var(--c), 0) 60%),
+    rgba(var(--c), 0.06);
+  box-shadow: 0 8px 24px -14px rgba(var(--c), 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.2s, background-color 0.2s, transform 0.2s;
+}
+.nextstep--operar,
+.nextstep--inactivo {
+  --c: 139, 124, 255; /* violeta: operar */
+}
+.nextstep:hover {
+  border-color: rgba(var(--c), 0.85);
+}
+.nextstep:active {
+  transform: scale(0.985);
+}
+.nextstep__top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: rgb(var(--c));
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nextstep__dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(var(--c));
+}
+.nextstep__dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(var(--c), 0.7);
+  animation: xz-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes xz-ping {
+  75%,
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.nextstep__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.nextstep__title {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.nextstep__text {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nextstep__go {
+  width: 16px;
+  height: 16px;
+  color: rgb(var(--c));
+  transition: transform 0.2s;
+}
+.nextstep:hover .nextstep__go:not(.nextstep__go--out) {
+  transform: translateX(2px);
+}
+.nextstep--side {
+  margin: 4px 0 10px;
+}
+.nextstep--mmenu {
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+.nextstep--mmenu .nextstep__title {
+  font-size: 16px;
+}
+.nextstep--mmenu .nextstep__text {
+  font-size: 13px;
+}
+
+/* Punto en «Más» (móvil) cuando hay un paso pendiente */
+.mbar__open--menu {
+  position: relative;
+}
+.mbar__dot {
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 8px);
+  width: 9px;
+  height: 9px;
+  border: 2px solid #0e0e13;
+  border-radius: 50%;
+  background: #f0b93a;
+  box-sizing: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nextstep__dot::after {
+    animation: none;
+  }
+}

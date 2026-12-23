@@ -718,6 +718,8 @@ function buildSide(page) {
   brand.append(tile, name);
 
   const nav = el('nav', 'side__nav');
+  const step = nextStep();
+  if (step) nav.append(stepCard(step, 'side'));
   for (const [title, pages] of SIDE_GROUPS) {
     const money = title === MONEY_GROUP;
     const head = el('p', `side__group${money ? ' side__group--money' : ''}`, money ? '💰 Gana dinero real' : title);
@@ -834,6 +836,8 @@ function buildMobileBar(page) {
       const current = id === 'mercado' ? inMarket : !inBar && !inMarket;
       if (current) a.setAttribute('aria-current', 'page');
       a.append(icon(id === 'mercado' ? 'i-analysis' : 'i-menu'), el('span', '', id === 'mercado' ? 'Mercado' : 'Más'));
+      // Hay un paso pendiente (arriba del menú «Más»): un punto en el botón.
+      if (id === 'menu' && nextStep()) a.append(el('span', 'mbar__dot'));
     } else {
       const tab = MEMBER_TABS.find((t) => t.page === id);
       a = el('a', 'tabbar__link');
@@ -932,7 +936,9 @@ function buildMobileMenu(page) {
   eye.append(icon('i-eye'));
   head.append(avatar, who, eye, closeButton());
   more.append(head);
-  if (locked) more.append(depositNote());
+  const step = nextStep();
+  if (step) more.append(stepCard(step, 'mmenu'));
+  else if (locked) more.append(depositNote());
 
   const tile = (href, label, iconId, { current = false, external = false, soon = false, lock = false, daily = false } = {}) => {
     const a = el('a', `mmenu__tile${current ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
@@ -1617,6 +1623,55 @@ function depositState() {
   const pending = typeof stats.pending === 'string' ? stats.pending : null;
   const locked = Boolean(pending) || (stats.deposit ? stats.deposit.ok === false : stats.deposited === false);
   return { locked, pending, amount: typeof stats.deposit?.amount === 'number' ? stats.deposit.amount : null };
+}
+
+/* Siguiente paso del socio, para destacarlo arriba del menú (escritorio y
+   «Más» en el móvil). Las mismas fases que los emails (src/correos.js,
+   stageOf): UID sin verificar → depositar → primera operación → 30 días sin
+   operar. Sale del token de la sesión, sin esperar a la API. Activos, master
+   y demo: nada. */
+const INACTIVE_DAYS = 30;
+function nextStep() {
+  const data = sessionData();
+  const stats = data?.stats;
+  if (!stats || data.demo || data.master || stats.master) return null;
+  const tasks = '/socios/#tareas';
+  if (stats.pending) {
+    return stats.pending === 'not_direct'
+      ? { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Hazte socio con nuestro enlace', text: `Tu cuenta de ${EXCHANGE_NAME} es de otro enlace. Mira cómo arreglarlo.`, href: tasks }
+      : { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Verifica tu UID', text: `Aún no te vemos como socio en ${EXCHANGE_NAME}. Mira cómo hacerlo.`, href: tasks };
+  }
+  if (!stats.deposited) {
+    return { stage: 'deposito', kicker: 'Paso 2 de 3', title: `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS}`, text: 'Desbloquea todo. No es un pago: el dinero sigue en tu cuenta.', href: tasks };
+  }
+  if (!(stats.lifetime > 0)) {
+    if (stats.complete === false) return null; // historial a medias: mejor no decir nada
+    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Desbloquea todos los indicadores XZ TRADERS en TradingView.', href: LINKS.trade, external: true };
+  }
+  const last = Number(stats.lastTrade);
+  const days = last ? Math.floor((Date.now() - last) / 86_400_000) : 0;
+  if (days >= INACTIVE_DAYS) {
+    return { stage: 'inactivo', kicker: `${days} días sin operar`, title: 'Vuelve a operar hoy', text: 'Cada operación sube tu volumen y tu nivel de socio.', href: LINKS.trade, external: true };
+  }
+  return null;
+}
+
+// Tarjeta del siguiente paso. where: 'side' (menú de escritorio) o 'mmenu' («Más»).
+function stepCard(step, where) {
+  const a = el('a', `nextstep nextstep--${step.stage} nextstep--${where}`);
+  a.href = step.href;
+  if (step.external) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  }
+  const top = el('span', 'nextstep__top');
+  top.append(el('span', 'nextstep__dot'), el('span', '', step.kicker));
+  const go = icon(step.external ? 'i-arrow-up' : 'i-arrow');
+  go.setAttribute('class', `nextstep__go${step.external ? ' nextstep__go--out' : ''}`);
+  const body = el('span', 'nextstep__body');
+  body.append(el('strong', 'nextstep__title', step.title), el('span', 'nextstep__text', step.text));
+  a.append(top, body, go);
+  return a;
 }
 
 // Aviso para depositar: en Ventajas e Indicadores, encima; en las pestañas

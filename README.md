@@ -320,3 +320,16 @@ Todo lo que pasa solo cada día (horas, qué hace, dónde mirar si falla y qué 
 - **Instalar:** `initInstall` (main.js). En Android, Chrome manda `beforeinstallprompt` y el botón «Instalar» abre su ventana. En iPhone y iPad no hay botón posible: se abre una guía (Compartir → «Añadir a pantalla de inicio»). Sale un aviso en el Inicio (móvil y tableta; «Ahora no» lo oculta 30 días) y la casilla «Instalar app» en el menú «Más». Abierta ya como app (`display-mode: standalone`), no sale nada.
 - En iPhone, la app instalada no comparte la sesión con Safari: la primera vez hay que entrar con email y contraseña.
 - Sin service worker (no hace falta para instalarla y así no hay copias viejas de la web).
+
+## Siguiente paso en el menú
+
+`nextStep()` (main.js) lee la fase del socio del token de la sesión, con el mismo criterio que los emails (`stageOf`, src/correos.js), y `stepCard()` la destaca arriba del menú lateral (escritorio) y del menú «Más» (móvil, con un punto en el botón «Más»):
+
+| Fase | Texto | Lleva a |
+| --- | --- | --- |
+| UID sin verificar | Paso 1 de 3 · Verifica tu UID (o «Hazte socio con nuestro enlace» si la cuenta es de otro enlace) | Inicio, tareas |
+| Sin depósito | Paso 2 de 3 · Deposita 100 USDT o USDC | Inicio, tareas |
+| Sin operar nunca | Paso 3 de 3 · Haz tu primera operación | Operar en LBANK/BingX |
+| 30+ días sin operar | N días sin operar · Vuelve a operar hoy | Operar en LBANK/BingX |
+
+Activos, master y cuentas demo no ven nada. Con el historial a medias (`complete: false`) tampoco se dice «primera operación».
