@@ -187,7 +187,7 @@ async function login(request, env, { fetchImpl, now, ip, store, limitStore }) {
   }
   if (demo) {
     const session = { uid: DEMO_UID, at: now, stats: demoStats(now), demo: true };
-    return json({ ok: true, token: createSession(session, env.SESSION_SECRET, now, sessionHours(env)), profile: buildProfile(session, env) }, 200);
+    return json({ ok: true, token: createSession(session, env.SESSION_SECRET, now, sessionHours(env)), profile: buildProfile(session, env, now) }, 200);
   }
   if (!id) return json({ ok: false, code: 'invalid_uid' }, 400);
   // Con la sesión abierta del mismo UID: actualización en segundo plano del panel.
@@ -214,7 +214,7 @@ async function login(request, env, { fetchImpl, now, ip, store, limitStore }) {
 
   const session = { uid, at: result.checkedAt, stats: result.stats };
   const token = createSession(session, env.SESSION_SECRET, now, sessionHours(env));
-  return json({ ok: true, token, profile: buildProfile(session, env) }, 200);
+  return json({ ok: true, token, profile: buildProfile(session, env, now) }, 200);
 }
 
 // Indicador XZ Scalping (src/scalping.js): velas y señales, solo con sesión y
@@ -274,7 +274,7 @@ async function loginBingx(request, env, payload, { fetchImpl, now, ip, store, li
 
   const session = { uid, at: result.checkedAt, stats: result.stats };
   const token = createSession(session, env.SESSION_SECRET, now, sessionHours(env));
-  return json({ ok: true, token, profile: buildProfile(session, env) }, 200);
+  return json({ ok: true, token, profile: buildProfile(session, env, now) }, 200);
 }
 
 // Academia (src/academia.js): módulos y clases, solo con sesión de socio.
@@ -601,7 +601,7 @@ async function admin(request, env, { now, ip, limitStore, tournamentStore, trigg
 function me(request, env, { now }) {
   const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
-  return json({ ok: true, profile: buildProfile(session, env) }, 200);
+  return json({ ok: true, profile: buildProfile(session, env, now) }, 200);
 }
 
 export async function handleApi(request, env, options = {}) {

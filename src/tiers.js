@@ -11,6 +11,7 @@
    ========================================================================== */
 
 import { RETO } from './reto.js';
+import { buildCashback } from './cashback.js';
 
 // De menor a mayor. `min`: volumen acumulado mínimo en USDT.
 export const TIERS = [
@@ -282,7 +283,7 @@ function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exc
  * dueño de la web): cualquiera que conozca un UID puede verlo.
  * `session.stats` sale de checkMember (ver member.js).
  */
-export function buildProfile({ uid, at, stats, demo = false }, env) {
+export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.now()) {
   const lifetime = Number(stats?.lifetime) || 0;
   const month = Number(stats?.month) || 0;
   const previousMonth = Number(stats?.previousMonth) || 0;
@@ -348,6 +349,8 @@ export function buildProfile({ uid, at, stats, demo = false }, env) {
     exchangeName: EXCHANGES[exchange],
     // Premios en USDT, torneo y reto: solo socios de LBANK.
     prizes: !bingx,
+    // Cashback diario (src/cashback.js): lo paga LBANK, así que solo socios de LBANK.
+    cashback: bingx ? { lbankOnly: true } : buildCashback(stats, now),
     tasks: buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange }),
     volume: {
       lifetime,

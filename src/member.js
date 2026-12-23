@@ -5,6 +5,7 @@
       socio), del mes en curso y del mes anterior.
    ========================================================================== */
 
+import { cashbackStats } from './cashback.js';
 import { DEFAULT_BASE_URL, LBankError, lbankGet } from './lbank.js';
 import { summarize, syncHistory, weekStart } from './history.js';
 import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
@@ -150,6 +151,7 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
 
   // Llamadas seguidas y no en paralelo: LBANK permite 5 cada 10 s.
   const days = {};
+  const fees = {};
   let complete = true;
   for (const tradeType of config.tradeTypes) {
     const history = await syncHistory({
@@ -164,6 +166,7 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
       },
     });
     for (const [date, amount] of Object.entries(history.days)) days[date] = (days[date] || 0) + amount;
+    for (const [date, fee] of Object.entries(history.fees)) fees[date] = (fees[date] || 0) + fee;
     complete &&= history.complete;
   }
 
@@ -171,5 +174,5 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
   const deposit = await depositStatus({ id, uid, info, options, store, now });
   // Reto semanal «7 días» (src/reto.js): cómo va esta semana, día a día.
   const { estados, hechos } = retoWeek(days, weekStart(now), now);
-  return { ok: true, stats: { since, deposit, deposited: deposit.ok, ...totals, complete, tierId: tierForVolume(totals.lifetime).id, reto: { semana: weekStart(now), estados, hechos } } };
+  return { ok: true, stats: { since, deposit, deposited: deposit.ok, ...totals, complete, tierId: tierForVolume(totals.lifetime).id, reto: { semana: weekStart(now), estados, hechos }, cashback: cashbackStats(days, fees, now) } };
 }

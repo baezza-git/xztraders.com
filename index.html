@@ -94,6 +94,7 @@
         <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></g></symbol>
         <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14" /></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></g></symbol>
+        <symbol id="i-cashback" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4" /><path d="M3 4v4h4" /><path d="M14.6 9.6c-.4-.8-1.3-1.3-2.6-1.3-1.4 0-2.5.7-2.5 1.8 0 2.6 5 1.4 5 4 0 1.1-1.1 1.8-2.5 1.8-1.3 0-2.2-.5-2.6-1.3M12 7v1.3M12 15.9V17" /></g></symbol>
         <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></g></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></g></symbol>
         <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></g></symbol>
@@ -117,6 +118,7 @@
         <nav class="nav__links" aria-label="Secciones">
           <a href="#empezar">Cómo entrar</a>
           <a href="#estrategia">Qué tienes</a>
+          <a href="#cashback">Cashback <b class="nav__badge">DIARIO</b></a>
           <a href="#academia">Academia</a>
           <a href="#faq">FAQ</a>
         </nav>
@@ -148,7 +150,7 @@
 
         <div class="container hero__split">
           <div class="hero__copy">
-            <p class="pill"><span class="pill__dot" aria-hidden="true"></span>Scalping japonés · <span lang="ja">スキャ</span></p>
+            <a class="pill pill--cb" href="#cashback"><b class="pill__new">NUEVO</b>Cashback diario en LBANK <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
             <h1 class="hero__title">Trading <span class="shine">profesional.</span></h1>
             <p class="hero__sub">Guiado, con método y en serio.</p>
             <p class="hero__lead">El <strong>scalping japonés</strong> te marca dónde entrar, dónde cobrar y dónde cortar. Tú ejecutas, con <strong>+500 traders</strong> a tu lado.</p>
@@ -275,6 +277,57 @@
       </section>
 
       <!-- ACADEMIA GRATIS: te enseñamos a operar y nuestro método (lo que hay hoy en src/academia.js y en Mi Estrategia) -->
+      <!-- Cashback diario (src/cashback.js): calculadora en main.js, initCashbackCalc -->
+      <section class="lp-sec lp-cb" id="cashback">
+        <div class="container">
+          <header class="lp-head reveal">
+            <p class="eyebrow">Cashback diario · LBANK</p>
+            <h2 class="title title--xl">Opera más barato. <span class="shine">Cobra cada día.</span></h2>
+            <p class="lead">Cada operación que haces en LBANK te devuelve cashback. Te llega solo, cada día a las 4:00 (hora de España), a tu cuenta.</p>
+          </header>
+          <div class="lp-cb__grid">
+            <ul class="cb-how cb-how--col reveal">
+              <li><svg aria-hidden="true"><use href="#i-cashback" /></svg><span><strong>Cashback en cada operación.</strong> Cada operación de futuros te devuelve una parte de lo que te cuesta.</span></li>
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Pago diario y automático.</strong> Cada día a las 4:00, en tu cuenta de LBANK, sin pedir nada.</span></li>
+              <li><svg aria-hidden="true"><use href="#i-analysis" /></svg><span><strong>Operas más barato.</strong> El mismo trading de siempre te cuesta menos. Y lo ves en tu panel: hoy, este mes y en total.</span></li>
+            </ul>
+            <div class="cy-panel cb-calc reveal">
+              <h3 class="cy-panel__title">¿Cuánto te devuelve?</h3>
+              <p class="dash-sub">Con tu forma de operar.</p>
+              <div class="cb-calc__field">
+                <p class="cb-calc__label">Margen por operación (USDT)</p>
+                <div class="liq-filters" role="group" aria-label="Margen">
+                  <button type="button" data-cb-margin="50">50</button>
+                  <button type="button" data-cb-margin="100">100</button>
+                  <button type="button" data-cb-margin="250">250</button>
+                  <button type="button" data-cb-margin="500">500</button>
+                  <button type="button" data-cb-margin="1000">1.000</button>
+                </div>
+              </div>
+              <div class="cb-calc__field">
+                <p class="cb-calc__label">Apalancamiento</p>
+                <div class="liq-filters" role="group" aria-label="Apalancamiento">
+                  <button type="button" data-cb-lev="10">10x</button>
+                  <button type="button" data-cb-lev="25">25x</button>
+                  <button type="button" data-cb-lev="52">52x</button>
+                  <button type="button" data-cb-lev="100">100x</button>
+                </div>
+              </div>
+              <div class="cb-calc__field">
+                <label class="cb-calc__label" for="cb-trades">Operaciones al día: <strong data-cb-trades-out>5</strong></label>
+                <input class="cb-range" id="cb-trades" type="range" min="1" max="30" value="5" data-cb-trades />
+              </div>
+              <div class="cb-calc__out">
+                <p><span>Cashback al día</span><strong data-cb-day>+3,12 USDT</strong></p>
+                <p><span>Al mes (30 días)</span><strong data-cb-30>+93,60 USDT</strong></p>
+              </div>
+              <a class="btn btn--block" href="#empezar">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            </div>
+          </div>
+          <p class="cb-fine">Cashback del 10&nbsp;% de las comisiones de futuros de tu cuenta de LBANK registrada con el enlace de XZ TRADERS, calculado con la comisión de taker de LBANK (0,06&nbsp;%). Cada operación cuenta al abrir y al cerrar. Es un descuento, no una ganancia: operar con apalancamiento tiene riesgo.</p>
+        </div>
+      </section>
+
       <section class="lp-sec" id="academia">
         <div class="container">
           <header class="lp-head reveal">
@@ -345,6 +398,14 @@
             <details>
               <summary>¿Necesito experiencia?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
               <p>No. La academia empieza desde cero y en el grupo puedes preguntar lo que necesites. Empieza con poco capital mientras aprendes.</p>
+            </details>
+            <details>
+              <summary>¿Cómo funciona el cashback?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Cada operación de futuros que haces en LBANK te devuelve el 10&nbsp;% de su comisión. Te sale más barato operar, y en tu panel ves cuánto llevas hoy, este mes y en total.</p>
+            </details>
+            <details>
+              <summary>¿Cuándo cobro el cashback?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Cada día a las 4:00 (hora de España), automático, en tu cuenta de LBANK. No tienes que pedir nada: regístrate en LBANK con nuestro enlace y opera como siempre.</p>
             </details>
             <details>
               <summary>¿Cuánto cuesta?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
@@ -419,6 +480,7 @@
             <a href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX</a>
             <a href="/acceso/">Acceso socios</a>
             <a href="#academia">Academia</a>
+            <a href="#cashback">Cashback diario</a>
             <a href="#estrategia">Qué tienes</a>
             <a href="#faq">FAQ</a>
             <a href="https://xztraders.com/">xztraders.com</a>

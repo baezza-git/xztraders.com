@@ -444,6 +444,8 @@ const MEMBER_TABS = [
   // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés.
   { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
+  // Cashback diario (src/cashback.js): solo socios de LBANK.
+  { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
@@ -499,10 +501,10 @@ const SIDE_GROUPS = [
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
   ...(TOURNAMENT_ON
     ? [
-        [MONEY_GROUP, ['torneos', 'beneficios']],
+        [MONEY_GROUP, ['cashback', 'torneos', 'beneficios']],
         ['Tu progreso', ['ranking', 'logros']],
       ]
-    : [['Ganar', ['ranking', 'logros', 'beneficios']]]),
+    : [['Ganar', ['cashback', 'ranking', 'logros', 'beneficios']]]),
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['reto10k']],
@@ -511,6 +513,7 @@ const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
   estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
+  cashback: ['Cashback', 'Lo que te devuelve cada operación, pagado cada día a las 4:00'],
   logros: ['Logros', 'Tu colección de logros: se mintean con número de serie'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
   ranking: ['Ranking', 'Tu puesto entre todos los traders de XZ TRADERS este mes'],
@@ -592,6 +595,7 @@ function buildSide(page) {
         link.append(badge);
       }
       if (id === 'beneficios') link.append(el('span', 'side__usdt side__usdt--bonus', 'BONUS'));
+      if (id === 'cashback' && !pageLocked(id)) link.append(el('span', 'side__usdt side__usdt--daily', 'DIARIO'));
       nav.append(link);
     }
   }
@@ -664,9 +668,9 @@ const MARKET_HINTS = {
 const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
       [MONEY_GROUP, ['torneos', 'beneficios']],
-      ['Tu progreso', ['indicadores', 'ranking', 'logros']],
+      ['Tu progreso', ['cashback', 'indicadores', 'ranking', 'logros']],
     ]
-  : [['Tu progreso', ['indicadores', 'ranking', 'logros', 'beneficios']]];
+  : [['Tu progreso', ['cashback', 'indicadores', 'ranking', 'logros', 'beneficios']]];
 
 // En la barra de abajo, el nombre corto si lo hay (Mi Estrategia → Estrategia).
 function tabLabel(tab, bar = false) {
@@ -789,7 +793,7 @@ function buildMobileMenu(page) {
   more.append(head);
   if (locked) more.append(depositNote());
 
-  const tile = (href, label, iconId, { current = false, external = false, soon = false, lock = false } = {}) => {
+  const tile = (href, label, iconId, { current = false, external = false, soon = false, lock = false, daily = false } = {}) => {
     const a = el('a', `mmenu__tile${current ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
     a.href = href;
     if (external) {
@@ -799,6 +803,7 @@ function buildMobileMenu(page) {
     if (current) a.setAttribute('aria-current', 'page');
     a.append(icon(iconId), el('span', '', label));
     if (soon) a.append(el('span', 'mmenu__badge mmenu__badge--hot mmenu__badge--soon', 'PRONTO'));
+    if (daily) a.append(el('span', 'mmenu__badge mmenu__badge--daily', 'DIARIO'));
     if (lock) {
       const l = icon('i-lock');
       l.setAttribute('class', 'mmenu__badge mmenu__badge--lock');
@@ -820,7 +825,7 @@ function buildMobileMenu(page) {
         money ? '💰 Gana dinero real' : title,
         pages.map((id) => {
           const tab = MEMBER_TABS.find((t) => t.page === id);
-          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id) });
+          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id), daily: id === 'cashback' && !pageLocked(id) });
         })
       )
     );
@@ -1339,8 +1344,14 @@ function lbankOnlyBox(page) {
   badge.append(icon('i-lock'));
   const body = el('div', 'lockbox__body');
   body.append(
-    el('h2', 'lockbox__title', `${page === 'torneos' ? 'El torneo es' : 'El ranking es'} solo para socios de LBANK`),
-    el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia. El ranking es para quien opera en LBANK con el enlace de XZ TRADERS.')
+    el('h2', 'lockbox__title', `${page === 'torneos' ? 'El torneo es' : page === 'cashback' ? 'El cashback diario es' : 'El ranking es'} solo para socios de LBANK`),
+    el(
+      'p',
+      'lockbox__text',
+      page === 'cashback'
+        ? 'Lo paga LBANK cada día a las 4:00 a quien opera con el enlace de XZ TRADERS. Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia.'
+        : 'Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia. El ranking es para quien opera en LBANK con el enlace de XZ TRADERS.'
+    )
   );
   const actions = el('div', 'lockbox__actions');
   actions.append(linkButton('Registrarme en LBANK', LINKS.lbank, true));
@@ -1382,7 +1393,7 @@ function applyDepositGate(page) {
 /* Socios de BingX (stats.exchange en la sesión): los botones de operar y de
    depositar van a BingX, y los premios, el torneo y el reto son solo de LBANK
    (src/tiers.js). Se mira una vez, al cargar la página. */
-const LBANK_ONLY_PAGES = ['torneos', 'ranking'];
+const LBANK_ONLY_PAGES = ['torneos', 'ranking', 'cashback'];
 function sessionExchange() {
   try {
     return sessionData()?.stats?.exchange === 'bingx' ? 'bingx' : 'lbank';
@@ -1790,6 +1801,7 @@ function renderDashboard(profile) {
   document.querySelectorAll('[data-needs-deposit]').forEach((n) => (n.hidden = noDeposit || profile.prizes === false));
 
   renderCelebration(profile);
+  renderCashbackCard(profile);
 
   // Tus herramientas: lo que ya tiene (o tendría con el depósito o su primera
   // operación). Los indicadores bloqueados van juntos en una sola fila.
@@ -2344,6 +2356,188 @@ function medalIcon(tierId, size = 'md') {
 
 const ordinal = (n) => `${n}.º`;
 const position = (v) => (v?.entry?.puesto ? ordinal(v.entry.puesto) : 'Sin puesto');
+
+/* Cashback diario (profile.cashback, src/cashback.js): lo que devuelve cada
+   operación de futuros en LBANK, pagado cada día a las 4:00 (hora de España). */
+const CB_TZ = 'Europe/Madrid';
+const CB_RATE = 0.1;
+const CB_FEE = 0.0006; // comisión de taker de futuros de LBANK
+const formatCb = (n) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(n || 0)} USDT`;
+const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+// Día de LBANK (inicio en UTC+8) → «22 dic».
+const cbDay = (ts) => {
+  const d = lbankDate(ts);
+  return `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]}`;
+};
+const madridDate = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: CB_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
+const madridClock = (ts) => new Intl.DateTimeFormat('es-ES', { timeZone: CB_TZ, hour: 'numeric', minute: '2-digit' }).format(ts);
+// Hora del pago: «hoy a las 4:00», «mañana a las 4:00», «el 21 dic a las 4:00».
+function cbWhen(ts, now = Date.now()) {
+  const day = madridDate(ts);
+  const at = `a las ${madridClock(ts)}`;
+  if (day === madridDate(now)) return `hoy ${at}`;
+  if (day === madridDate(now + 86_400_000)) return `mañana ${at}`;
+  if (day === madridDate(now - 86_400_000)) return `ayer ${at}`;
+  const [, m, d] = day.split('-').map(Number);
+  return `el ${d} ${MONTHS_SHORT[m - 1]} ${at}`;
+}
+// El día de LBANK en curso: cuándo cierra (00:00 en UTC+8, las 17:00 o 18:00 en
+// España) y cuándo se paga (las 4:00 de España siguientes).
+function cbOpenDay(now = Date.now()) {
+  const closeAt = Math.floor((now + 8 * 3_600_000) / 86_400_000) * 86_400_000 + 86_400_000 - 8 * 3_600_000;
+  let payAt = closeAt + 3_600_000;
+  while (new Intl.DateTimeFormat('en-GB', { timeZone: CB_TZ, hour: '2-digit', hourCycle: 'h23' }).format(payAt) !== '04') payAt += 3_600_000;
+  return { closeAt, payAt };
+}
+
+// Importe con «USDT» en pequeño (para que quepa en las tarjetas del móvil).
+function setCb(selector, n, sign = '') {
+  const num = `${sign}${formatCb(n).replace(/\s*USDT$/, '')}`;
+  document.querySelectorAll(selector).forEach((node) => {
+    node.textContent = num;
+    node.append(' ', el('small', 'kpi__unit', 'USDT'));
+  });
+}
+
+// Inicio: la tarjeta del cashback (lo cobrado hoy, lo que se cobra mañana y el mes).
+function renderCashbackCard(profile) {
+  const sec = document.querySelector('[data-cb-sec]');
+  const cb = profile.cashback;
+  if (!sec) return;
+  sec.hidden = !cb || cb.lbankOnly;
+  if (sec.hidden) return;
+  const now = Date.now();
+  const paidToday = cb.last && madridDate(cb.last.paidAt) === madridDate(now);
+  if (paidToday) {
+    setText('[data-cbc-label]', `Cashback cobrado ${cbWhen(cb.last.paidAt, now)}`);
+    setText('[data-cbc-amount]', `+${formatCb(cb.last.cashback)}`);
+  } else if (cb.pending) {
+    setText('[data-cbc-label]', `Cashback que cobras ${cbWhen(cb.pending.paidAt, now)}`);
+    setText('[data-cbc-amount]', `+${formatCb(cb.pending.cashback)}`);
+  } else {
+    setText('[data-cbc-label]', 'Tu cashback diario');
+    setText('[data-cbc-amount]', formatCb(cb.last?.cashback || 0));
+  }
+  setText(
+    '[data-cbc-note]',
+    paidToday && cb.pending
+      ? `Y ${cbWhen(cb.pending.paidAt, now)}, +${formatCb(cb.pending.cashback)} más.`
+      : paidToday
+      ? 'Ya en tu cuenta de LBANK, automático.'
+      : cb.pending
+      ? 'Se ingresa solo en tu cuenta de LBANK.'
+      : `Opera hoy y lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}, automático en tu cuenta de LBANK.`
+  );
+  setText('[data-cbc-month]', formatCb(cb.month));
+}
+
+// Página /cashback/: último pago, próximo, mes, total, día a día y calculadora.
+function renderCashbackPage(profile) {
+  renderUid();
+  const cb = profile.cashback || {};
+  const now = Date.now();
+  setCb('[data-cb-last]', cb.last?.cashback || 0);
+  setText('[data-cb-last-note]', cb.last ? `Cobrado ${cbWhen(cb.last.paidAt, now)} · por lo operado el ${cbDay(cb.last.date)}` : 'Aún sin pagos');
+  if (cb.pending) setCb('[data-cb-next]', cb.pending.cashback);
+  else setText('[data-cb-next]', 'En curso');
+  setText(
+    '[data-cb-next-note]',
+    cb.pending
+      ? `Se ingresa ${cbWhen(cb.pending.paidAt, now)}`
+      : `Lo que operes hasta ${cbWhen(cbOpenDay(now).closeAt, now)} lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}`
+  );
+  setCb('[data-cb-month]', cb.month);
+  setCb('[data-cb-total]', cb.total);
+  setText('[data-cb-total-note]', cb.start ? `Desde el ${cbDay(cb.start)}` : '');
+
+  const table = document.querySelector('[data-cb-table]');
+  const days = cb.days || [];
+  document.querySelector('[data-cb-empty]').hidden = days.length > 0;
+  table.hidden = !days.length;
+  const head = el('tr');
+  for (const h of ['Día operado', 'Cashback', 'Pago', 'Volumen', 'Comisión']) head.append(el('th', '', h));
+  const thead = el('thead');
+  thead.append(head);
+  const tbody = el('tbody');
+  for (const d of days) {
+    const tr = el('tr', d.paid ? '' : 'is-live');
+    const cell = (main, small, cls = '') => {
+      const td = el('td', cls);
+      td.append(el('strong', '', main));
+      if (small) td.append(el('small', '', small));
+      return td;
+    };
+    tr.append(
+      cell(cbDay(d.date)),
+      cell(`+${formatCb(d.cashback)}`, '', 'is-up'),
+      cell(d.paid ? 'Pagado' : 'Pendiente', cbWhen(d.paidAt, now), d.paid ? '' : 'cb-pending'),
+      cell(formatVol(d.volume)),
+      cell(`${d.estimated ? '≈ ' : ''}${formatCb(d.fee)}`)
+    );
+    tbody.append(tr);
+  }
+  table.replaceChildren(thead, tbody);
+  setText('[data-cb-note]', cb.estimated ? '≈ Estimado con la comisión de taker (0,06 %): LBANK aún no ha mandado la comisión de ese día.' : '');
+  renderCashbackCalc();
+}
+
+const CB_CALC_KEY = 'xz_cb_calc';
+const cbCalc = { margin: 100, lev: 52, trades: 5 };
+try {
+  Object.assign(cbCalc, JSON.parse(localStorage.getItem(CB_CALC_KEY)) || {});
+} catch {}
+
+// Calculadora (Cashback y portada): margen × apalancamiento × 2 × operaciones × 0,06 % × 10 %.
+function renderCashbackCalc() {
+  const day = cbCalc.margin * cbCalc.lev * 2 * cbCalc.trades * CB_FEE * CB_RATE;
+  setText('[data-cb-day]', `+${formatCb(day)}`);
+  setText('[data-cb-30]', `+${formatCb(day * 30)}`);
+  setText('[data-cb-trades-out]', String(cbCalc.trades));
+  const range = document.querySelector('[data-cb-trades]');
+  if (range) range.value = String(cbCalc.trades);
+  document.querySelectorAll('[data-cb-margin]').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.cbMargin) === cbCalc.margin));
+  document.querySelectorAll('[data-cb-lev]').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.cbLev) === cbCalc.lev));
+}
+
+function initCashbackCalc() {
+  if (!document.querySelector('[data-cb-day]')) return;
+  const save = () => {
+    try {
+      localStorage.setItem(CB_CALC_KEY, JSON.stringify(cbCalc));
+    } catch {}
+    renderCashbackCalc();
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cb-margin], [data-cb-lev]');
+    if (!b) return;
+    if (b.dataset.cbMargin) cbCalc.margin = Number(b.dataset.cbMargin);
+    if (b.dataset.cbLev) cbCalc.lev = Number(b.dataset.cbLev);
+    save();
+  });
+  document.querySelector('[data-cb-trades]')?.addEventListener('input', (e) => {
+    cbCalc.trades = Math.max(1, Math.min(30, Number(e.target.value) || 1));
+    save();
+  });
+  renderCashbackCalc();
+}
+
+function initCashbackPage() {
+  const goHome = () => window.location.replace('/acceso/');
+  if (!session.get()) return goHome();
+  initCashbackCalc();
+  fetchProfile()
+    .then((profile) => {
+      if (!profile) return goHome();
+      renderCashbackPage(profile);
+      keepFresh(profile, renderCashbackPage);
+      document.querySelector('[data-dash-loading]').hidden = true;
+      document.querySelector('[data-dash-content]').hidden = false;
+      document.getElementById('top').setAttribute('aria-busy', 'false');
+    })
+    .catch(() => {
+      document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
+    });
+}
 
 // Página /indicadores/: los indicadores de TradingView. Son de todos los socios
 // con el depósito mínimo y su primera operación de futuros: si le falta algo,
@@ -6323,10 +6517,14 @@ initMoney(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
 } else if (PAGE === 'indicadores') initIndicatorsPage();
+else if (PAGE === 'cashback' && !GATED) initCashbackPage();
 else {
   initSessionNav();
   initLogin();
-  if (PAGE === 'inicio') initHelpChat();
+  if (PAGE === 'inicio') {
+    initHelpChat();
+    initCashbackCalc();
+  }
   if (PAGE === 'torneos' && !TOURNAMENT_ON) window.location.replace('/socios/');
   else if (PAGE === 'torneos' && !GATED) initTournaments();
   if (PAGE === 'liquidaciones' && !GATED) {

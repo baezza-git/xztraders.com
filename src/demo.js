@@ -8,6 +8,7 @@
 import { DAY_MS, dayStart, monthStarts, summarize, weekStart } from './history.js';
 import { TIERS } from './tiers.js';
 import { retoWeek } from './reto.js';
+import { CASHBACK, cashbackStats } from './cashback.js';
 
 export const DEMO_UID = 'PACOMASTER';
 const HISTORY_DAYS = 300;
@@ -36,5 +37,12 @@ export function demoStats(now) {
   }
   const totals = summarize(days, now);
   const { estados, hechos } = retoWeek(days, weekStart(now), now);
-  return { since, deposit: { ok: true, amount: null }, deposited: true, ...totals, complete: true, tierId: TIERS[TIERS.length - 1].id, reto: { semana: weekStart(now), estados, hechos } };
+  // Comisión de ejemplo: la de taker (0,06 %). Como en LBANK, el día en curso
+  // no tiene dato y el de ayer sale al publicarse (hacia las 18:00 UTC, 2 h
+  // después de cerrarse).
+  const today0 = dayStart(now);
+  const published = (d) => d < today0 - DAY_MS || (d === today0 - DAY_MS && now >= today0 + 2 * 3_600_000);
+  const volumes = Object.fromEntries(Object.entries(days).filter(([d]) => published(Number(d))));
+  const fees = Object.fromEntries(Object.entries(volumes).map(([d, v]) => [d, v * CASHBACK.feeRate]));
+  return { since, deposit: { ok: true, amount: null }, deposited: true, ...totals, complete: true, tierId: TIERS[TIERS.length - 1].id, reto: { semana: weekStart(now), estados, hechos }, cashback: cashbackStats(volumes, fees, now) };
 }

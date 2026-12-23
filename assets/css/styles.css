@@ -15951,3 +15951,416 @@ body[data-page="panel"] .page-head + section {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Cashback diario (socios: menú, tarjeta de Inicio y /socios/cashback/; portada)
+   ========================================================================== */
+.side__usdt--daily,
+.mmenu__badge--daily {
+  border-color: rgba(34, 201, 138, 0.45);
+  color: #4fe3a6;
+  background: rgba(34, 201, 138, 0.12);
+}
+
+.mmenu__badge--daily {
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  padding: 2px 6px;
+  border: 1px solid rgba(34, 201, 138, 0.45);
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* Tarjeta de Inicio */
+.cbcard {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px;
+  overflow: hidden;
+  border: 1px solid rgba(34, 201, 138, 0.28);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(34, 201, 138, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0));
+  background-color: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.cbcard:hover {
+  border-color: rgba(34, 201, 138, 0.5);
+  transform: translateY(-1px);
+}
+
+.cbcard__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(34, 201, 138, 0.14);
+  color: #4fe3a6;
+}
+
+.cbcard__icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.cbcard__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cbcard__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2, #a1a1aa);
+  font-size: 13px;
+}
+
+.cbcard__badge {
+  padding: 2px 7px;
+  border: 1px solid rgba(34, 201, 138, 0.45);
+  border-radius: 999px;
+  background: rgba(34, 201, 138, 0.12);
+  color: #4fe3a6;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.cbcard__amount {
+  color: #4fe3a6;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cbcard__note {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.cbcard__side {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+
+.cbcard__side small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.cbcard__side strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cbcard__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--violet-hi);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cbcard__more svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 640px) {
+  .cbcard {
+    grid-template-columns: auto 1fr;
+    gap: 12px 14px;
+    padding: 16px;
+  }
+
+  .cbcard__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
+
+  .cbcard__icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .cbcard__side {
+    grid-column: 1 / -1;
+    grid-template-columns: auto 1fr auto;
+    align-items: baseline;
+    justify-items: start;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    text-align: left;
+  }
+
+  .cbcard__more {
+    justify-self: end;
+    margin: 0;
+  }
+}
+
+/* Página /socios/cashback/ */
+.cb-kpi--main {
+  border-color: rgba(34, 201, 138, 0.3);
+  background: radial-gradient(140% 140% at 0% 0%, rgba(34, 201, 138, 0.12), transparent 60%), var(--surface);
+}
+
+.cb-kpi--main .kpi__value {
+  color: #4fe3a6;
+}
+
+.cb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1020px) {
+  .cb-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cb-table {
+  min-width: 560px;
+}
+
+.cb-table td.is-up strong {
+  color: #4fe3a6;
+}
+
+.cb-table td.cb-pending strong {
+  color: #f5d27a;
+}
+
+.cb-note {
+  margin: 10px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.cb-note:empty {
+  display: none;
+}
+
+.cb-empty {
+  margin: 8px 0 0;
+}
+
+.cb-calc {
+  display: grid;
+  gap: 14px;
+}
+
+.cb-calc .dash-sub {
+  margin: -8px 0 0;
+}
+
+.cb-calc__field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cb-calc__label {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.cb-calc__label strong {
+  color: var(--text);
+}
+
+.cb-calc .liq-filters {
+  flex-wrap: wrap;
+}
+
+.cb-range {
+  width: 100%;
+  accent-color: #22c98a;
+}
+
+.cb-calc__out {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cb-calc__out p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(34, 201, 138, 0.25);
+  border-radius: var(--radius-sm);
+  background: rgba(34, 201, 138, 0.07);
+}
+
+.cb-calc__out span {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.cb-calc__out strong {
+  color: #4fe3a6;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cb-how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cb-how li {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cb-how li strong {
+  display: block;
+  color: var(--text);
+}
+
+.cb-how svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: #4fe3a6;
+}
+
+.cb-fine {
+  max-width: 820px;
+  margin: 16px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .cb-how {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Portada: cashback (etiqueta del hero, menú y sección #cashback) */
+.pill--cb {
+  border-color: rgba(34, 201, 138, 0.4);
+  background: rgba(34, 201, 138, 0.08);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.pill--cb:hover {
+  border-color: rgba(34, 201, 138, 0.7);
+  background: rgba(34, 201, 138, 0.14);
+}
+
+.pill--cb svg {
+  width: 14px;
+  height: 14px;
+  color: #4fe3a6;
+}
+
+.pill__new {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #22c98a;
+  color: #04150d;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.nav__badge {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border: 1px solid rgba(34, 201, 138, 0.45);
+  border-radius: 999px;
+  background: rgba(34, 201, 138, 0.12);
+  color: #4fe3a6;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  vertical-align: 1px;
+}
+
+.lp-cb__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+  gap: 20px;
+  align-items: center;
+  margin-top: 36px;
+}
+
+.cb-how--col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cb-how--col li {
+  padding: 20px;
+  font-size: 15px;
+}
+
+.lp-cb .cb-calc {
+  padding: 22px;
+  border-color: rgba(34, 201, 138, 0.28);
+  background: radial-gradient(120% 120% at 100% 0%, rgba(34, 201, 138, 0.1), transparent 55%), var(--surface);
+}
+
+.lp-cb .cb-calc .btn {
+  margin-top: 4px;
+}
+
+.lp-cb .cb-fine {
+  margin: 18px auto 0;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .lp-cb__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .cb-calc__out strong {
+    font-size: clamp(16px, 4.8vw, 20px);
+    white-space: nowrap;
+  }
+}

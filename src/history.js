@@ -30,7 +30,9 @@ export function monthStarts(now) {
 }
 
 /**
- * Pone al día el historial y lo devuelve: { days: { [statsDate]: volumen }, complete }.
+ * Pone al día el historial y lo devuelve: { days: { [statsDate]: volumen },
+ * fees: { [statsDate]: comisión }, complete }. La comisión (feeAmt) es para el
+ * cashback (src/cashback.js).
  * `fetchDays(startTime, endTime)` llama a LBANK y devuelve sus registros diarios.
  * `store` (opcional) tiene get(key) y set(key, value) con JSON.
  */
@@ -38,12 +40,16 @@ export async function syncHistory({ uid, since, now, fetchDays, store = null, tr
   const key = `v1/${tradeKey}/${uid}`;
   const saved = store ? await store.get(key) : null;
   const days = { ...(saved?.days || {}) };
+  const fees = { ...(saved?.fees || {}) };
 
   // Se vuelve a pedir desde ayer: el día en curso cambia y el anterior puede
   // tardar en cerrarse en LBANK.
   const resyncFrom = dayStart(now) - DAY_MS;
   let from = Math.max(dayStart(since), saved?.syncedUntil ?? 0);
   if (saved?.syncedUntil) from = Math.min(from, resyncFrom);
+  // Historial de antes del cashback (sin comisiones): vuelve a pedir los
+  // últimos 60 días para tenerlas; lo anterior se estima.
+  if (saved?.syncedUntil && !saved.fees) from = Math.min(from, Math.max(dayStart(since), resyncFrom - 60 * DAY_MS));
 
   let windows = 0;
   while (from <= now && windows < maxWindows) {
@@ -51,9 +57,12 @@ export async function syncHistory({ uid, since, now, fetchDays, store = null, tr
     for (const day of await fetchDays(from, to)) {
       const date = Number(day?.statsDate);
       const amount = Number(day?.tradeAmt) || 0;
+      const fee = Number(day?.feeAmt) || 0;
       if (!Number.isFinite(date)) continue;
       if (amount > 0) days[date] = amount;
       else delete days[date];
+      if (amount > 0 && fee > 0) fees[date] = fee;
+      else delete fees[date];
     }
     windows += 1;
     from = to + 1;
@@ -61,8 +70,8 @@ export async function syncHistory({ uid, since, now, fetchDays, store = null, tr
 
   const complete = from > now;
   const syncedUntil = complete ? resyncFrom : from;
-  if (store) await store.set(key, { days, syncedUntil });
-  return { days, complete };
+  if (store) await store.set(key, { days, fees, syncedUntil });
+  return { days, fees, complete };
 }
 
 // Inicio de la semana en curso (lunes 00:00 en UTC+8), como el torneo semanal.
