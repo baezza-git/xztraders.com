@@ -10409,6 +10409,11 @@ a.news__title:hover {
   }
 }
 
+/* Menú del móvil: un grupo de 1 ocupa todo el ancho; de 2 o de 4, dos columnas */
+.mmenu__grid:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
 /* Menú del móvil: un grupo de 2 o de 4 va en dos columnas */
 .mmenu__grid:has(> :nth-child(2):last-child),
 .mmenu__grid:has(> :nth-child(4):last-child) {

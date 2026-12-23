@@ -495,6 +495,8 @@ const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
   // Academia justo debajo de Mi Estrategia.
   ['General', ['panel', 'estrategia', 'academia', 'indicadores']],
+  // Operar: el gráfico con el indicador en 1 minuto.
+  ['Operar', ['tradingview']],
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
   ...(TOURNAMENT_ON
     ? [
@@ -503,7 +505,7 @@ const SIDE_GROUPS = [
       ]
     : [['Ganar', ['cashback', 'ranking', 'beneficios']]]),
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
-  ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
@@ -646,7 +648,7 @@ function buildSide(page) {
    las herramientas de mercado, cada una con su descripción; «Más» abre el
    resto (progreso, comunidad, tu cuenta y Salir). «Operar» va arriba. */
 const MOBILE_BAR = ['panel', 'estrategia', 'mercado', 'academia', 'menu'];
-const MARKET_PAGES = ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo'];
+const MARKET_PAGES = ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo'];
 // Para qué sirve cada una, en pocas palabras (en la lista de «Mercado»).
 const MARKET_HINTS = {
   tradingview: 'Nuestro indicador en 1 minuto',
@@ -660,10 +662,14 @@ const MARKET_HINTS = {
 };
 const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
+      ['Operar', ['tradingview']],
       [MONEY_GROUP, ['torneos', 'beneficios']],
       ['Tu progreso', ['cashback', 'indicadores', 'ranking']],
     ]
-  : [['Tu progreso', ['cashback', 'indicadores', 'ranking', 'beneficios']]];
+  : [
+      ['Operar', ['tradingview']],
+      ['Tu progreso', ['cashback', 'indicadores', 'ranking', 'beneficios']],
+    ];
 
 // En la barra de abajo, el nombre corto si lo hay (Mi Estrategia → Estrategia).
 function tabLabel(tab, bar = false) {
