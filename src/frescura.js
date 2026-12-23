@@ -13,8 +13,9 @@
    - LBANK: los 5 primeros del ranking del mes más las cuentas de socio
      verificadas (como mucho 7). Cada vez, user/info (saldo y señales) y
      trade/user (volumen y comisión por día); cada 12 minutos, también los
-     depósitos (total y lista de los últimos 7 días) y el volumen de los
-     tipos 10 (todo) y 0 (spot), por si alguno trae el día en curso.
+     depósitos (total y lista de los últimos 7 días). Además, en cada pasada,
+     future/tradeTotalNew (volumen de hoy por horas cerradas) y
+     future/tradePageNew (operaciones sueltas de hoy, con su hora).
    - BingX: commissionDataList sin UID (todos los invitados, por día) y,
      de los que operan, inviteRelationCheck; cada 12 minutos, los depósitos.
 
@@ -119,12 +120,21 @@ export async function runFrescura({ env, now = Date.now(), tournamentStore, acco
         d.vol = dayMap(trade, 'statsDate', 'tradeAmt');
         d.com = dayMap(trade, 'statsDate', 'feeAmt');
         d.tVol = clock();
+        // Volumen de futuros de hoy: el documento de LBANK dice que suma las horas cerradas.
+        const tot = await get('/affiliate-api/v2/future/tradeTotalNew', { ...id, userType: 'SELF', startTime: today, endTime: now });
+        d.hoyVol = round(num(tot?.turnover));
+        d.hoyCom = round(num(tot?.fee));
+        // Operaciones sueltas de hoy: ¿salen al momento?
+        const page = await get('/affiliate-api/v2/future/tradePageNew', { ...id, userType: 'SELF', startTime: today, endTime: now, pageSize: 100, pageNo: 1 });
+        const fills = Array.isArray(page?.resultList) ? page.resultList : [];
+        d.ops = fills.length;
+        d.opsMas = Boolean(page?.hasNext);
+        d.opsVol = round(fills.reduce((s, x) => s + (num(x?.turnover) || 0), 0));
+        const secs = (k) => Math.max(0, ...fills.map((x) => Number(x?.[k]) || 0)) * 1000 || null;
+        d.opsUltima = secs('tradetime');
+        d.opsInsertada = secs('inserttime');
+        d.tOps = clock();
         if (deep) {
-          // ¿Algún otro tipo trae el día en curso? 10 = todo (spot y futuros), 0 = spot.
-          for (const t of ['10', '0']) {
-            const rows = await get('/affiliate-api/v2/trade/user', { ...id, tradeType: t, startTime: from, endTime: now });
-            d[`vol${t}`] = dayMap(rows, 'statsDate', 'tradeAmt');
-          }
           d.totalDep = round(num((await get('/affiliate-api/v2/money/net/deposit/total', id))?.totalDeposit));
           const list = await get('/affiliate-api/v2/money/detail/list', { ...id, userType: 'SELF', subInOutType: 'IN_DEPOSIT', startTime: now - 7 * DAY_MS, endTime: now, start: 0, pageSize: 100 });
           const deps = Array.isArray(list) ? list : [];

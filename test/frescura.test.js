@@ -23,6 +23,8 @@ function fakeFetch(calls) {
     let data = null;
     if (u.pathname.endsWith('/invite/user/info')) data = { openId: 'LBA1234567', inviteResult: true, directInvitation: true, deposit: true, currencyTotalFeeAmt: '50', contractTotalFeeAmt: '75.5', createTime: 1 };
     if (u.pathname.endsWith('/trade/user')) data = [{ statsDate: today - 86_400_000, tradeAmt: '5000', feeAmt: '3' }, { statsDate: today, tradeAmt: '800', feeAmt: '0.5' }];
+    if (u.pathname.endsWith('/tradeTotalNew')) data = { turnover: '640.5', fee: '0.4', payFee: '0.4' };
+    if (u.pathname.endsWith('/tradePageNew')) data = { hasNext: false, resultList: [{ turnover: 40.5, tradetime: NOW / 1000 - 300, inserttime: NOW / 1000 - 290 }, { turnover: 600, tradetime: NOW / 1000 - 900, inserttime: NOW / 1000 - 890 }] };
     if (u.pathname.endsWith('/net/deposit/total')) data = { totalDeposit: '300' };
     if (u.pathname.endsWith('/money/detail/list')) data = [{ openId: 'LBA1234567', assetCode: 'USDT', assetNum: '100', status: 'completed', createTime: NOW - 600_000 }];
     return Response.json({ result: 'true', error_code: 0, data });
@@ -49,7 +51,11 @@ describe('medición de frescura', () => {
     assert.equal(a.dep7, 1);
     assert.equal(a.dep7Ultimo, NOW - 600_000);
     assert.ok(!a.depCampos.includes('openId'));
-    assert.deepEqual(a.vol10, { '2026-12-23': 5000, '2026-12-24': 800 });
+    assert.equal(a.hoyVol, 640.5);
+    assert.equal(a.ops, 2);
+    assert.equal(a.opsVol, 640.5);
+    assert.equal(a.opsUltima, NOW - 300_000);
+    assert.equal(a.opsInsertada, NOW - 290_000);
     assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 12);
   });
 
@@ -59,7 +65,7 @@ describe('medición de frescura', () => {
     assert.equal(isDeepRun(now), false);
     const { rows } = await run({ now, fetchImpl: fakeFetch(calls) });
     assert.equal(rows.find((r) => r.exchange === 'lbank').datos.totalDep, undefined);
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 4);
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 8);
   });
 
   it('BingX: todos los invitados por día y los que más operan', async () => {
