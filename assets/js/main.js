@@ -460,8 +460,6 @@ const MEMBER_TABS = [
   { page: 'ciclo', href: '/socios/ciclo/', label: 'Ciclo BTC', icon: 'i-cycle' },
   { page: 'miedo', href: '/socios/miedo/', label: 'Miedo y codicia', short: 'Miedo', icon: 'i-gauge' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
-  // soon: etiqueta PRONTO (aún no ha empezado).
-  { page: 'reto10k', href: '/socios/reto-10k/', label: 'Reto 1K → 10K', short: 'Reto 10K', icon: 'i-rocket', soon: true },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles' },
 ];
@@ -506,7 +504,6 @@ const SIDE_GROUPS = [
     : [['Ganar', ['cashback', 'ranking', 'beneficios']]]),
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
-  ['Aprender', ['reto10k']],
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
@@ -526,7 +523,6 @@ const PAGE_META = {
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
-  reto10k: ['Reto 1K → 10K', 'De 1.000 a 10.000 USDT en LBANK, en directos privados · próximamente'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
 };
@@ -830,7 +826,6 @@ function buildMobileMenu(page) {
   more.append(
     group('Comunidad', [
       tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
-      tile('/socios/reto-10k/', 'Reto 10K', 'i-rocket', { current: page === 'reto10k', soon: true }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
     ])
   );
