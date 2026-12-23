@@ -468,6 +468,33 @@ function resetPassword(request, env, ctx) {
   });
 }
 
+// POST /api/cambiar-uid { uid, exchange } (con la sesión de la cuenta):
+// corrige el UID de una cuenta que aún no sale como socio, lo comprueba en el
+// exchange al momento y devuelve la sesión nueva. Una cuenta que ya es socio
+// no puede cambiarlo (vería los datos de otro): eso, por Soporte.
+function changeUid(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const session = memberSession(request, env, c.now);
+    if (!session?.acc) return json({ ok: false, code: 'no_session' }, 401);
+    const account = await c.accounts.byId(session.acc);
+    if (!account?.verified) return json({ ok: false, code: 'no_session' }, 401);
+    if (account.master || !session.stats?.pending) return json({ ok: false, code: 'uid_locked' }, 403);
+    const body = await readBody(request);
+    const exchange = body?.exchange === 'bingx' ? 'bingx' : 'lbank';
+    if (exchange === 'bingx' && !hasBingx(env)) return json({ ok: false, code: 'bingx_pending' }, 200);
+    const uid = uidFormat(env, exchange, body?.uid);
+    if (!uid) return json({ ok: false, code: 'invalid_uid' }, 400);
+    const same = account.exchange === exchange && account.uid === uid;
+    if (!same && (await c.accounts.verifiedByUid(exchange, uid))) return json({ ok: false, code: 'uid_taken' }, 409);
+    // Comprobación en el exchange, con los límites del login (UID distintos por IP).
+    const check = await checkUid(env, exchange, body.uid, c);
+    if (check.error) return check.error;
+    if (!same && !(await c.accounts.update(account.id, { exchange, uid }))) return json({ ok: false, code: 'uid_taken' }, 409);
+    const result = check.result.ok ? check.result : pendingResult(exchange, check.result.code, c.now);
+    return sessionResponse(env, c.now, { uid, result, acc: account.id });
+  });
+}
+
 // Indicador XZ Scalping (src/scalping.js): velas y señales, solo con sesión y
 // depósito. Las velas de cada moneda y temporalidad se guardan en memoria
 // unos segundos, las mismas para todos.
@@ -865,7 +892,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -878,6 +905,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/reenviar') response = await resendVerify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
   else if (path === '/api/olvido') response = await forgot(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
   else if (path === '/api/restablecer') response = await resetPassword(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
+  else if (path === '/api/cambiar-uid') response = await changeUid(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store, tournamentStore });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });

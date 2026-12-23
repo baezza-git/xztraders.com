@@ -153,6 +153,39 @@ describe('/api/registro y /api/verificar', () => {
     assert.notEqual(plain.profile?.master, true);
   });
 
+  it('una cuenta pendiente puede corregir su UID: se comprueba en el exchange al momento', async () => {
+    await register({ uid: 'LBA000NADIE' });
+    const opened = await call('/api/verificar', { token: tokenFrom(mails[0], 'verificar') });
+    assert.equal(opened.profile.pending, 'not_registered');
+    // Sin sesión, no.
+    assert.equal((await call('/api/cambiar-uid', { uid: 'LBA000SOCIO' })).code, 'no_session');
+    assert.equal((await call('/api/cambiar-uid', { uid: '??' }, { token: opened.token })).code, 'invalid_uid');
+    // Otro UID que tampoco es socio: sigue pendiente, con el UID nuevo guardado.
+    const wrong = await call('/api/cambiar-uid', { uid: 'LBA000OTRAVEZ' }, { token: opened.token });
+    assert.equal(wrong.ok, true);
+    assert.equal(wrong.profile.uid, 'LBA000OTRAVEZ');
+    assert.equal(wrong.profile.pending, 'not_registered');
+    // El bueno: ya es socio y el panel se desbloquea.
+    const fixed = await call('/api/cambiar-uid', { uid: 'LBA000SOCIO' }, { token: wrong.token });
+    assert.equal(fixed.ok, true);
+    assert.equal(fixed.profile.uid, 'LBA000SOCIO');
+    assert.equal(fixed.profile.pending, undefined);
+    assert.equal([...accounts.rows.values()][0].uid, 'LBA000SOCIO');
+    // Ya socio: no puede cambiarlo (vería los datos de otro).
+    assert.equal((await call('/api/cambiar-uid', { uid: 'LBA000OTRO' }, { token: fixed.token })).code, 'uid_locked');
+    // Y entra con el UID nuevo.
+    const again = await call('/api/login', { email: 'socio@ejemplo.com', password: 'clave-segura' });
+    assert.equal(again.profile.uid, 'LBA000SOCIO');
+  });
+
+  it('no deja poner el UID de otra cuenta ya confirmada', async () => {
+    await register();
+    await call('/api/verificar', { token: tokenFrom(mails[0], 'verificar') });
+    await register({ email: 'otra@ejemplo.com', uid: 'LBA000NADIE' });
+    const opened = await call('/api/verificar', { token: tokenFrom(mails[1], 'verificar') });
+    assert.equal((await call('/api/cambiar-uid', { uid: 'LBA000SOCIO' }, { token: opened.token })).code, 'uid_taken');
+  });
+
   it('pide un UID con formato válido, un email válido y una contraseña larga', async () => {
     assert.equal((await register({ email: 'mal' })).code, 'email_invalid');
     assert.equal((await register({ password: '123' })).code, 'password_short');

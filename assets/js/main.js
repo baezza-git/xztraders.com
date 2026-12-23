@@ -30,6 +30,7 @@ const API = {
   reenviar: `${API_BASE}/api/reenviar`,
   olvido: `${API_BASE}/api/olvido`,
   restablecer: `${API_BASE}/api/restablecer`,
+  cambiarUid: `${API_BASE}/api/cambiar-uid`,
   me: `${API_BASE}/api/me`,
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
@@ -1768,7 +1769,7 @@ function renderTasks(profile) {
   setText('[data-tasks-total]', String(tasks.length));
   document.querySelector('[data-tasks-bar]').style.width = `${(done / tasks.length) * 100}%`;
   const actions = {
-    registro: () => [linkButton(`Registrarme en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true), recheckButton(profile)],
+    registro: () => [linkButton(`Registrarme en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true), recheckButton(profile), uidFixToggle()],
     deposito: () => [linkButton('Cómo depositar', isSafeUrl(profile.depositGuideUrl) ? profile.depositGuideUrl : DEPOSIT_GUIDE_URL, true), linkButton(`Abrir ${EXCHANGE_NAME}`, LINKS['lbank-home'])],
     default: () => [linkButton(TRADE_LABEL, LINKS.trade, true)],
   };
@@ -1799,6 +1800,7 @@ function renderTasks(profile) {
         const row = el('div', 'task__actions');
         row.append(...(actions[t.id] || actions.default)());
         body.append(row);
+        if (t.id === 'registro') body.append(...uidFixer(profile));
       }
       li.append(dot, body);
       return li;
@@ -1806,25 +1808,154 @@ function renderTasks(profile) {
   );
 }
 
-// Cuenta pendiente (profile.pending): vuelve a comprobar el UID en el exchange
-// ahora mismo y, si ya es socio, el panel se desbloquea sin recargar.
+// Cuenta pendiente (profile.pending): «Comprobar de nuevo» pregunta al exchange
+// por el UID ahora mismo, «Cambiar mi UID» lo corrige (/api/cambiar-uid) y,
+// si sigue sin salir como socio, el aviso lleva a Soporte. El aviso se guarda
+// aquí porque el panel se vuelve a pintar con el perfil nuevo.
+let uidNotice = null; // { kind: 'warn' | 'ok', title, text }
+
+function renewPanel(data) {
+  session.set(data.token);
+  renderDashboard(data.profile);
+  keepFresh(data.profile, renderDashboard);
+}
+
+const maskedUid = (uid) => (uid.length > 6 ? `${uid.slice(0, 3)}···${uid.slice(-3)}` : uid);
+
+function notPartnerNotice(profile) {
+  return {
+    kind: 'warn',
+    title: `Tu UID ${maskedUid(profile.uid)} aún no aparece como socio`,
+    text:
+      profile.pending === 'not_direct'
+        ? `Está registrado con el enlace de otra persona. Si tienes otra cuenta creada con el enlace de XZ TRADERS, cambia el UID; si no, escribe a Soporte.`
+        : `Revisa que sea el UID de tu perfil de ${EXCHANGE_NAME} y, si está mal, cámbialo. Si acabas de registrarte, espera unos minutos. Si el UID es correcto y sigue sin aparecer, escribe a Soporte.`,
+  };
+}
+
 function recheckButton(profile) {
   const button = el('button', 'btn btn--ghost btn--sm', 'Comprobar de nuevo');
   button.type = 'button';
   button.addEventListener('click', async () => {
     button.disabled = true;
-    button.textContent = 'Comprobando…';
+    button.textContent = 'Comprobando en ' + EXCHANGE_NAME + '…';
     const data = await requestLogin(profile.uid, { refresh: true });
     if (data.ok && data.token && data.profile) {
-      session.set(data.token);
-      renderDashboard(data.profile);
-      keepFresh(data.profile, renderDashboard);
-      if (!data.profile.pending) return;
+      uidNotice = data.profile.pending ? notPartnerNotice(data.profile) : null;
+      renewPanel(data);
+      return;
     }
-    button.disabled = false;
-    button.textContent = data.ok ? 'Aún no aparece · Comprobar de nuevo' : 'No se pudo comprobar · Reintentar';
+    const msg = LOGIN_MESSAGES[data.code] || LOGIN_MESSAGES.unavailable;
+    uidNotice = { kind: 'warn', title: msg.title, text: msg.text };
+    renderTasks(profile);
   });
   return button;
+}
+
+function uidFixToggle() {
+  const button = el('button', 'btn btn--ghost btn--sm', 'Cambiar mi UID');
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    const form = document.querySelector('[data-uidfix]');
+    if (!form) return;
+    form.hidden = !form.hidden;
+    if (!form.hidden) form.querySelector('input')?.focus();
+  });
+  return button;
+}
+
+// Aviso (con Soporte) y formulario para corregir el UID.
+function uidFixer(profile) {
+  const out = [];
+  if (uidNotice) {
+    const box = el('div', `uidfix__notice uidfix__notice--${uidNotice.kind}`);
+    box.setAttribute('role', 'status');
+    box.append(icon(uidNotice.kind === 'ok' ? 'i-check' : 'i-alert'));
+    const text = el('div', '');
+    text.append(el('strong', '', uidNotice.title), el('p', '', uidNotice.text));
+    if (uidNotice.kind === 'warn') {
+      const help = el('a', 'link uidfix__support', 'Escribir a Soporte');
+      help.href = LINKS.contact;
+      help.target = '_blank';
+      help.rel = 'noopener';
+      text.append(help);
+    }
+    box.append(text);
+    out.push(box);
+  }
+
+  const form = el('form', 'uidfix');
+  form.dataset.uidfix = '';
+  form.noValidate = true;
+  form.hidden = true;
+  const exchange = sessionExchange() === 'bingx' ? 'bingx' : 'lbank';
+  const label = el('label', 'uidfix__label', 'Tu UID correcto');
+  label.htmlFor = 'uidfix-uid';
+  const row = el('div', 'uidfix__row');
+  const select = el('select', 'uidfix__ex');
+  select.setAttribute('aria-label', 'Exchange');
+  for (const [value, name] of [['lbank', 'LBANK'], ['bingx', 'BingX']]) {
+    const option = el('option', '', name);
+    option.value = value;
+    option.selected = value === exchange;
+    select.append(option);
+  }
+  const input = el('input', 'uidfix__input');
+  input.id = 'uidfix-uid';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.maxLength = 40;
+  const hint = () => (input.placeholder = select.value === 'bingx' ? 'Solo números, p. ej. 123456789' : 'Empieza por LBA, p. ej. LBA3232332');
+  hint();
+  select.addEventListener('change', hint);
+  const save = el('button', 'btn btn--sm', 'Guardar y comprobar');
+  save.type = 'submit';
+  row.append(select, input, save);
+  const small = el('p', 'uidfix__hint', 'Lo encuentras en tu perfil del exchange. Lo comprobamos al momento.');
+  const error = el('p', 'uidfix__error');
+  error.hidden = true;
+  form.append(label, row, small, error);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const uid = input.value.trim();
+    if (!uid) return input.focus();
+    save.disabled = true;
+    save.textContent = 'Comprobando…';
+    error.hidden = true;
+    let data;
+    try {
+      const response = await fetch(API.cambiarUid, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.get()}` },
+        body: JSON.stringify({ uid, exchange: select.value }),
+      });
+      data = await response.json().catch(() => null);
+      if (!data || typeof data.ok !== 'boolean') data = { ok: false, code: response.status === 429 ? 'rate_limited' : 'unavailable' };
+    } catch {
+      data = { ok: false, code: 'unavailable' };
+    }
+    if (data.ok && data.token && data.profile) {
+      uidNotice = data.profile.pending ? notPartnerNotice(data.profile) : null;
+      // Otro exchange: la página se vuelve a cargar con los enlaces de ese exchange.
+      if (select.value !== exchange) {
+        session.set(data.token);
+        window.location.reload();
+        return;
+      }
+      renewPanel(data);
+      return;
+    }
+    const msg = data.code === 'uid_locked'
+      ? { title: 'Tu UID ya está verificado', text: 'Para cambiarlo, escribe a Soporte.' }
+      : LOGIN_MESSAGES[data.code] || LOGIN_MESSAGES.unavailable;
+    error.textContent = `${msg.title}. ${msg.text}`;
+    error.hidden = false;
+    save.disabled = false;
+    save.textContent = 'Guardar y comprobar';
+  });
+  out.push(form);
+  return out;
 }
 
 // Inicio: el siguiente nivel, debajo del nivel actual.

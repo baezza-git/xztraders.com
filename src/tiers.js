@@ -262,7 +262,7 @@ function buildTasks({ pending, locked, depositAmount, lifetime, month, previousM
             text:
               pending === 'not_direct'
                 ? `Tu cuenta de ${EXCHANGES[exchange]} está registrada con el enlace de otra persona. Para ser socio, crea tu cuenta con el enlace de XZ TRADERS. Si tienes dudas, escribe a Soporte.`
-                : `Aún no vemos tu UID como socio de XZ TRADERS. Si no tienes cuenta, créala con nuestro enlace. Si acabas de registrarte, puede tardar unos minutos: pulsa «Comprobar de nuevo». Si el UID no es el tuyo, escribe a Soporte.`,
+                : `Aún no vemos tu UID como socio de XZ TRADERS. Si no tienes cuenta, créala con nuestro enlace. Si acabas de registrarte, pulsa «Comprobar de nuevo» en unos minutos. ¿Pusiste mal el UID? Pulsa «Cambiar mi UID».`,
             done: false,
           },
         ]

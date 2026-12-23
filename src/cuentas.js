@@ -101,6 +101,7 @@ export function supabaseAccounts(env, fetchImpl = fetch) {
   };
   const eq = (v) => `eq.${encodeURIComponent(v)}`;
   return {
+    byId: (id) => one(`id=${eq(id)}`),
     byEmail: (email) => one(`email=${eq(email)}`),
     byVerifyHash: (hash) => one(`verify_hash=${eq(hash)}`),
     byResetHash: (hash) => one(`reset_hash=${eq(hash)}`),
@@ -127,6 +128,7 @@ export function memoryAccounts() {
   const uidTaken = (row, ignoreId) => row.verified && find((r) => r.id !== ignoreId && r.verified && r.exchange === row.exchange && r.uid === row.uid);
   return {
     rows,
+    byId: async (id) => clone(rows.get(id) || null),
     byEmail: async (email) => clone(find((r) => r.email === email)),
     byVerifyHash: async (hash) => clone(find((r) => r.verify_hash === hash)),
     byResetHash: async (hash) => clone(find((r) => r.reset_hash === hash)),

@@ -15796,3 +15796,98 @@ body[data-page="panel"] .page-head + section {
   opacity: 0.6;
   cursor: default;
 }
+
+/* Cuenta pendiente: aviso tras comprobar y formulario para cambiar el UID */
+.uidfix__notice {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  background: rgba(245, 197, 66, 0.07);
+  font-size: 14px;
+}
+.uidfix__notice svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: #f5c542;
+}
+.uidfix__notice--ok {
+  border-color: var(--money-line);
+  background: rgba(46, 224, 138, 0.07);
+}
+.uidfix__notice--ok svg {
+  color: var(--money);
+}
+.uidfix__notice strong {
+  display: block;
+  color: var(--text);
+}
+.uidfix__notice p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.uidfix__support {
+  display: inline-block;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.uidfix {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
+}
+.uidfix[hidden] {
+  display: none;
+}
+.uidfix__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.uidfix__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.uidfix__ex,
+.uidfix__input {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #0a0a0e;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  padding: 0 12px;
+}
+.uidfix__input {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: var(--mono);
+}
+.uidfix__input:focus,
+.uidfix__ex:focus {
+  outline: none;
+  border-color: var(--violet);
+}
+.uidfix .btn {
+  height: 40px;
+}
+.uidfix__hint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.uidfix__error {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  color: #ff8a8a;
+}
