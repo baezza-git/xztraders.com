@@ -2093,7 +2093,10 @@ class HeatPrimitive {
   drawBack(target) {
     const d = this.d;
     if (!d || !this.img) return;
-    target.useMediaCoordinateSpace(({ context: ctx }) => {
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      // Todo el fondo con el color más bajo de la escala: al mover el mapa no quedan huecos.
+      ctx.fillStyle = HM_STOPS[0];
+      ctx.fillRect(0, 0, mediaSize.width, mediaSize.height);
       // logicalToCoordinate solo acepta índices enteros: el medio hueco a cada lado, con la distancia entre velas.
       const ts = this.chart.timeScale();
       const a = ts.logicalToCoordinate(0);
@@ -2106,6 +2109,11 @@ class HeatPrimitive {
       if ([x0, x1, y0, y1].some((v) => v === null)) return;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.img, x0, y0, x1 - x0, y1 - y0);
+      // A los lados de los datos, la primera y la última columna hasta el borde
+      // (a la derecha, las zonas de liquidación de ahora).
+      const W = mediaSize.width;
+      if (x0 > 0) ctx.drawImage(this.img, 0, 0, 1, d.bins, 0, y0, x0, y1 - y0);
+      if (x1 < W) ctx.drawImage(this.img, d.cols - 1, 0, 1, d.bins, x1, y0, W - x1, y1 - y0);
     });
   }
 
