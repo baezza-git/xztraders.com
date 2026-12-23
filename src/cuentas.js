@@ -170,30 +170,57 @@ const siteUrl = (env) => String(env.SITE_URL || 'https://xztraders.com').replace
 export const verifyLink = (env, token) => `${siteUrl(env)}/acceso/#verificar=${token}`;
 export const resetLink = (env, token) => `${siteUrl(env)}/acceso/#restablecer=${token}`;
 
-function layout({ title, intro, button, link, foot }) {
-  const html = `<!doctype html><html lang="es"><body style="margin:0;padding:0;background:#000;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#fafafa">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#0e0e12;border:1px solid #26262e;border-radius:16px">
-<tr><td style="padding:28px 28px 8px;font-size:15px;font-weight:700;letter-spacing:.04em;color:#a89cff">XZ TRADERS</td></tr>
-<tr><td style="padding:8px 28px 0;font-size:22px;font-weight:700;line-height:1.3;color:#fff">${title}</td></tr>
-<tr><td style="padding:12px 28px 0;font-size:15px;line-height:1.6;color:#c4c4cc">${intro}</td></tr>
-<tr><td style="padding:24px 28px"><a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:12px;background:#fff;color:#000;font-weight:700;font-size:15px;text-decoration:none">${button}</a></td></tr>
-<tr><td style="padding:0 28px 8px;font-size:12.5px;line-height:1.6;color:#8a8a94">Si el botón no funciona, copia este enlace en el navegador:<br><span style="word-break:break-all;color:#a89cff">${link}</span></td></tr>
-<tr><td style="padding:12px 28px 28px;font-size:12.5px;line-height:1.6;color:#8a8a94">${foot}</td></tr>
-</table></td></tr></table></body></html>`;
-  const text = `${title}\n\n${intro.replace(/<[^>]+>/g, '')}\n\n${button}: ${link}\n\n${foot.replace(/<[^>]+>/g, '')}\n\nXZ TRADERS`;
+// Plantilla de los emails: tablas y estilos en línea (Gmail, Outlook, Apple
+// Mail). El logo es un PNG de la web (los emails no muestran SVG).
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function layout(env, { preheader, title, intro, button, link, foot }) {
+  const site = siteUrl(env);
+  const font = "font-family:'Geist','Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const html = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:#000000;${font};color:#f5f5f8;-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#000000">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#000000"><tr><td align="center" style="padding:40px 16px 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td align="center" style="padding:0 0 28px"><a href="${site}/" style="text-decoration:none"><img src="${site}/assets/img/email-logo.png" width="172" height="26" alt="XZ TRADERS" style="display:block;border:0;outline:none;width:172px;height:26px;color:#ffffff;font-size:16px;font-weight:700;letter-spacing:2px"></a></td></tr>
+<tr><td style="background:#0f0f14;border:1px solid #23232c;border-radius:20px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:3px;line-height:3px;font-size:0;background:#8b7bff;background-image:linear-gradient(90deg,#5b4bdb,#8b7bff,#c3c1ff);border-radius:20px 20px 0 0">&nbsp;</td></tr>
+<tr><td style="padding:36px 36px 0;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#a99dff">Área de socios</td></tr>
+<tr><td style="padding:10px 36px 0;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.3px;color:#ffffff">${esc(title)}</td></tr>
+<tr><td style="padding:14px 36px 0;font-size:15.5px;line-height:1.65;color:#b4b4c0">${esc(intro)}</td></tr>
+<tr><td style="padding:28px 36px 8px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-radius:999px;background:#ececf2">
+<a href="${link}" style="display:inline-block;padding:15px 30px;border-radius:999px;background:#ececf2;color:#08080b;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:.2px">${esc(button)}&nbsp;&nbsp;&rarr;</a>
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:14px 36px 0;font-size:13px;line-height:1.6;color:#80808c">${esc(foot)}</td></tr>
+<tr><td style="padding:24px 36px 0"><div style="height:1px;line-height:1px;font-size:0;background:#23232c">&nbsp;</div></td></tr>
+<tr><td style="padding:18px 36px 0;font-size:12px;line-height:1.6;color:#686874">¿El botón no funciona? Copia y pega este enlace en tu navegador:</td></tr>
+<tr><td style="padding:4px 36px 32px;font-size:12px;line-height:1.6;word-break:break-all"><a href="${link}" style="color:#a99dff;text-decoration:underline">${link}</a></td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:22px 24px 0;font-size:12px;line-height:1.7;color:#686874;text-align:center">Por seguridad, nunca te pediremos tu contraseña ni las claves de tu exchange.</td></tr>
+<tr><td style="padding:10px 24px 0;font-size:12px;line-height:1.7;color:#55555f;text-align:center"><a href="${site}/" style="color:#80808c;text-decoration:none">xztraders.com</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://t.me/baezza" style="color:#80808c;text-decoration:none">Soporte</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="${site}/privacidad/" style="color:#80808c;text-decoration:none">Privacidad</a></td></tr>
+<tr><td style="padding:10px 24px 0;font-size:11px;line-height:1.6;color:#4a4a54;text-align:center">© ${new Date().getUTCFullYear()} XZ TRADERS. Has recibido este email porque se usó esta dirección en xztraders.com.</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+  const text = `XZ TRADERS · Área de socios\n\n${title}\n\n${intro}\n\n${button}: ${link}\n\n${foot}\n\nPor seguridad, nunca te pediremos tu contraseña ni las claves de tu exchange.\n\nxztraders.com · Soporte: https://t.me/baezza · Privacidad: ${site}/privacidad/`;
   return { html, text };
 }
 
 export function verifyEmail(env, token) {
   return {
     subject: 'Confirma tu email · XZ TRADERS',
-    ...layout({
+    ...layout(env, {
+      preheader: 'Activa tu cuenta de socio de XZ TRADERS con un clic.',
       title: 'Confirma tu email',
-      intro: 'Ya casi está: pulsa el botón para activar tu cuenta de socio de XZ TRADERS y entrar a tu panel.',
+      intro: 'Ya casi está. Pulsa el botón para activar tu cuenta de socio de XZ TRADERS y entrar a tu panel.',
       button: 'Activar mi cuenta',
       link: verifyLink(env, token),
-      foot: `El enlace caduca en ${VERIFY_HOURS} horas. Si no has creado tú la cuenta, ignora este email.`,
+      foot: `El enlace caduca en ${VERIFY_HOURS} horas. Si no has creado tú esta cuenta, puedes ignorar este email.`,
     }),
   };
 }
@@ -201,7 +228,8 @@ export function verifyEmail(env, token) {
 export function resetEmail(env, token) {
   return {
     subject: 'Cambia tu contraseña · XZ TRADERS',
-    ...layout({
+    ...layout(env, {
+      preheader: 'El enlace para elegir una contraseña nueva caduca en 1 hora.',
       title: 'Cambia tu contraseña',
       intro: 'Has pedido cambiar la contraseña de tu cuenta de XZ TRADERS. Pulsa el botón para elegir una nueva.',
       button: 'Elegir contraseña nueva',
