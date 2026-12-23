@@ -213,6 +213,8 @@ describe('niveles', () => {
     it(`${page} muestra los mismos niveles que src/tiers.js`, () => {
       const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
       const tiers = [...html.matchAll(/data-tier="([a-z-]+)" data-min="(\d+)"/g)].map((m) => ({ id: m[1], min: Number(m[2]) }));
+      // La portada ya no enseña los niveles (ahora va la academia); si vuelven, deben coincidir.
+      if (page === 'index.html' && !tiers.length) return;
       assert.deepEqual(tiers, TIERS.map(({ id, min }) => ({ id, min })));
       const goals = [...html.matchAll(/data-goal="([a-z0-9-]+)" data-min="(\d+)" data-prize="(\d+)"/g)].map((m) => ({ id: m[1], min: Number(m[2]), prize: Number(m[3]) }));
       // La portada (de venta) enseña los premios del mes; Ventajas, no (en el panel los pinta main.js).
