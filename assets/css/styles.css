@@ -14843,3 +14843,58 @@ body[data-page="panel"] .page-head + section {
     font-size: 14.5px;
   }
 }
+
+/* ==========================================================================
+   Portada en móvil: «XZ TRADERS» junto al logo (sin «Socios») y los botones
+   de arriba algo más compactos para que quepa todo.
+   ========================================================================== */
+@media (max-width: 600px) {
+  .nav:has(.nav__cta) .brand {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .nav:has(.nav__cta) .brand__name {
+    display: inline;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .nav:has(.nav__cta) .brand__sub {
+    display: none;
+  }
+
+  .nav:has(.nav__cta) .nav__inner {
+    gap: 10px;
+  }
+
+  .nav__cta {
+    gap: 6px;
+  }
+
+  .nav__cta .btn--sm {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+}
+
+/* Móviles pequeños: el icono del botón fuera y el logo un poco menor */
+@media (max-width: 380px) {
+  .nav:has(.nav__cta) .brand__mark {
+    width: 36px;
+    height: 18px;
+  }
+
+  .nav:has(.nav__cta) .brand__name {
+    font-size: 13px;
+  }
+
+  .nav__cta [data-nav-login] svg {
+    display: none;
+  }
+
+  .nav__cta .btn--sm {
+    padding: 8px 10px;
+  }
+}
