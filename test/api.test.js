@@ -695,12 +695,14 @@ describe('límites contra el abuso', () => {
     assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0::/64');
   });
 
-  it('por IP: como mucho 5 UID distintos al día', async () => {
-    for (let i = 1; i <= 5; i++) assert.equal((await login(`LBA00000${i}`, users, { ip: '5.5.5.5' })).body.code, 'not_registered');
-    const { status, body } = await login('LBA000006', users, { ip: '5.5.5.5' });
+  it('por IP: como mucho 10 UID distintos al día que no son de socios', async () => {
+    // Los UID de socios no gastan cupo.
+    assert.equal((await login('LBA000BRONZE', users, { ip: '5.5.5.5', now: NOW - 20 * 60_000 })).status, 200);
+    for (let i = 0; i < 10; i++) assert.equal((await login(`LBA00001${i}`, users, { ip: '5.5.5.5', now: NOW + i * 120_000 })).body.code, 'not_registered');
+    const { status, body } = await login('LBA000006', users, { ip: '5.5.5.5', now: NOW + 30 * 60_000 });
     assert.equal(status, 429);
     assert.equal(body.code, 'too_many_uids');
-    assert.equal((await login('LBA000001', users, { ip: '5.5.5.5' })).body.code, 'not_registered'); // los ya probados, sí
+    assert.equal((await login('LBA000011', users, { ip: '5.5.5.5', now: NOW + 30 * 60_000 })).body.code, 'not_registered'); // los ya probados, sí
   });
 
   it('por UID: 20 intentos por hora aunque vengan de IP distintas', async () => {

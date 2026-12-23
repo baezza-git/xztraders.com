@@ -24,7 +24,7 @@ export const LIMITS = {
   accIpAttempts: { max: 30, windowMs: 10 * 60_000 },
   accNetAttempts: { max: 60, windowMs: 10 * 60_000 },
   netAttempts: { max: 25, windowMs: 10 * 60_000 },
-  ipUids: { max: 5, windowMs: 24 * 3_600_000 },
+  ipUids: { max: 10, windowMs: 24 * 3_600_000 }, // UID que no son socios, por IP y día
   uidAttempts: { max: 20, windowMs: 3_600_000 },
   lbankChecks: { max: 10, windowMs: 60_000 },
   adminFailures: { max: 5, windowMs: 15 * 60_000 },
@@ -111,19 +111,30 @@ export async function checkLoginLimits({ ip, uid, secret, now, store, countIp = 
   if (countIp && (await bump(s, `net/${hash(networkOf(ip), secret)}`, LIMITS.netAttempts, now))) return 'ip';
   if (!uid) return null;
 
-  // UID distintos desde esta IP en el día.
+  // UID distintos que no eran de socios, desde esta IP en el día (recordFailedUid).
+  // Los UID ya probados y los de socios no se bloquean.
   const uidKey = hash(uid, secret);
   const { max, windowMs } = LIMITS.ipUids;
   const day = Math.floor(now / windowMs);
   const seen = await s.get(`ipu/${ipKey}`);
   const list = seen?.d === day && Array.isArray(seen.u) ? seen.u : [];
-  if (!list.includes(uidKey)) {
-    if (list.length >= max) return 'uids';
-    await s.set(`ipu/${ipKey}`, { d: day, u: [...list, uidKey] });
-  }
+  if (!list.includes(uidKey) && list.length >= max) return 'uids';
 
   if (await bump(s, `uid/${uidKey}`, LIMITS.uidAttempts, now)) return 'uid';
   return null;
+}
+
+// El UID no era de un socio (no registrado, no directo…): cuenta para el
+// límite de UID distintos por IP y día.
+export async function recordFailedUid({ ip, uid, secret, now, store }) {
+  if (!uid) return;
+  const s = withFallback(store);
+  const ipKey = hash(ip || 'unknown', secret);
+  const uidKey = hash(uid, secret);
+  const day = Math.floor(now / LIMITS.ipUids.windowMs);
+  const seen = await s.get(`ipu/${ipKey}`);
+  const list = seen?.d === day && Array.isArray(seen.u) ? seen.u : [];
+  if (!list.includes(uidKey)) await s.set(`ipu/${ipKey}`, { d: day, u: [...list, uidKey] });
 }
 
 /**

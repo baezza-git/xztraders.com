@@ -17,7 +17,7 @@ import { LBankError } from './lbank.js';
 import { checkMember, parseUid, readConfig } from './member.js';
 import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession as readRawSession } from './session.js';
 import { AccountsError, MAIL_GAP_MS, RESET_HOURS, VERIFY_HOURS, accountsEnabled, checkPassword, dummyCheck, hashPassword, newToken, normalizeEmail, passwordProblem, resendMailer, resetEmail, supabaseAccounts, tokenHash, validToken, verifyEmail } from './cuentas.js';
-import { adminFailure, adminLocked, checkEmailLimits, checkLbankBudget, checkLoginLimits, resetLimits } from './limits.js';
+import { adminFailure, adminLocked, checkEmailLimits, checkLbankBudget, checkLoginLimits, recordFailedUid, resetLimits } from './limits.js';
 import { buildProfile, depositLocked, exchangeOf } from './tiers.js';
 import { KEYS as TORNEO_KEYS, markPaid, readAdmin, readRanking, readTournament } from './torneo/job.js';
 import { achievementContext, evaluateAchievements } from './logros.js';
@@ -223,6 +223,7 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
       }
       await storeResult(key, result, now, limitStore);
     }
+    if (limits && !result.ok) await recordFailedUid({ ip, uid: key, secret: env.SESSION_SECRET, now, store: limitStore });
     return { uid, result, refresh, demo: false };
   }
 
@@ -259,6 +260,7 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
     }
     await storeResult(uid, result, now, limitStore);
   }
+  if (limits && !result.ok) await recordFailedUid({ ip, uid, secret: env.SESSION_SECRET, now, store: limitStore });
   return { uid, result, refresh, demo: false };
 }
 
