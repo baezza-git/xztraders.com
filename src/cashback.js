@@ -90,7 +90,8 @@ export function buildCashback(stats, now) {
   const monthStart = monthStarts(now).current;
   const days = (Array.isArray(data?.days) ? data.days : []).map(([date, volume, fee, estimated]) => {
     const paidAt = payTime(date);
-    return { date, volume, fee, cashback: round4(fee * CASHBACK.rate), estimated: Boolean(estimated), paidAt, paid: now >= paidAt };
+    // La comisión no se manda al panel: solo el cashback y el volumen.
+    return { date, volume, cashback: round4(fee * CASHBACK.rate), estimated: Boolean(estimated), paidAt, paid: now >= paidAt };
   });
   const sum = (list) => round4(list.reduce((s, d) => s + d.cashback, 0));
   const pending = days.filter((d) => !d.paid);

@@ -2455,7 +2455,7 @@ function renderCashbackPage(profile) {
   document.querySelector('[data-cb-empty]').hidden = days.length > 0;
   table.hidden = !days.length;
   const head = el('tr');
-  for (const h of ['Día operado', 'Cashback', 'Pago', 'Volumen', 'Comisión']) head.append(el('th', '', h));
+  for (const h of ['Día operado', 'Cashback', 'Pago', 'Volumen operado']) head.append(el('th', '', h));
   const thead = el('thead');
   thead.append(head);
   const tbody = el('tbody');
@@ -2469,15 +2469,14 @@ function renderCashbackPage(profile) {
     };
     tr.append(
       cell(cbDay(d.date)),
-      cell(`+${formatCb(d.cashback)}`, '', 'is-up'),
+      cell(`${d.estimated ? '≈ ' : ''}+${formatCb(d.cashback)}`, '', 'is-up'),
       cell(d.paid ? 'Pagado' : 'Pendiente', cbWhen(d.paidAt, now), d.paid ? '' : 'cb-pending'),
-      cell(formatVol(d.volume)),
-      cell(`${d.estimated ? '≈ ' : ''}${formatCb(d.fee)}`)
+      cell(formatVol(d.volume))
     );
     tbody.append(tr);
   }
   table.replaceChildren(thead, tbody);
-  setText('[data-cb-note]', cb.estimated ? '≈ Estimado con la comisión de taker (0,06 %): LBANK aún no ha mandado la comisión de ese día.' : '');
+  setText('[data-cb-note]', cb.estimated ? '≈ Estimado con tu volumen: LBANK aún no ha mandado el dato exacto de ese día.' : '');
   renderCashbackCalc();
 }
 
