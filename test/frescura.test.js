@@ -23,6 +23,7 @@ function fakeFetch(calls) {
     let data = null;
     if (u.pathname.endsWith('/invite/user/info')) data = { openId: 'LBA1234567', inviteResult: true, directInvitation: true, deposit: true, currencyTotalFeeAmt: '50', contractTotalFeeAmt: '75.5', createTime: 1 };
     if (u.pathname.endsWith('/trade/user')) data = [{ statsDate: today - 86_400_000, tradeAmt: '5000', feeAmt: '3' }, { statsDate: today, tradeAmt: '800', feeAmt: '0.5' }];
+    if (u.pathname.endsWith('/apiKeyToUid')) data = { openId: 'LBA0000MASTER', numOpenId: 1 };
     if (u.pathname.endsWith('/tradeTotalNew')) data = { turnover: '640.5', fee: '0.4', payFee: '0.4' };
     if (u.pathname.endsWith('/tradePageNew')) data = { hasNext: false, resultList: [{ turnover: 40.5, tradetime: NOW / 1000 - 300, inserttime: NOW / 1000 - 290 }, { turnover: 600, tradetime: NOW / 1000 - 900, inserttime: NOW / 1000 - 890 }] };
     if (u.pathname.endsWith('/net/deposit/total')) data = { totalDeposit: '300' };
@@ -39,7 +40,7 @@ describe('medición de frescura', () => {
   it('LBANK: volumen y comisión por día, saldo y depósitos (sin repetir socios)', async () => {
     const calls = [];
     const { rows } = await run({ fetchImpl: fakeFetch(calls) });
-    const lbank = rows.filter((r) => r.exchange === 'lbank');
+    const lbank = rows.filter((r) => r.exchange === 'lbank' && r.u !== 'equipo');
     assert.equal(lbank.length, 2); // LBA1234567 (ranking y cuenta, una vez) y 998877; ni master ni sin verificar
     const a = lbank[0].datos;
     assert.equal(a.saldo, 125.5);
@@ -58,7 +59,11 @@ describe('medición de frescura', () => {
     assert.equal(a.opsInsertada, NOW - 290_000);
     assert.equal(a.ayerVol, 640.5);
     assert.equal(a.ayerOps, 2);
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 16);
+    const eq = rows.find((r) => r.u === 'equipo').datos;
+    assert.equal(eq.hoyVol, 640.5);
+    assert.equal(eq.ops, 2);
+    assert.deepEqual(eq.ultimas[0], [NOW - 300_000, NOW - 290_000, 40.5]);
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 19);
   });
 
   it('LBANK: entre pasadas completas, solo saldo y volumen', async () => {
@@ -67,7 +72,7 @@ describe('medición de frescura', () => {
     assert.equal(isDeepRun(now), false);
     const { rows } = await run({ now, fetchImpl: fakeFetch(calls) });
     assert.equal(rows.find((r) => r.exchange === 'lbank').datos.totalDep, undefined);
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 8);
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 11);
   });
 
   it('BingX: todos los invitados por día y los que más operan', async () => {

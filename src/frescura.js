@@ -34,6 +34,7 @@ export const FRESCURA_HASTA = Date.UTC(2026, 11, 28); // 28-12-2026 00:00 UTC
 export const SAMPLE_RANKING = 5;
 export const SAMPLE_MAX = 7;
 export const SAMPLE_BINGX = 5;
+const TEAM_PAGES = 5; // operaciones del equipo: hasta 500 por pasada
 const PACE_MS = 2_200; // LBANK: 5 consultas cada 10 s; así queda hueco para los socios
 const DEEP_EVERY_MIN = 12;
 
@@ -154,6 +155,35 @@ export async function runFrescura({ env, now = Date.now(), tournamentStore, acco
       push('lbank', anon(env, uid), d);
       meta.lbank += 1;
     }
+
+    // Equipo entero (dueño de la clave + todos sus invitados): ve cualquier operación de hoy.
+    const eq = {};
+    try {
+      const owner = parseUid((await get('/affiliate-api/v2/userInfo/apiKeyToUid', { apiKey: cfg.apiKey }))?.openId);
+      if (!owner) throw new Error('sin dueño de la clave');
+      const scope = { ...owner, userType: 'ALL', startTime: today, endTime: now };
+      const tot = await get('/affiliate-api/v2/future/tradeTotalNew', scope);
+      eq.hoyVol = round(num(tot?.turnover));
+      eq.hoyCom = round(num(tot?.fee));
+      const fills = [];
+      for (let pageNo = 1; pageNo <= TEAM_PAGES; pageNo += 1) {
+        const page = await get('/affiliate-api/v2/future/tradePageNew', { ...scope, pageSize: 100, pageNo });
+        const list = Array.isArray(page?.resultList) ? page.resultList : [];
+        fills.push(...list);
+        eq.opsMas = Boolean(page?.hasNext);
+        if (!eq.opsMas || !list.length) break;
+      }
+      eq.ops = fills.length;
+      eq.opsVol = round(fills.reduce((s, x) => s + (num(x?.turnover) || 0), 0));
+      // Las últimas operaciones: [hora de la operación, hora en que LBANK la guardó, importe]. Sin identificadores.
+      eq.ultimas = fills
+        .map((x) => [Number(x?.tradetime) * 1000 || 0, Number(x?.inserttime) * 1000 || 0, round(num(x?.turnover))])
+        .sort((x, y) => y[0] - x[0])
+        .slice(0, 30);
+    } catch (err) {
+      eq.error = errText(err);
+    }
+    push('lbank', 'equipo', eq);
   } else meta.errores.push('lbank: sin claves');
 
   // ---------- BingX
