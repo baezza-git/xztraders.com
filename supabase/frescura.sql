@@ -12,3 +12,4 @@ create index if not exists frescura_ex_u_at on public.frescura (exchange, u, at)
 alter table public.frescura enable row level security;
 -- Sin políticas: solo la clave de servicio (las funciones de Netlify) la usa.
 revoke all on public.frescura from anon, authenticated;
+grant select, insert on public.frescura to service_role;
