@@ -65,6 +65,8 @@ const PHONE_D = 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2
 const SHARE_D = 'M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1';
 const ADD_D = 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM12 8v8M8 12h8';
 
+let uidFormSeq = 0; // ids de los formularios del UID (uidForm)
+
 // La sesión es un token firmado por la API. Se guarda en este navegador
 // hasta que caduca (12 h) o el socio pulsa «Salir».
 const TOKEN_KEY = 'xz_socio';
@@ -1751,7 +1753,7 @@ function onbCopy(stage, pending) {
 }
 
 // «Ya me he registrado» fuera del Inicio: pregunta al exchange y recarga.
-function onbRecheck(note) {
+function onbRecheck(note, onFail = null) {
   const button = el('button', 'btn btn--ghost', 'Ya me he registrado');
   button.type = 'button';
   button.addEventListener('click', async () => {
@@ -1767,7 +1769,8 @@ function onbRecheck(note) {
     button.disabled = false;
     button.textContent = 'Ya me he registrado';
     note.hidden = false;
-    note.textContent = data.ok ? `Aún no te vemos como socio. Si acabas de registrarte, espera unos minutos y vuelve a probar.` : (LOGIN_MESSAGES[data.code] || LOGIN_MESSAGES.unavailable).text;
+    note.textContent = data.ok ? 'Aún no te vemos como socio. Responde abajo y vemos qué falla.' : (LOGIN_MESSAGES[data.code] || LOGIN_MESSAGES.unavailable).text;
+    if (data.ok) onFail?.(data.profile?.pending);
   });
   return button;
 }
@@ -1775,7 +1778,7 @@ function onbRecheck(note) {
 // stage: 1, 2 o 3. what: lo que se desbloquea (páginas bloqueadas).
 // extra(stage): botones y formularios del Inicio (comprobar y cambiar UID).
 // need: el paso con el que se desbloquea (2 el depósito; 3 los indicadores).
-function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_GUIDE_URL, what = null, need = 2, inicio = false, extra = null }) {
+function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_GUIDE_URL, what = null, need = 2, inicio = false, extra = null, doctorOpen = false, recheck = null }) {
   const c = onbCopy(stage, pending);
   const card = el('div', `onb onb--s${stage}`);
 
@@ -1820,6 +1823,7 @@ function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_
   const note = el('p', 'onb__note');
   note.setAttribute('role', 'status');
   note.hidden = true;
+  const doctor = stage === 1 ? uidDoctor({ pending, open: doctorOpen, recheck: recheck || (() => onbRecheck(note)) }) : null;
   if (stage === 1) {
     actions.append(linkButton(pending === 'not_direct' ? 'Crear cuenta nueva' : `Crear cuenta en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true));
     if (extra) actions.append(...extra(stage));
@@ -1827,13 +1831,14 @@ function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_
       const fix = el('a', 'btn btn--ghost', 'Cambiar mi UID');
       fix.href = '/socios/#tareas';
       actions.append(fix);
-    } else actions.append(onbRecheck(note));
+    } else actions.append(onbRecheck(note, () => doctor.openDoctor()));
   } else if (stage === 2) {
     actions.append(linkButton(`Depositar en ${EXCHANGE_NAME}`, LINKS['lbank-home'], true), linkButton('Ver cómo se hace', isSafeUrl(guideUrl) ? guideUrl : DEPOSIT_GUIDE_URL));
   } else {
     actions.append(linkButton(TRADE_LABEL, LINKS.trade, true));
   }
   now.append(actions, note);
+  if (doctor) now.append(doctor);
   if (c.risk) now.append(el('p', 'onb__risk', c.risk));
   card.append(now);
 
@@ -2051,8 +2056,10 @@ function renderTasks(profile) {
       guideUrl: profile.depositGuideUrl,
       inicio: true,
       extra: () => (profile.pending === 'not_direct' ? [uidFixToggle()] : [onbRecheckInicio(profile), uidFixLink()]),
+      doctorOpen: uidNotice?.kind === 'warn',
+      recheck: () => onbRecheckInicio(profile),
     });
-    if (stage === 1) card.querySelector('.onb__now').append(...uidFixer(profile));
+    if (stage === 1) card.querySelector('.uiddoc').before(...uidFixer(profile));
     wrap.append(card);
     box.after(wrap);
     return;
@@ -2202,13 +2209,32 @@ function uidFixer(profile) {
     out.push(box);
   }
 
+  out.push(uidForm({
+    onSaved(data, changed) {
+      uidNotice = data.profile.pending ? notPartnerNotice(data.profile) : null;
+      // Otro exchange: la página se vuelve a cargar con los enlaces de ese exchange.
+      if (changed) {
+        saveSession(data.token, data.profile);
+        window.location.reload();
+        return;
+      }
+      renewPanel(data);
+    },
+  }));
+  return out;
+}
+
+// Formulario para corregir el UID (/api/cambiar-uid). onSaved(data, changed):
+// changed = true si ha cambiado de exchange.
+function uidForm({ onSaved, open = false, label: labelText = 'Tu UID correcto' }) {
   const form = el('form', 'uidfix');
-  form.dataset.uidfix = '';
+  if (!open) form.dataset.uidfix = '';
   form.noValidate = true;
-  form.hidden = true;
+  form.hidden = !open;
   const exchange = sessionExchange() === 'bingx' ? 'bingx' : 'lbank';
-  const label = el('label', 'uidfix__label', 'Tu UID correcto');
-  label.htmlFor = 'uidfix-uid';
+  const label = el('label', 'uidfix__label', labelText);
+  const inputId = `uidfix-${++uidFormSeq}`;
+  label.htmlFor = inputId;
   const row = el('div', 'uidfix__row');
   const select = el('select', 'uidfix__ex');
   select.setAttribute('aria-label', 'Exchange');
@@ -2219,7 +2245,7 @@ function uidFixer(profile) {
     select.append(option);
   }
   const input = el('input', 'uidfix__input');
-  input.id = 'uidfix-uid';
+  input.id = inputId;
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.maxLength = 40;
@@ -2254,14 +2280,9 @@ function uidFixer(profile) {
       data = { ok: false, code: 'unavailable' };
     }
     if (data.ok && data.token && data.profile) {
-      uidNotice = data.profile.pending ? notPartnerNotice(data.profile) : null;
-      // Otro exchange: la página se vuelve a cargar con los enlaces de ese exchange.
-      if (select.value !== exchange) {
-        saveSession(data.token, data.profile);
-        window.location.reload();
-        return;
-      }
-      renewPanel(data);
+      save.disabled = false;
+      save.textContent = 'Guardar y comprobar';
+      onSaved(data, select.value !== exchange);
       return;
     }
     const msg = data.code === 'uid_locked'
@@ -2272,8 +2293,131 @@ function uidFixer(profile) {
     save.disabled = false;
     save.textContent = 'Guardar y comprobar';
   });
-  out.push(form);
-  return out;
+  return form;
+}
+
+/* «¿No te detectamos?»: preguntas de sí o no para encontrar por qué el UID
+   aún no sale como socio (paso 1). Cada «no» lleva a su arreglo: crear la
+   cuenta con nuestro enlace, corregir el UID aquí mismo, esperar unos minutos
+   o escribir a Soporte. Sale en el Inicio y en las páginas bloqueadas; se abre
+   solo si «Ya me he registrado» no lo encuentra. */
+function uidDoctor({ pending, open = false, recheck }) {
+  const ex = EXCHANGE_NAME;
+  const direct = pending === 'not_direct';
+  const box = el('div', 'uiddoc');
+  const toggle = el('button', 'uiddoc__toggle');
+  toggle.type = 'button';
+  toggle.append(icon('i-alert'), el('span', '', direct ? '¿Qué hago ahora? Te guiamos' : '¿No te detectamos? Encuentra el fallo'), el('b', 'uiddoc__chev', '›'));
+  const body = el('div', 'uiddoc__body');
+  box.append(toggle, body);
+  const total = direct ? 1 : 3;
+  const done = [];
+
+  const btn = (text, cls, fn) => {
+    const b = el('button', `btn ${cls} btn--sm`, text);
+    b.type = 'button';
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const support = (primary = false) => linkButton('Escribir a Soporte', LINKS.contact, primary);
+  const trail = () => {
+    if (!done.length) return null;
+    const ul = el('ul', 'uiddoc__done');
+    done.forEach((t) => {
+      const li = el('li', '');
+      li.append(icon('i-check'), el('span', '', t));
+      ul.append(li);
+    });
+    return ul;
+  };
+  const show = (...nodes) => {
+    const step = el('div', 'uiddoc__step');
+    step.append(...nodes.filter(Boolean));
+    body.replaceChildren(step);
+  };
+  const restart = () => {
+    const b = el('button', 'onb__link uiddoc__again', 'Empezar de nuevo');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      done.length = 0;
+      first();
+    });
+    return b;
+  };
+  const question = (n, q, hint, extra, yes, no, onYes, onNo) => {
+    const row = el('div', 'uiddoc__answers');
+    row.append(btn(yes, '', onYes), btn(no, 'btn--ghost', onNo));
+    show(trail(), el('p', 'uiddoc__count', `Pregunta ${n} de ${total}`), el('h3', 'uiddoc__q', q), hint && el('p', 'uiddoc__hint', hint), extra, row);
+  };
+  const result = (kind, title, text, ...actions) => {
+    const r = el('div', `uiddoc__result uiddoc__result--${kind}`);
+    r.append(el('strong', '', title), el('p', '', text));
+    const forms = actions.filter((n) => n?.tagName === 'FORM');
+    const row = el('div', 'uiddoc__answers');
+    row.append(...actions.filter((n) => n && n.tagName !== 'FORM'));
+    show(trail(), r, ...forms, row.childNodes.length ? row : null, restart());
+    forms[0]?.querySelector('input')?.focus({ preventScroll: true });
+  };
+  const fixForm = (labelText) =>
+    uidForm({
+      open: true,
+      label: labelText,
+      onSaved(data, changed) {
+        saveSession(data.token, data.profile);
+        if (PAGE === 'panel' && !changed) {
+          uidNotice = data.profile.pending ? notPartnerNotice(data.profile) : null;
+          renewPanel(data);
+          return;
+        }
+        if (!data.profile.pending || changed) return window.location.reload();
+        done.length = 0;
+        result('warn', `Guardado, pero ${maskedUid(data.profile.uid)} tampoco sale como socio`, data.profile.pending === 'not_direct' ? 'Esa cuenta también es de otro enlace. Crea una con el nuestro.' : 'Revisa las preguntas otra vez o escribe a Soporte.', support(true));
+      },
+    });
+  const createBtn = (text) => linkButton(text, IS_BINGX ? LINKS.bingx : LINKS.lbank, true);
+  const haveIt = () => btn('Ya la tengo: poner su UID', 'btn--ghost', () => result('uid', 'Pon el UID de la cuenta nueva', `Cópialo de su perfil de ${ex}.`, fixForm('UID de la cuenta nueva')));
+
+  function first() {
+    if (direct) {
+      return question(1, `¿Tienes otra cuenta de ${ex} creada con nuestro enlace?`, `La de este UID es del enlace de otra persona, así que no cuenta.`, null, 'Sí, tengo otra', 'No', () => {
+        done.push('Tienes una cuenta con nuestro enlace');
+        result('uid', 'Pon aquí el UID de esa cuenta', `Cópialo de su perfil de ${ex}.`, fixForm('UID de tu cuenta con nuestro enlace'));
+      }, () => result('fix', 'Crea una cuenta nueva con nuestro enlace', `Con otro email. Es gratis y tardas 2 minutos. Luego pon aquí su UID.`, createBtn('Crear cuenta nueva'), haveIt()));
+    }
+    question(1, `¿Creaste tu cuenta de ${ex} con nuestro botón «Crear cuenta»?`, 'Si ya tenías cuenta, o te registraste desde la app o con otro enlace, no cuenta.', null, 'Sí, con vuestro enlace', 'No / no estoy seguro', () => {
+      done.push('Cuenta creada con nuestro enlace');
+      second();
+    }, () => result('fix', 'Aquí está el fallo: el enlace', `Solo cuentan las cuentas creadas con el enlace de XZ TRADERS. Crea una nueva (con otro email) y pon aquí su UID.`, createBtn('Crear cuenta con nuestro enlace'), haveIt()));
+  }
+  function second() {
+    const uid = el('p', 'uiddoc__uid', sessionUid() || '—');
+    question(2, '¿Tu UID es exactamente este?', `Compáralo con el de ${ex}: Perfil → UID. Mejor cópialo que escribirlo a mano.`, uid, 'Sí, es el mismo', 'No, es distinto', () => {
+      done.push('UID correcto');
+      third();
+    }, () => result('uid', 'Aquí está el fallo: el UID', `Pégalo tal cual sale en tu perfil de ${ex}.`, fixForm('Tu UID correcto')));
+  }
+  function third() {
+    question(3, '¿Te registraste hace menos de 10 minutos?', `${ex} tarda unos minutos en avisarnos de las cuentas nuevas.`, null, 'Sí, hace poco', 'No, hace más', () => result('wait', 'Todo bien: solo falta esperar', 'Vuelve a probar en 10 minutos. Se activa solo.', recheck()), () => {
+      done.push(`Registrado hace más de 10 minutos`);
+      result('support', 'Lo revisamos contigo', 'Escríbenos con tu UID y lo miramos en persona.', support(true));
+    });
+  }
+
+  const setOpen = (v) => {
+    body.hidden = !v;
+    toggle.setAttribute('aria-expanded', String(v));
+    box.classList.toggle('is-open', v);
+  };
+  toggle.addEventListener('click', () => setOpen(body.hidden));
+  box.openDoctor = () => {
+    done.length = 0;
+    first();
+    setOpen(true);
+    box.scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'nearest' });
+  };
+  first();
+  setOpen(open);
+  return box;
 }
 
 // Inicio: el siguiente nivel, debajo del nivel actual.

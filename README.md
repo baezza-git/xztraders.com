@@ -353,3 +353,11 @@ Web sencilla: frases cortas, con marketing, que inviten a operar como trader de 
 ## Alta de socio en 3 pasos
 
 `onboardCard()` (main.js) sustituye al antiguo aviso de bloqueo y a la lista de tareas mientras falte alguno de estos pasos: **Tu cuenta** (con nuestro enlace) → **Depósito** (100 USDT o USDC) → **1.ª operación**. Arriba, los 3 pasos y en cuál está; debajo, el paso de ahora: título, por qué, qué hacer (2 o 3 pasos cortos), uno o dos botones y «¿Dudas? Habla con Soporte» (Telegram). En las páginas bloqueadas, además, «Desbloquea X en N pasos». Con los 3 pasos hechos, el Inicio vuelve a la lista de niveles (XZ BRONCE, XZ PLATA).
+
+**«¿No te detectamos? Encuentra el fallo»** (`uidDoctor`, paso 1): preguntas de sí o no para saber por qué el UID aún no sale como socio. Se abre solo si «Ya me he registrado» no lo encuentra.
+
+1. ¿Creaste la cuenta con nuestro botón «Crear cuenta»? No → crear una nueva con nuestro enlace y poner su UID.
+2. ¿Tu UID es exactamente este? (se enseña el de la sesión) No → corregirlo ahí mismo (`uidForm`, `/api/cambiar-uid`).
+3. ¿Te registraste hace menos de 10 minutos? Sí → esperar y volver a comprobar. No → escribir a Soporte.
+
+Si la cuenta es de otro enlace (`not_direct`), una sola pregunta: ¿tienes otra cuenta con nuestro enlace? Sí → poner su UID; No → crear una nueva.

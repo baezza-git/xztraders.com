@@ -16870,3 +16870,168 @@ body[data-page="panel"] .page-head + section {
     animation: none;
   }
 }
+
+/* ---------- «¿No te detectamos?»: preguntas para encontrar el fallo del
+   paso 1 (main.js, uidDoctor) */
+.uiddoc {
+  margin-top: 18px;
+  border: 1px solid rgba(240, 185, 58, 0.28);
+  border-radius: 14px;
+  background: rgba(240, 185, 58, 0.04);
+  overflow: hidden;
+}
+.uiddoc__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  background: none;
+  color: #f5d27a;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.uiddoc__toggle svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.uiddoc__toggle span {
+  flex: 1;
+}
+.uiddoc__chev {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-3);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.uiddoc.is-open .uiddoc__chev {
+  transform: rotate(90deg);
+}
+.uiddoc__body {
+  padding: 2px 16px 16px;
+}
+.uiddoc__body[hidden] {
+  display: none;
+}
+.uiddoc__step {
+  animation: xz-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.uiddoc__count {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.uiddoc__q {
+  margin: 6px 0 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: #fff;
+}
+.uiddoc__hint {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.uiddoc__uid {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 8px 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.3);
+  user-select: all;
+}
+.uiddoc__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.uiddoc__answers .btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 14.5px;
+}
+.uiddoc__answers .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.uiddoc__done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: #6ee7a8;
+}
+.uiddoc__done li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.uiddoc__done svg {
+  width: 14px;
+  height: 14px;
+}
+.uiddoc__result {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border-left: 3px solid var(--c, #f0b93a);
+  background: rgba(255, 255, 255, 0.03);
+}
+.uiddoc__result--fix,
+.uiddoc__result--uid,
+.uiddoc__result--warn {
+  --c: #f0b93a;
+}
+.uiddoc__result--wait {
+  --c: #34d399;
+}
+.uiddoc__result--support {
+  --c: #a78bfa;
+}
+.uiddoc__result strong {
+  display: block;
+  font-size: 16px;
+  color: #fff;
+}
+.uiddoc__result p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.uiddoc .uidfix {
+  margin-top: 12px;
+}
+.uiddoc__again {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .uiddoc__step {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  .uiddoc__answers .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
