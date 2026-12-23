@@ -441,8 +441,8 @@ const TOURNAMENT_ON = false;
 
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
-  // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés.
-  { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target' },
+  // Scalping Japonés (antes «Mi Estrategia»): el tutorial de la estrategia (YouTube) y el Indicador Japonés.
+  { page: 'estrategia', href: '/socios/estrategia/', label: 'Scalping Japonés', short: 'Japonés', icon: 'i-target' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
   // Cashback diario (src/cashback.js): solo socios de LBANK. De momento,
   // próximamente (CB_SOON): sin cifras, solo cómo será y la calculadora.
@@ -495,7 +495,7 @@ function fitMemberNav() {
 // página. En móvil y tableta sigue la barra de abajo.
 const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
-  // Academia justo debajo de Mi Estrategia.
+  // Academia justo debajo de Scalping Japonés.
   ['General', ['panel', 'estrategia', 'academia', 'indicadores']],
   // Operar: los gráficos con nuestros indicadores (1 minuto y 1 hora).
   ['Operar', ['tradingview', 'intradia']],
@@ -511,7 +511,7 @@ const SIDE_GROUPS = [
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
-  estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
+  estrategia: ['Scalping Japonés', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   cashback: ['Cashback', 'Próximamente: lo que te devolverá cada operación, pagado cada día a las 4:00'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
@@ -674,7 +674,7 @@ const MOBILE_GROUPS = TOURNAMENT_ON
       ['Tu progreso', ['cashback', 'indicadores', 'ranking', 'beneficios']],
     ];
 
-// En la barra de abajo, el nombre corto si lo hay (Mi Estrategia → Estrategia).
+// En la barra de abajo, el nombre corto si lo hay (Scalping Japonés → Japonés).
 function tabLabel(tab, bar = false) {
   return bar && tab.short ? tab.short : tab.label;
 }
@@ -1278,7 +1278,7 @@ const MIN_DEPOSIT = 100;
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
 const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -4259,7 +4259,7 @@ function initStrategy() {
   if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
   const frame = document.createElement('iframe');
   frame.className = 'strat__frame';
-  frame.title = 'Mi Estrategia: tutorial de scalping japonés de XZ TRADERS';
+  frame.title = 'Scalping Japonés: tutorial de scalping japonés de XZ TRADERS';
   frame.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';
   frame.allowFullscreen = true;
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
