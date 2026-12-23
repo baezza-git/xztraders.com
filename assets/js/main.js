@@ -93,8 +93,8 @@ const LOGIN_MESSAGES = {
     text: 'Por seguridad, espera unos 10 minutos y vuelve a probar.',
   },
   too_many_uids: {
-    title: 'Has probado demasiados UID',
-    text: 'Por seguridad, solo se pueden probar unos pocos UID distintos al día desde la misma conexión. Vuelve mañana.',
+    title: 'Has probado demasiados UID hoy',
+    text: 'Por seguridad, desde una misma conexión solo se pueden probar 5 UID distintos al día. Revisa que el UID sea el tuyo (está en tu perfil del exchange) y vuelve a probar mañana o desde otra conexión, por ejemplo con los datos del móvil.',
   },
   busy: {
     title: 'Hay mucha gente entrando ahora',
@@ -1190,8 +1190,10 @@ function initSessionNav() {
 async function accountPost(url, body) {
   try {
     const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (response.status === 429) return { ok: false, code: 'rate_limited' };
-    return await response.json().catch(() => ({ ok: false, code: 'unavailable' }));
+    // 429: la API dice qué límite (too_many_uids o rate_limited); Netlify, sin cuerpo.
+    const fallback = response.status === 429 ? 'rate_limited' : 'unavailable';
+    const data = await response.json().catch(() => null);
+    return data && typeof data.ok === 'boolean' ? data : { ok: false, code: fallback };
   } catch {
     return { ok: false, code: 'unavailable' };
   }
@@ -1312,7 +1314,7 @@ function initLogin() {
     session.set(data.token);
     window.location.assign(PANEL_URL);
   };
-  const SIMPLE = ['email_invalid', 'password_short', 'password_long', 'bad_credentials', 'invalid_uid', 'email_taken', 'rate_limited'];
+  const SIMPLE = ['email_invalid', 'password_short', 'password_long', 'bad_credentials', 'invalid_uid', 'email_taken', 'rate_limited', 'too_many_uids'];
   const fail = (code, f) => {
     result.replaceChildren(loginErrorBox(code, loginExchange, { support: !SIMPLE.includes(code) }));
     if (f) busy(f, false);
