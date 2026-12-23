@@ -6214,7 +6214,7 @@ function initHelpChat() {
       const ol = el('ol', 'hchat__steps');
       ol.append(
         el('li', '', 'Regístrate en LBANK o BingX con nuestro enlace.'),
-        el('li', '', 'Deposita 100 USDT o USDC en tu cuenta: siguen siendo tuyos.'),
+        el('li', '', 'Deposita 100 USDT o USDC en tu cuenta del exchange (LBANK o BingX): siguen siendo tuyos.'),
         el('li', '', 'Entra con tu UID y se desbloquea todo.')
       );
       return [el('p', '', 'Son 3 pasos:'), ol];
