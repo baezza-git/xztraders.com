@@ -16,7 +16,8 @@
      depósitos (total y lista de los últimos 7 días). Además, en cada pasada,
      future/tradeTotalNew (volumen de hoy por horas cerradas) y
      future/tradePageNew (operaciones sueltas de hoy, con su hora).
-   - BingX: commissionDataList sin UID (todos los invitados, por día) y,
+   - BingX: commissionDataList sin UID (todos los invitados, por día; v1 y,
+     para comparar, v2 con businessType perpetualFutures) y,
      de los que operan, inviteRelationCheck; cada 12 minutos, los depósitos.
 
    Solo lee (nada se cambia en el exchange). Los socios van anónimos: una
@@ -213,6 +214,21 @@ export async function runFrescura({ env, now = Date.now(), tournamentStore, acco
       push('bingx', 'todos', { vol: total, invitadosConDatos: byUid.size });
     } catch (err) {
       meta.errores.push(`bingx lista: ${errText(err)}`);
+    }
+    // La versión 2 de la misma consulta (la que sale en la documentación actual), para comparar.
+    try {
+      const total = {};
+      let n = 0;
+      for (let page = 1; page <= 5; page++) {
+        const data = await call('/openApi/agent/v2/reward/commissionDataList', { businessType: 'perpetualFutures', startTime: from, endTime: now, pageIndex: page, pageSize: 100 });
+        const list = data?.list || [];
+        n += list.length;
+        for (const [day, v] of Object.entries(dayMap(list, 'commissionTime', 'tradingVolume'))) total[day] = round((total[day] || 0) + v);
+        if (list.length < 100) break;
+      }
+      push('bingx', 'todos-v2', { vol: total, filas: n });
+    } catch (err) {
+      meta.errores.push(`bingx v2: ${errText(err)}`);
     }
     // Los que más operan: su fila con saldo y señales.
     const top = [...byUid.entries()]

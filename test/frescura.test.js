@@ -16,7 +16,8 @@ function fakeFetch(calls) {
     if (u.hostname.includes('bingx')) {
       let data = {};
       if (u.pathname.endsWith('inviteRelationCheck')) data = { uid: u.searchParams.get('uid'), inviteResult: true, deposit: true, trade: true, balanceVolume: '250.5' };
-      if (u.pathname.endsWith('commissionDataList')) data = { list: [{ uid: 777001, commissionTime: today, swapTradingVolume: '1200' }, { uid: 777002, commissionTime: today, swapTradingVolume: '300' }, { uid: 777001, commissionTime: today - 86_400_000, swapTradingVolume: '100' }] };
+      if (u.pathname.includes('/v2/reward/commissionDataList')) data = { list: [{ uid: 777001, commissionTime: today, tradingVolume: '1500' }] };
+      else if (u.pathname.endsWith('commissionDataList')) data = { list: [{ uid: 777001, commissionTime: today, swapTradingVolume: '1200' }, { uid: 777002, commissionTime: today, swapTradingVolume: '300' }, { uid: 777001, commissionTime: today - 86_400_000, swapTradingVolume: '100' }] };
       if (u.pathname.endsWith('depositDetailList')) data = { list: [{ uid: 1, currencyName: 'USDT', currencyAmountVolume: '100', createTime: NOW - 3_600_000 }] };
       return Response.json({ code: 0, data });
     }
@@ -80,7 +81,8 @@ describe('medición de frescura', () => {
     const all = rows.find((r) => r.exchange === 'bingx' && r.u === 'todos').datos;
     assert.deepEqual(all.vol, { '2026-12-23': 100, '2026-12-24': 1500 });
     assert.equal(all.invitadosConDatos, 2);
-    const top = rows.filter((r) => r.exchange === 'bingx' && r.u !== 'todos');
+    assert.deepEqual(rows.find((r) => r.u === 'todos-v2').datos, { vol: { '2026-12-24': 1500 }, filas: 1 });
+    const top = rows.filter((r) => r.exchange === 'bingx' && !r.u.startsWith('todos'));
     assert.equal(top.length, 2);
     assert.deepEqual(top[0].datos.vol, { '2026-12-23': 100, '2026-12-24': 1200 });
     assert.equal(top[0].datos.saldo, 250.5);
