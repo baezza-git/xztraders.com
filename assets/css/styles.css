@@ -15998,3 +15998,17 @@ body[data-page="panel"] .page-head + section {
   gap: 14px 18px;
   margin-top: 24px;
 }
+
+/* Barra de abajo en móviles estrechos: «Scalping 1m» e «Intradía 1H» caben
+   con la letra un poco más pequeña. */
+@media (max-width: 370px) {
+  .tabbar.mbar .tabbar__link {
+    font-size: 10px;
+    letter-spacing: -0.2px;
+  }
+}
+@media (max-width: 330px) {
+  .tabbar.mbar .tabbar__link {
+    font-size: 9.2px;
+  }
+}

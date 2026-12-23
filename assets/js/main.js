@@ -567,8 +567,8 @@ const MEMBER_TABS = [
   { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback', soon: true },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
-  { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
-  { page: 'intradia', href: '/socios/intradia/', label: 'Intradía 1H', short: 'Intradía', icon: 'i-rocket' },
+  { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping 1m', icon: 'i-tv' },
+  { page: 'intradia', href: '/socios/intradia/', label: 'Intradía 1H', short: 'Intradía 1H', icon: 'i-rocket' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
   { page: 'ema', href: '/socios/ema/', label: 'EMA 200', icon: 'i-ema' },
@@ -765,10 +765,11 @@ function buildSide(page) {
 }
 
 /* Móvil y tableta: abajo, un dock flotante con lo que más se usa (Inicio,
-   Estrategia, Mercado, Academia y Más). «Mercado» abre un panel con todas
+   Scalping 1min, Mercado, Intradía 1H y Más; Scalping Japonés y la Academia,
+   en «Más»). «Mercado» abre un panel con todas
    las herramientas de mercado, cada una con su descripción; «Más» abre el
    resto (progreso, comunidad, tu cuenta y Salir). «Operar» va arriba. */
-const MOBILE_BAR = ['panel', 'estrategia', 'mercado', 'academia', 'menu'];
+const MOBILE_BAR = ['panel', 'tradingview', 'mercado', 'intradia', 'menu'];
 const MARKET_PAGES = ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo'];
 // Para qué sirve cada una, en pocas palabras (en la lista de «Mercado»).
 const MARKET_HINTS = {
@@ -783,12 +784,12 @@ const MARKET_HINTS = {
 };
 const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
-      ['Operar', ['tradingview', 'intradia']],
+      ['Estrategia', ['estrategia', 'academia']],
       [MONEY_GROUP, ['torneos', 'beneficios']],
       ['Tu progreso', ['cashback', 'indicadores']],
     ]
   : [
-      ['Operar', ['tradingview', 'intradia']],
+      ['Estrategia', ['estrategia', 'academia']],
       ['Tu progreso', ['cashback', 'indicadores', 'beneficios']],
     ];
 
