@@ -147,7 +147,7 @@ Lista completa en el README («Variables de entorno»). Las de estas tareas:
 
 Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depósito y el saldo, ni cuánto tarda una operación en verse, así que se mide. `netlify/functions/frescura-cron.mjs` lanza cada 2 minutos `frescura-job.mjs`, que guarda lo que ve en la tabla `public.frescura` de Supabase (`supabase/frescura.sql`), una fila por socio y pasada:
 
-- **LBANK** (los 5 primeros del ranking del mes y las cuentas de socio verificadas, como mucho 7): `saldo`, `info` (las señales de `user/info`), `vol` y `com` (volumen de futuros y comisión de anteayer, ayer y hoy, días en UTC+8), `tInfo` y `tVol` (hora exacta de cada consulta). Cada 12 minutos, también `totalDep`, `dep7`, `dep7Suma` y `dep7Ultimo` (hora del último depósito de los últimos 7 días).
+- **LBANK** (los 5 primeros del ranking del mes y las cuentas de socio verificadas, como mucho 7): `saldo`, `info` (las señales de `user/info`), `vol` y `com` (volumen de futuros y comisión de anteayer, ayer y hoy, días en UTC+8), `tInfo` y `tVol` (hora exacta de cada consulta). Cada 12 minutos, también `totalDep`, `dep7`, `dep7Suma`, `dep7Ultimo` (hora del último depósito de los últimos 7 días) y `vol10` / `vol0` (volumen de los tipos 10 = todo y 0 = spot, por si alguno trae el día en curso).
 - **BingX** (si tiene claves): `u = 'todos'` con el volumen por día de todos los invitados, y los 5 que más operan con `vol`, `saldo`, `info` y, cada 12 minutos, los depósitos.
 - `exchange = 'meta'`: un resumen de cada pasada (y sus errores).
 

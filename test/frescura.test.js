@@ -49,7 +49,8 @@ describe('medición de frescura', () => {
     assert.equal(a.dep7, 1);
     assert.equal(a.dep7Ultimo, NOW - 600_000);
     assert.ok(!a.depCampos.includes('openId'));
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 8);
+    assert.deepEqual(a.vol10, { '2026-12-23': 5000, '2026-12-24': 800 });
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 12);
   });
 
   it('LBANK: entre pasadas completas, solo saldo y volumen', async () => {
