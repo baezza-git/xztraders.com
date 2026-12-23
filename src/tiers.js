@@ -43,6 +43,7 @@ export const EXCHANGES = { lbank: 'LBANK', bingx: 'BingX' };
 export const exchangeOf = (stats) => (stats?.exchange === 'bingx' ? 'bingx' : 'lbank');
 
 export function depositLocked(stats) {
+  if (stats?.pending) return true; // UID aún sin comprobar como socio
   if (stats?.deposit) return stats.deposit.ok === false;
   return stats?.deposited === false;
 }
@@ -246,12 +247,26 @@ function remaining(volume, target) {
  * subir de nivel. { id, title, text, done,
  * current?, target? } (current/target: para la barra de progreso).
  */
-function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange = 'lbank' }) {
+function buildTasks({ pending, locked, depositAmount, lifetime, month, previousMonth, exchange = 'lbank' }) {
   const bingx = exchange === 'bingx';
   const perksOf = (tierId) => BENEFITS.filter((b) => b.tier === tierId && b.category !== 'indicador').map((b) => b.title);
   const tier = (id) => TIERS[tierIndex(id)];
   const fmt = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(n);
   return [
+    // Cuenta con un UID que aún no sale como socio de XZ TRADERS.
+    ...(pending
+      ? [
+          {
+            id: 'registro',
+            title: `Regístrate en ${EXCHANGES[exchange]} con el enlace de XZ TRADERS`,
+            text:
+              pending === 'not_direct'
+                ? `Tu cuenta de ${EXCHANGES[exchange]} está registrada con el enlace de otra persona. Para ser socio, crea tu cuenta con el enlace de XZ TRADERS. Si tienes dudas, escribe a Soporte.`
+                : `Aún no vemos tu UID como socio de XZ TRADERS. Si no tienes cuenta, créala con nuestro enlace. Si acabas de registrarte, puede tardar unos minutos: pulsa «Comprobar de nuevo». Si el UID no es el tuyo, escribe a Soporte.`,
+            done: false,
+          },
+        ]
+      : []),
     {
       id: 'deposito',
       title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${EXCHANGES[exchange]}`,
@@ -296,6 +311,8 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
 
   // Sin el depósito mínimo, todo bloqueado (sin el dato de LBANK, no se bloquea).
   const locked = depositLocked(stats);
+  // UID que aún no sale como socio: 'not_registered' | 'not_direct' (handler.js).
+  const pending = typeof stats?.pending === 'string' ? stats.pending : null;
   const exchange = exchangeOf(stats);
   const bingx = exchange === 'bingx';
   const depositAmount = stats?.deposit?.amount ?? null;
@@ -340,6 +357,7 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
   return {
     uid,
     ...(demo && { demo: true }),
+    ...(pending && { pending }),
     checkedAt: typeof at === 'number' ? at : null, // última comprobación en LBANK
     since: Number(stats?.since) || null, // registro en LBANK
     deposited: !locked,
@@ -351,7 +369,7 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
     prizes: !bingx,
     // Cashback diario (src/cashback.js): lo paga LBANK, así que solo socios de LBANK.
     cashback: bingx ? { lbankOnly: true } : buildCashback(stats, now),
-    tasks: buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange }),
+    tasks: buildTasks({ pending, locked, depositAmount, lifetime, month, previousMonth, exchange }),
     volume: {
       lifetime,
       month,

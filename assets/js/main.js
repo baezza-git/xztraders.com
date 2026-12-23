@@ -94,7 +94,7 @@ const LOGIN_MESSAGES = {
   },
   too_many_uids: {
     title: 'Has probado demasiados UID hoy',
-    text: 'Por seguridad, desde una misma conexión solo se pueden probar 5 UID distintos al día. Revisa que el UID sea el tuyo (está en tu perfil del exchange) y vuelve a probar mañana o desde otra conexión, por ejemplo con los datos del móvil.',
+    text: 'Por seguridad, desde una misma conexión solo se pueden probar 10 UID distintos al día que no sean de socios. Revisa que el UID sea el tuyo (está en tu perfil del exchange) y vuelve a probar mañana o desde otra conexión, por ejemplo con los datos del móvil.',
   },
   busy: {
     title: 'Hay mucha gente entrando ahora',
@@ -1511,17 +1511,41 @@ function pageLocked(id) {
 function depositState() {
   const stats = sessionData()?.stats;
   if (!stats) return { locked: false, amount: null };
-  const locked = stats.deposit ? stats.deposit.ok === false : stats.deposited === false;
-  return { locked, amount: typeof stats.deposit?.amount === 'number' ? stats.deposit.amount : null };
+  const pending = typeof stats.pending === 'string' ? stats.pending : null;
+  const locked = Boolean(pending) || (stats.deposit ? stats.deposit.ok === false : stats.deposited === false);
+  return { locked, pending, amount: typeof stats.deposit?.amount === 'number' ? stats.deposit.amount : null };
 }
 
 // Aviso para depositar: en Ventajas e Indicadores, encima; en las pestañas
 // bloqueadas (GATED_PAGES), en lugar de la página.
-function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL, big = false } = {}) {
+function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL, big = false, pending = null } = {}) {
   const box = el('div', `lockbox${big ? ' lockbox--big' : ''}`);
   const badge = el('span', 'lockbox__icon');
   badge.append(icon('i-lock'));
   const body = el('div', 'lockbox__body');
+  // Cuenta con un UID que aún no sale como socio: primero, verificarlo.
+  if (pending) {
+    body.append(
+      el('h2', 'lockbox__title', `Verifica tu cuenta de ${EXCHANGE_NAME} para desbloquear ${what}`),
+      el(
+        'p',
+        'lockbox__text',
+        pending === 'not_direct'
+          ? `Tu cuenta de ${EXCHANGE_NAME} está registrada con el enlace de otra persona. Para ser socio, crea tu cuenta con el enlace de XZ TRADERS. Si tienes dudas, escribe a Soporte.`
+          : `Aún no vemos tu UID como socio de XZ TRADERS. Si no tienes cuenta, créala con nuestro enlace. Si acabas de registrarte, puede tardar unos minutos: se desbloquea solo.`
+      )
+    );
+    const actions = el('div', 'lockbox__actions');
+    actions.append(linkButton(`Registrarme en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true));
+    if (document.body.dataset.page !== 'panel') {
+      const tasks = el('a', 'link lockbox__tasks', 'Ver mis tareas →');
+      tasks.href = '/socios/#tareas';
+      actions.append(tasks);
+    }
+    body.append(actions);
+    box.append(badge, body);
+    return box;
+  }
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
     el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
@@ -1555,7 +1579,7 @@ function setDepositNotice(profile) {
   const sec = el('section', 'dash-sec dash-sec--tight');
   sec.dataset.lockbox = '';
   const wrap = el('div', 'container');
-  wrap.append(depositBox({ amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl }));
+  wrap.append(depositBox({ amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl, pending: profile.pending }));
   sec.append(wrap);
   content.querySelector('.dash-hero')?.after(sec);
 }
@@ -1604,7 +1628,7 @@ function applyDepositGate(page) {
   const main = document.querySelector('main');
   const sec = el('section', 'dash-sec lockgate');
   const wrap = el('div', 'container');
-  wrap.append(depositBox({ what: GATED_PAGES[page], amount: depositState().amount, big: true }));
+  wrap.append(depositBox({ what: GATED_PAGES[page], amount: depositState().amount, pending: depositState().pending, big: true }));
   sec.append(wrap);
   main.replaceChildren(sec);
   main.setAttribute('aria-busy', 'false');
@@ -1732,11 +1756,19 @@ function renderTasks(profile) {
   sec.hidden = !tasks.length || done === tasks.length;
   if (sec.hidden) return;
   const active = tasks.find((t) => !t.done);
-  setText('[data-tasks-title]', active.id === 'deposito' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear todo` : `Tu siguiente paso: ${active.title.charAt(0).toLowerCase()}${active.title.slice(1)}`);
+  setText(
+    '[data-tasks-title]',
+    active.id === 'registro'
+      ? `Verifica tu cuenta de ${EXCHANGE_NAME} para desbloquear todo`
+      : active.id === 'deposito'
+      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear todo`
+      : `Tu siguiente paso: ${active.title.charAt(0).toLowerCase()}${active.title.slice(1)}`
+  );
   setText('[data-tasks-done]', String(done));
   setText('[data-tasks-total]', String(tasks.length));
   document.querySelector('[data-tasks-bar]').style.width = `${(done / tasks.length) * 100}%`;
   const actions = {
+    registro: () => [linkButton(`Registrarme en ${EXCHANGE_NAME}`, IS_BINGX ? LINKS.bingx : LINKS.lbank, true), recheckButton(profile)],
     deposito: () => [linkButton('Cómo depositar', isSafeUrl(profile.depositGuideUrl) ? profile.depositGuideUrl : DEPOSIT_GUIDE_URL, true), linkButton(`Abrir ${EXCHANGE_NAME}`, LINKS['lbank-home'])],
     default: () => [linkButton(TRADE_LABEL, LINKS.trade, true)],
   };
@@ -1772,6 +1804,27 @@ function renderTasks(profile) {
       return li;
     })
   );
+}
+
+// Cuenta pendiente (profile.pending): vuelve a comprobar el UID en el exchange
+// ahora mismo y, si ya es socio, el panel se desbloquea sin recargar.
+function recheckButton(profile) {
+  const button = el('button', 'btn btn--ghost btn--sm', 'Comprobar de nuevo');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    button.textContent = 'Comprobando…';
+    const data = await requestLogin(profile.uid, { refresh: true });
+    if (data.ok && data.token && data.profile) {
+      session.set(data.token);
+      renderDashboard(data.profile);
+      keepFresh(data.profile, renderDashboard);
+      if (!data.profile.pending) return;
+    }
+    button.disabled = false;
+    button.textContent = data.ok ? 'Aún no aparece · Comprobar de nuevo' : 'No se pudo comprobar · Reintentar';
+  });
+  return button;
 }
 
 // Inicio: el siguiente nivel, debajo del nivel actual.
@@ -1991,7 +2044,9 @@ function renderDashboard(profile) {
   setText('[data-tier-name]', profile.tier.name);
   setText(
     '[data-tier-lead]',
-    profile.deposit?.ok === false
+    profile.pending
+      ? `Tu cuenta está creada. Falta verificar tu UID de ${EXCHANGE_NAME} como socio de XZ TRADERS para desbloquear tus indicadores y herramientas.`
+      : profile.deposit?.ok === false
       ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus indicadores y herramientas.`
       : profile.prizes === false
       ? 'Socio de BingX: tienes todos los indicadores, el gráfico con señales y la academia.'
@@ -2566,7 +2621,8 @@ function keepFresh(profile, render, tries = 0) {
     last = Number(sessionStorage.getItem(REFRESH_KEY)) || 0;
   } catch {}
   const now = Date.now();
-  const due = loadingHistory ? 60_000 : Math.max((profile.checkedAt || 0) + REFRESH_MS, last + REFRESH_RETRY_MS) - now;
+  // Cuenta pendiente de verificar como socio: se vuelve a mirar cada 3 minutos.
+  const due = loadingHistory ? 60_000 : profile.pending ? 3 * 60_000 : Math.max((profile.checkedAt || 0) + REFRESH_MS, last + REFRESH_RETRY_MS) - now;
   const run = async () => {
     if (document.hidden) {
       document.addEventListener('visibilitychange', run, { once: true });
@@ -2785,7 +2841,9 @@ function renderIndicatorsPage(profile) {
   setDepositNotice(profile);
   setText(
     '[data-in-next]',
-    profile.deposit?.ok === false
+    profile.pending
+      ? `Verifica tu cuenta de ${EXCHANGE_NAME} como socio de XZ TRADERS (en Inicio, Tus tareas) para desbloquear todos los indicadores.`
+      : profile.deposit?.ok === false
       ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} y haz tu primera operación de futuros para desbloquear todos los indicadores.`
       : list.some((b) => b.needsTrade)
       ? `Haz tu primera operación de futuros en ${EXCHANGE_NAME} y se desbloquean los ${list.length} indicadores.`

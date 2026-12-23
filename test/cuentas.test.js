@@ -128,13 +128,44 @@ describe('/api/registro y /api/verificar', () => {
     assert.equal((await me.json()).ok, true);
   });
 
-  it('pide un UID de socio, un email válido y una contraseña larga', async () => {
+  it('pide un UID con formato válido, un email válido y una contraseña larga', async () => {
     assert.equal((await register({ email: 'mal' })).code, 'email_invalid');
     assert.equal((await register({ password: '123' })).code, 'password_short');
-    assert.equal((await register({ uid: 'LBA000NADIE' })).code, 'not_registered');
     assert.equal((await register({ uid: '??' })).code, 'invalid_uid');
     assert.equal(accounts.rows.size, 0);
     assert.equal(mails.length, 0);
+  });
+
+  it('el UID no se comprueba al registrarse: entra al panel pendiente y se verifica dentro', async () => {
+    const before = calls.length;
+    assert.equal((await register({ uid: 'LBA000NADIE' })).ok, true);
+    assert.equal(calls.length, before); // sin preguntar a LBANK
+    const opened = await call('/api/verificar', { token: tokenFrom(mails[0], 'verificar') });
+    assert.equal(opened.ok, true);
+    assert.equal(opened.profile.pending, 'not_registered');
+    assert.equal(opened.profile.tasks[0].id, 'registro');
+    assert.equal(opened.profile.deposit.ok, false);
+    assert.ok(opened.profile.benefits.every((b) => !b.unlocked));
+    // Con todo bloqueado: los indicadores, no.
+    const sc = await handleApi(new Request('https://xztraders-socios.netlify.app/api/mercado/scalping?moneda=BTC&tf=1', { headers: { Authorization: `Bearer ${opened.token}` } }), ENV, { now, fetchImpl: fakeLBank(USERS) });
+    assert.equal((await sc.json()).code, 'no_deposit');
+    // Entra también con email y contraseña, y la actualización del panel sigue abierta.
+    const again = await call('/api/login', { email: 'socio@ejemplo.com', password: 'clave-segura' });
+    assert.equal(again.profile.pending, 'not_registered');
+    now += 60_000;
+    const refresh = await call('/api/login', { uid: 'LBA000NADIE' }, { token: again.token });
+    assert.equal(refresh.ok, true);
+    assert.equal(refresh.profile.pending, 'not_registered');
+    // Cuando ya sale como socio, el panel se desbloquea solo.
+    USERS.LBA000NADIE = USERS.LBA000SOCIO;
+    try {
+      now += 60_000;
+      const member = await call('/api/login', { uid: 'LBA000NADIE' }, { token: refresh.token });
+      assert.equal(member.ok, true);
+      assert.equal(member.profile.pending, undefined);
+    } finally {
+      delete USERS.LBA000NADIE;
+    }
   });
 
   it('un email y un UID, una sola cuenta', async () => {

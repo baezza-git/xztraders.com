@@ -264,6 +264,28 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
   return { uid, result, refresh, demo: false };
 }
 
+// Cuenta con un UID que aún no sale como socio en el exchange (no registrado
+// con el enlace, o no directo): entra al panel con todo bloqueado y la tarea
+// de registrarse. Se vuelve a comprobar en cada actualización del panel.
+function pendingResult(exchange, code, now) {
+  return { ok: true, checkedAt: now, stats: { exchange, pending: code, deposit: { ok: false, amount: 0 }, deposited: false } };
+}
+
+// El UID guardado de una cuenta: socio o pendiente (errores del exchange, tal cual).
+async function accountCheck(env, account, ctx) {
+  const check = await checkUid(env, account.exchange, account.uid, ctx, { limits: false });
+  if (check.error || check.result.ok) return check;
+  return { ...check, result: pendingResult(account.exchange, check.result.code, ctx.now) };
+}
+
+// UID con el formato del exchange (sin preguntar al exchange): el de la cuenta.
+function uidFormat(env, exchange, raw) {
+  if (exchange === 'bingx') return parseBingxUid(raw);
+  if (isDemoUid(raw)) return env.DEMO_ACCOUNTS ? DEMO_UID : null;
+  const id = parseUid(raw);
+  return id ? id.openId || id.numOpenId : null;
+}
+
 // Token y panel de una sesión (con la cuenta, si la hay).
 function sessionResponse(env, now, { uid, result, demo, acc }) {
   const session = { uid, at: result.checkedAt, stats: result.stats, ...(demo ? { demo: true } : {}), ...(acc ? { acc } : {}) };
@@ -280,8 +302,10 @@ async function login(request, env, ctx) {
   const onlyRefresh = accountsEnabled(env) && !(exchange === 'lbank' && isDemoUid(payload?.uid));
   const check = await checkUid(env, exchange, payload?.uid, ctx, { previous, onlyRefresh, askPassword: true, password: payload?.password });
   if (check.error) return check.error;
+  const acc = check.refresh ? previous?.acc : undefined;
+  if (!check.result.ok && acc) return sessionResponse(env, ctx.now, { ...check, result: pendingResult(exchange, check.result.code, ctx.now), acc });
   if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
-  return sessionResponse(env, ctx.now, { ...check, acc: previous?.uid === check.uid ? previous.acc : undefined });
+  return sessionResponse(env, ctx.now, { ...check, acc });
 }
 
 // ───────────────────────── Cuentas de socio (src/cuentas.js)
@@ -330,17 +354,16 @@ function register(request, env, ctx) {
     const problem = passwordProblem(body?.password);
     if (problem) return json({ ok: false, code: problem }, 400);
     const exchange = body?.exchange === 'bingx' ? 'bingx' : 'lbank';
-    if (exchange === 'lbank' && isDemoUid(body?.uid) && !env.DEMO_ACCOUNTS) return json({ ok: false, code: 'invalid_uid' }, 400);
+    if (exchange === 'bingx' && !hasBingx(env)) return json({ ok: false, code: 'bingx_pending' }, 200);
+    // Solo el formato: que sea socio se comprueba ya dentro, en el panel.
+    const uid = uidFormat(env, exchange, body?.uid);
+    if (!uid) return json({ ok: false, code: 'invalid_uid' }, 400);
 
     const existing = await c.accounts.byEmail(email);
     if (existing?.verified) return json({ ok: false, code: 'email_taken' }, 409);
-    // El UID tiene que ser de un socio (registrado con el enlace de XZ TRADERS).
-    const check = await checkUid(env, exchange, body?.uid, c, { ipCounted: true });
-    if (check.error) return check.error;
-    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
-    if (await c.accounts.verifiedByUid(exchange, check.uid)) return json({ ok: false, code: 'uid_taken' }, 409);
+    if (await c.accounts.verifiedByUid(exchange, uid)) return json({ ok: false, code: 'uid_taken' }, 409);
 
-    const row = { email, pass_hash: await hashPassword(body.password), exchange, uid: check.uid };
+    const row = { email, pass_hash: await hashPassword(body.password), exchange, uid };
     // Sin confirmar todavía: se puede volver a registrar (otra contraseña u otro UID).
     let account = existing ? await c.accounts.update(existing.id, row) : await c.accounts.insert(row);
     if (!account) return json({ ok: false, code: 'email_taken' }, 409);
@@ -361,9 +384,8 @@ function verify(request, env, ctx) {
     if (await c.accounts.verifiedByUid(account.exchange, account.uid)) return json({ ok: false, code: 'uid_taken' }, 409);
     const done = await c.accounts.update(account.id, { verified: true, verified_at: iso(c.now), verify_hash: null, verify_exp: null, mail_at: null, last_login: iso(c.now) });
     if (!done) return json({ ok: false, code: 'uid_taken' }, 409);
-    const check = await checkUid(env, account.exchange, account.uid, c, { limits: false });
+    const check = await accountCheck(env, account, c);
     if (check.error) return check.error;
-    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
     return sessionResponse(env, c.now, { ...check, acc: account.id });
   });
 }
@@ -378,9 +400,8 @@ function accountLogin(env, body, ctx) {
     const good = account ? await checkPassword(body?.password, account.pass_hash) : await dummyCheck(body?.password);
     if (!account || !good) return json({ ok: false, code: 'bad_credentials' }, 401);
     if (!account.verified) return json({ ok: false, code: 'not_verified' }, 403);
-    const check = await checkUid(env, account.exchange, account.uid, c, { limits: false });
+    const check = await accountCheck(env, account, c);
     if (check.error) return check.error;
-    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
     await c.accounts.update(account.id, { last_login: iso(c.now) });
     return sessionResponse(env, c.now, { ...check, acc: account.id });
   });
@@ -429,9 +450,8 @@ function resetPassword(request, env, ctx) {
     const account = await c.accounts.byResetHash(tokenHash(body.token));
     if (!account || expired(account.reset_exp, c.now)) return json({ ok: false, code: 'token_invalid' }, 400);
     await c.accounts.update(account.id, { pass_hash: await hashPassword(body.password), reset_hash: null, reset_exp: null, last_login: iso(c.now) });
-    const check = await checkUid(env, account.exchange, account.uid, c, { limits: false });
+    const check = await accountCheck(env, account, c);
     if (check.error) return check.error;
-    if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
     return sessionResponse(env, c.now, { ...check, acc: account.id });
   });
 }
