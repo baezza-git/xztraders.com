@@ -568,7 +568,7 @@ function buildSide(page) {
   tile.append(mark);
   // Marca de agua para los streams: «xztraders.com» en el sitio del logo.
   const name = el('span', 'side__name side__name--site', 'xztraders.com');
-  name.append(el('small', '', 'Área de socios'));
+  name.append(el('small', '', 'Trading Profesional'));
   brand.append(tile, name);
 
   const nav = el('nav', 'side__nav');
