@@ -5,7 +5,7 @@ import { NEWS_URL, TRANSLATE_URL, parseNews } from '../src/noticias.js';
 import { handleApi, resetState } from '../src/handler.js';
 import { createSession } from '../src/session.js';
 
-// Respuesta real del feed «Crypto» de Watcher Guru (27 nov 2026), recortada.
+// Respuesta real del feed «Crypto» de Watcher Guru (23 dic 2026, /client-api/news/stories), recortada.
 const FEED = JSON.parse(readFileSync(new URL('./fixtures/watcherguru-cripto.json', import.meta.url), 'utf8'));
 
 describe('noticias de Watcher Guru', () => {
@@ -35,6 +35,17 @@ describe('noticias de Watcher Guru', () => {
     assert.deepEqual(n, { id: '1', time: Date.parse('2026-11-27T10:00:00Z'), headline: 'Bitcoin sube', url: null, source: 'Reuters', more: 0, markets: [{ market: 'crypto', direction: 'bullish', impact: 'high' }], tickers: [{ symbol: 'BTC', direction: 'bullish' }] });
     assert.throws(() => parseNews({}), /sin noticias/);
   });
+
+  it('entiende el formato nuevo: «reports» con la fuente dentro', () => {
+    const [n] = parseNews({
+      items: [{ id: 'a1', leadId: 'a1', time: '2026-12-23T10:00:00Z', headline: 'BTC sube', reportCount: 3, reports: [{ id: 'a1', source: { code: 'reuters', name: 'Reuters' }, url: 'https://reuters.com/x' }], markets: [], tickers: [] }],
+    });
+    assert.equal(n.source, 'Reuters');
+    assert.equal(n.url, 'https://reuters.com/x');
+    assert.equal(n.more, 2);
+    const [x] = parseNews({ items: [{ id: 'b', time: '2026-12-23T10:00:00Z', headline: 'Desde X', reports: [{ id: 'b', source: { code: 'aljazeera', name: 'Al Jazeera' }, statement: { source: 'x', author: '@AJEnglish' }, url: 'https://x.com/AJEnglish/status/1' }] }] });
+    assert.equal(x.source, '@AJEnglish');
+  });
 });
 
 describe('/api/mercado/noticias', () => {
@@ -54,9 +65,10 @@ describe('/api/mercado/noticias', () => {
   };
   const wg = async (url, init) => {
     if (url === TRANSLATE_URL) return translator(init);
-    assert.equal(url, NEWS_URL);
-    assert.equal(init.method, 'QUERY');
-    calls.push(JSON.parse(init.body));
+    const u = new URL(url);
+    assert.equal(`${u.origin}${u.pathname}`, NEWS_URL);
+    assert.equal(init.method, undefined); // GET
+    calls.push(u.searchParams.get('feed'));
     if (fail) return new Response('no', { status: 502 });
     return Response.json(FEED);
   };
@@ -82,7 +94,7 @@ describe('/api/mercado/noticias', () => {
     assert.equal(body.ok, true);
     assert.equal(body.noticias.feed, 'cripto');
     assert.equal(body.noticias.items.length, FEED.items.length);
-    assert.deepEqual(calls[0].feed.weights, { crypto: 3.5 });
+    assert.equal(calls[0], 'crypto');
     // Titulares en español, con el original en «en».
     const [first] = body.noticias.items;
     assert.equal(first.headline, `ES: ${first.en}`);
