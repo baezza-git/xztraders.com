@@ -56,7 +56,9 @@ describe('medición de frescura', () => {
     assert.equal(a.opsVol, 640.5);
     assert.equal(a.opsUltima, NOW - 300_000);
     assert.equal(a.opsInsertada, NOW - 290_000);
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 12);
+    assert.equal(a.ayerVol, 640.5);
+    assert.equal(a.ayerOps, 2);
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 16);
   });
 
   it('LBANK: entre pasadas completas, solo saldo y volumen', async () => {

@@ -135,6 +135,11 @@ export async function runFrescura({ env, now = Date.now(), tournamentStore, acco
         d.opsInsertada = secs('inserttime');
         d.tOps = clock();
         if (deep) {
+          // Control: las mismas consultas para ayer, que ya cerró.
+          const ayer = { ...id, userType: 'SELF', startTime: today - DAY_MS, endTime: today - 1 };
+          d.ayerVol = round(num((await get('/affiliate-api/v2/future/tradeTotalNew', ayer))?.turnover));
+          const pAyer = await get('/affiliate-api/v2/future/tradePageNew', { ...ayer, pageSize: 100, pageNo: 1 });
+          d.ayerOps = Array.isArray(pAyer?.resultList) ? pAyer.resultList.length : null;
           d.totalDep = round(num((await get('/affiliate-api/v2/money/net/deposit/total', id))?.totalDeposit));
           const list = await get('/affiliate-api/v2/money/detail/list', { ...id, userType: 'SELF', subInOutType: 'IN_DEPOSIT', startTime: now - 7 * DAY_MS, endTime: now, start: 0, pageSize: 100 });
           const deps = Array.isArray(list) ? list : [];
