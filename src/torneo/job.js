@@ -2,8 +2,8 @@
    Torneo semanal: actualización diaria y cierre de cada semana, dentro de la
    API de socios (antes eran tareas programadas del repositorio torneos-lbank).
 
-   Lo lanza cada hora netlify/functions/torneo-cron.mjs (y el botón de la página
-   de administración) a través de netlify/functions/torneo-job.mjs, que puede
+   Ya no corre solo (se quitó torneo-cron.mjs: no hay torneo). Solo lo lanza el
+   botón de la página de administración, a través de netlify/functions/torneo-job.mjs, que puede
    tardar hasta 15 minutos: LBANK deja 5 consultas cada 10 s y hay una por
    invitado. Cada vez decide qué toca:
    - Actualizar (provisional): una vez al día, cuando LBANK ya ha publicado el

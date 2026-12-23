@@ -1,5 +1,5 @@
 // Torneo semanal: actualiza o cierra semanas con los datos de LBANK (src/torneo/job.js).
-// Función de fondo (hasta 15 minutos): la lanzan torneo-cron.mjs cada hora y los
+// Función de fondo (hasta 15 minutos): ya no corre sola (no hay torneo); la lanzan los
 // botones de la página de administración, con la clave de jobKey (no es pública).
 import { timingSafeEqual } from 'node:crypto';
 import { tournamentStore } from '../../src/blobs.js';

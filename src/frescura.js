@@ -19,8 +19,7 @@
 
    Solo lee (nada se cambia en el exchange). Los socios van anónimos: una
    huella corta del UID con SESSION_SECRET, nunca el UID ni el email.
-   No corre de :05 a :14 (el torneo usa entonces el cupo de LBANK) y se para
-   sola en FRESCURA_HASTA.
+   Se para sola en FRESCURA_HASTA.
    ========================================================================== */
 
 import { createHmac } from 'node:crypto';
@@ -68,17 +67,12 @@ function dayMap(rows, dateKey, amountKey) {
 }
 
 export const isDeepRun = (now) => Math.floor(now / 60_000) % DEEP_EVERY_MIN < 2;
-export const torneoWindow = (now) => {
-  const m = new Date(now).getUTCMinutes();
-  return m >= 5 && m < 15;
-};
 
 /**
  * Devuelve { rows: [{ at, exchange, u, datos }], resumen } o { skipped }.
  */
 export async function runFrescura({ env, now = Date.now(), tournamentStore, accounts = null, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clock = () => Date.now() }) {
   if (now >= FRESCURA_HASTA) return { skipped: 'terminada' };
-  if (torneoWindow(now)) return { skipped: 'torneo' };
   const deep = isDeepRun(now);
   const today = dayStart(now);
   const from = today - 2 * DAY_MS;

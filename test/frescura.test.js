@@ -79,9 +79,8 @@ describe('medición de frescura', () => {
     for (const secret of ['LBA1234567', 'lba1234567', '998877', '777001', '777002', 'a@b.c', 'MASTER']) assert.ok(!text.includes(secret), secret);
   });
 
-  it('no corre en el rato del torneo y se para sola', async () => {
+  it('se para sola', async () => {
     const calls = [];
-    assert.equal((await run({ now: NOW + 7 * 60_000, fetchImpl: fakeFetch(calls) })).skipped, 'torneo');
     assert.equal((await run({ now: FRESCURA_HASTA, fetchImpl: fakeFetch(calls) })).skipped, 'terminada');
     assert.equal(calls.length, 0);
   });

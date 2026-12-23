@@ -24,7 +24,6 @@ Las horas de Netlify van en UTC. En Madrid son +1 h en invierno y +2 h en verano
 | 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario») |
 | 17:07 | **Revisión de socios y emails automáticos** (1.ª pasada) | `correos-cron.mjs` → `correos-job.mjs` → `src/correos.js` | Revisa con el exchange cada cuenta confirmada, apunta su fase y manda el email que le toque |
 | 18:07 | **Revisión de socios** (2.ª pasada) | Los mismos | Solo revisa las cuentas que no dio tiempo a ver en la primera |
-| Cada hora, minuto 7 | **Torneo semanal** | `torneo-cron.mjs` → `torneo-job.mjs` | Actualiza el torneo con los datos de LBANK (ver README, «Torneo semanal») |
 | Siempre | **Contadores** | `src/estadisticas.js` | Cada visita, registro, entrada, email y error suma en la tabla `estadisticas` |
 
 Fuera de horario, todo lo demás pasa cuando alguien usa la web: entrar, registrarse, el panel que se actualiza cada 15 minutos (3 minutos si el UID está pendiente), etc.
@@ -146,7 +145,7 @@ Lista completa en el README («Variables de entorno»). Las de estas tareas:
 
 ## Medición temporal: cada cuánto actualizan LBANK y BingX (hasta el 28-12-2026)
 
-Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depósito y el saldo, ni cuánto tarda una operación en verse, así que se mide. `netlify/functions/frescura-cron.mjs` lanza cada 2 minutos (salvo de :05 a :14, cuando el torneo usa el cupo de LBANK) `frescura-job.mjs`, que guarda lo que ve en la tabla `public.frescura` de Supabase (`supabase/frescura.sql`), una fila por socio y pasada:
+Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depósito y el saldo, ni cuánto tarda una operación en verse, así que se mide. `netlify/functions/frescura-cron.mjs` lanza cada 2 minutos `frescura-job.mjs`, que guarda lo que ve en la tabla `public.frescura` de Supabase (`supabase/frescura.sql`), una fila por socio y pasada:
 
 - **LBANK** (los 5 primeros del ranking del mes y las cuentas de socio verificadas, como mucho 7): `saldo`, `info` (las señales de `user/info`), `vol` y `com` (volumen de futuros y comisión de anteayer, ayer y hoy, días en UTC+8), `tInfo` y `tVol` (hora exacta de cada consulta). Cada 12 minutos, también `totalDep`, `dep7`, `dep7Suma` y `dep7Ultimo` (hora del último depósito de los últimos 7 días).
 - **BingX** (si tiene claves): `u = 'todos'` con el volumen por día de todos los invitados, y los 5 que más operan con `vol`, `saldo`, `info` y, cada 12 minutos, los depósitos.
