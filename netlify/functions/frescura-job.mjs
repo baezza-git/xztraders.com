@@ -1,9 +1,9 @@
 // Medición temporal (src/frescura.js): función de fondo que lanza frescura-cron.mjs
-// con la clave de frescuraKey (no es pública). Deja una línea {"evento":"frescura"}.
+// con la clave de frescuraKey (no es pública). Guarda las filas en public.frescura (Supabase).
 import { timingSafeEqual } from 'node:crypto';
-import { blobStore, tournamentStore } from '../../src/blobs.js';
+import { tournamentStore } from '../../src/blobs.js';
 import { supabaseAccounts } from '../../src/cuentas.js';
-import { frescuraKey, runFrescura } from '../../src/frescura.js';
+import { frescuraKey, runFrescura, saveRows } from '../../src/frescura.js';
 import { log } from '../../src/log.js';
 
 export default async (request) => {
@@ -15,10 +15,11 @@ export default async (request) => {
     const result = await runFrescura({
       env,
       tournamentStore: tournamentStore(),
-      limitStore: blobStore('socios-limites', { consistency: 'strong' }),
       accounts: env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseAccounts(env) : null,
     });
-    log('info', 'frescura', result);
+    if (result.skipped) return;
+    await saveRows(env, result.rows);
+    log(result.resumen.errores.length ? 'aviso' : 'info', 'frescura', result.resumen);
   } catch (err) {
     log('error', 'frescura_fallo', { error: err.message });
   }

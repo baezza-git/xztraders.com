@@ -146,9 +146,10 @@ Lista completa en el README («Variables de entorno»). Las de estas tareas:
 
 ## Medición temporal: cada cuánto actualizan LBANK y BingX (hasta el 28-12-2026)
 
-Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depósito y el saldo, así que se mide. `netlify/functions/frescura-cron.mjs` (a los 22, 37 y 52 de cada hora, fuera del rato del torneo) lanza `frescura-job.mjs`, que pregunta por los 6 primeros del ranking del mes de LBANK y por hasta 4 cuentas verificadas de BingX, y deja en Netlify (Logs → Functions → `frescura-job`) una línea `{"evento":"frescura", …}`:
+Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depósito y el saldo, ni cuánto tarda una operación en verse, así que se mide. `netlify/functions/frescura-cron.mjs` lanza cada 2 minutos (salvo de :05 a :14, cuando el torneo usa el cupo de LBANK) `frescura-job.mjs`, que guarda lo que ve en la tabla `public.frescura` de Supabase (`supabase/frescura.sql`), una fila por socio y pasada:
 
-- `vol` / `com`: volumen de futuros y comisión de anteayer, ayer y hoy (días de LBANK, UTC+8).
-- `saldo`, `depositoHoy`, `totalDep`, `dep7` y `dep7Ultimo` (hora del último depósito de los últimos 7 días).
+- **LBANK** (los 5 primeros del ranking del mes y las cuentas de socio verificadas, como mucho 7): `saldo`, `info` (las señales de `user/info`), `vol` y `com` (volumen de futuros y comisión de anteayer, ayer y hoy, días en UTC+8), `tInfo` y `tVol` (hora exacta de cada consulta). Cada 12 minutos, también `totalDep`, `dep7`, `dep7Suma` y `dep7Ultimo` (hora del último depósito de los últimos 7 días).
+- **BingX** (si tiene claves): `u = 'todos'` con el volumen por día de todos los invitados, y los 5 que más operan con `vol`, `saldo`, `info` y, cada 12 minutos, los depósitos.
+- `exchange = 'meta'`: un resumen de cada pasada (y sus errores).
 
-Los socios van anónimos (`u`, huella del UID con `SESSION_SECRET`). Solo lee y cuenta en el cupo de LBANK de la API (`checkLbankBudget`): si está lleno, espera. Se para sola el 28-12-2026 (`FRESCURA_HASTA` en `src/frescura.js`); después se pueden borrar los dos archivos de `netlify/functions/` y `src/frescura.js`.
+Los socios van anónimos (`u`, huella del UID con `SESSION_SECRET`). Solo lee. Se para sola el 28-12-2026 (`FRESCURA_HASTA` en `src/frescura.js`). Después: borrar `src/frescura.js`, `test/frescura.test.js`, los dos `netlify/functions/frescura-*.mjs` y la tabla (`drop table public.frescura;`).
