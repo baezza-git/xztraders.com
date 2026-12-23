@@ -31,3 +31,5 @@ create index if not exists socios_reset_hash on public.socios (reset_hash) where
 
 alter table public.socios enable row level security;
 revoke all on public.socios from anon, authenticated;
+-- Los proyectos nuevos no dan permisos a service_role en las tablas nuevas.
+grant select, insert, update on public.socios to service_role;
