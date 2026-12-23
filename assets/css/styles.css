@@ -14898,3 +14898,132 @@ body[data-page="panel"] .page-head + section {
     padding: 8px 10px;
   }
 }
+
+/* ==========================================================================
+   Portada con textos de venta: subtítulo del hero y sección «El problema»
+   (operar solo sale caro → qué cambia con XZ TRADERS).
+   ========================================================================== */
+.hero__sub {
+  margin-top: 14px;
+  color: var(--text);
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.hero--sales .hero__copy .hero__lead {
+  margin-top: 14px;
+}
+
+@media (max-width: 1020px) {
+  .hero__copy > .hero__sub {
+    order: 3;
+  }
+}
+
+.lp-pain {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-pain__item {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 24px 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #121217, #0b0b0f);
+}
+
+.lp-pain__bad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.lp-pain__bad::before {
+  content: "✕";
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(240, 99, 99, 0.14);
+  color: #ff7a7a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lp-pain__why {
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.lp-pain__good {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.lp-pain__good svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--up);
+}
+
+.lp-pain__close {
+  max-width: 52ch;
+  margin: 36px auto 0;
+  color: var(--text-2);
+  font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+  line-height: 1.55;
+  text-align: center;
+}
+
+.lp-pain__close strong {
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  .lp-pain {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .lp-pain__item {
+    padding: 20px 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero__sub {
+    margin-top: 10px;
+    font-size: 1.12rem;
+  }
+}
+
+/* «Deja de operar solo.» en dos líneas en escritorio */
+@media (min-width: 1021px) {
+  .hero--sales .hero__copy .hero__title {
+    font-size: clamp(3rem, 4.9vw, 4.4rem);
+  }
+}
