@@ -162,6 +162,7 @@
               <span class="cbcard__side">
                 <small>Este mes</small>
                 <strong data-cbc-month>—</strong>
+                <span class="cbcard__vol" data-cbc-vol></span>
                 <span class="cbcard__more">Ver mi cashback <svg aria-hidden="true"><use href="#i-arrow" /></svg></span>
               </span>
             </a>
@@ -213,6 +214,32 @@
                 <p class="kpi__value" data-kpi-days>—</p>
                 <p class="kpi__note" data-kpi-days-note>Este mes</p>
               </article>
+            </div>
+
+            <!-- Análisis de su trading con el volumen de cada día (src/analysis.js; main.js, renderAnalysis) -->
+            <div class="ana" data-ana hidden>
+              <header class="ana__head">
+                <div>
+                  <p class="eyebrow">Análisis · últimos 30 días</p>
+                  <h2 class="dash-title">Tu trading, en datos</h2>
+                </div>
+                <p class="ana__src">Con tus datos de LBANK</p>
+              </header>
+              <div class="ana__grid">
+                <article class="pcard ana__card">
+                  <header class="pcard__head"><div><h3 class="pcard__title">Cómo operas</h3><p class="pcard__sub">Tu actividad y tu volumen</p></div></header>
+                  <ul class="ana__metrics" data-ana-metrics></ul>
+                  <div class="ana__dow">
+                    <p class="ana__dow-title">Cuándo operas <span data-ana-dow-best></span></p>
+                    <div class="ana__dow-bars" data-ana-dow></div>
+                  </div>
+                </article>
+                <article class="pcard ana__card ana__card--tips">
+                  <header class="pcard__head"><div><h3 class="pcard__title">Cómo mejorar</h3><p class="pcard__sub">Según tus últimos 30 días</p></div></header>
+                  <ol class="ana__tips" data-ana-tips></ol>
+                </article>
+                <article class="pcard ana__card ana__card--win" data-ana-win></article>
+              </div>
             </div>
 
             <div class="stats__row">
