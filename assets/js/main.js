@@ -2380,7 +2380,9 @@ function renderIndicatorsPage(profile) {
       ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} y haz tu primera operación de futuros para desbloquear todos los indicadores.`
       : list.some((b) => b.needsTrade)
       ? `Haz tu primera operación de futuros en ${EXCHANGE_NAME} y se desbloquean los ${list.length} indicadores.`
-      : '¡Tienes todos los indicadores de XZ TRADERS!'
+      : mine.length === list.length
+      ? '¡Tienes todos los indicadores de XZ TRADERS!'
+      : 'Estamos activando el resto de tus indicadores: aparecerán aquí muy pronto.'
   );
   document.querySelector('[data-in-list]').replaceChildren(...list.map(indicatorCard));
 }
