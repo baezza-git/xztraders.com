@@ -63,8 +63,60 @@ const session = {
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch {}
+    dataCache.clear();
   },
 };
+
+/*
+ * Navegación instantánea en el área de socios: copias de los datos en este
+ * navegador (sessionStorage, se borran al cerrar la pestaña o al salir).
+ * - El panel (/api/me) sale del token, así que se guarda junto a él: con el
+ *   mismo token, las páginas lo pintan al momento sin esperar a la API.
+ * - Los datos de mercado (noticias, ciclo, miedo, ballenas, academia) se
+ *   guardan unos minutos (apiJson).
+ */
+const CACHE_PREFIX = 'xzc:';
+const dataCache = {
+  get(key, maxAgeMs) {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(CACHE_PREFIX + key));
+      if (v && Date.now() - v.at < maxAgeMs) return v;
+    } catch {}
+    return null;
+  },
+  set(key, value) {
+    try {
+      sessionStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ ...value, at: Date.now() }));
+    } catch {}
+  },
+  clear() {
+    try {
+      Object.keys(sessionStorage).filter((k) => k.startsWith(CACHE_PREFIX)).forEach((k) => sessionStorage.removeItem(k));
+    } catch {}
+  },
+};
+
+const PROFILE_MAX_AGE = 12 * 3_600_000; // lo que dura la sesión
+function cachedProfile() {
+  const token = session.get();
+  const v = token && dataCache.get('me', PROFILE_MAX_AGE);
+  return v && v.token === token ? v.profile : null;
+}
+// Guarda el token y, si viene, el panel que va con él.
+function saveSession(token, profile) {
+  session.set(token);
+  if (profile) dataCache.set('me', { token, profile });
+}
+
+// GET a la API de socios con copia de unos minutos (solo respuestas ok).
+async function apiJson(url, maxAgeMs) {
+  const hit = maxAgeMs && dataCache.get(`api:${url}`, maxAgeMs);
+  if (hit) return hit.body;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${session.get()}` } });
+  const body = await res.json();
+  if (maxAgeMs && body?.ok) dataCache.set(`api:${url}`, { body });
+  return body;
+}
 
 /*
  * MENSAJES AL ENTRAR
@@ -1312,7 +1364,7 @@ function initLogin() {
     if (on) result.replaceChildren();
   };
   const enter = (data) => {
-    session.set(data.token);
+    saveSession(data.token, data.profile);
     window.location.assign(PANEL_URL);
   };
   const SIMPLE = ['email_invalid', 'password_short', 'password_long', 'bad_credentials', 'invalid_uid', 'email_taken', 'rate_limited', 'too_many_uids'];
@@ -1815,7 +1867,7 @@ function renderTasks(profile) {
 let uidNotice = null; // { kind: 'warn' | 'ok', title, text }
 
 function renewPanel(data) {
-  session.set(data.token);
+  saveSession(data.token, data.profile);
   renderDashboard(data.profile);
   keepFresh(data.profile, renderDashboard);
 }
@@ -1939,7 +1991,7 @@ function uidFixer(profile) {
       uidNotice = data.profile.pending ? notPartnerNotice(data.profile) : null;
       // Otro exchange: la página se vuelve a cargar con los enlaces de ese exchange.
       if (select.value !== exchange) {
-        session.set(data.token);
+        saveSession(data.token, data.profile);
         window.location.reload();
         return;
       }
@@ -2260,9 +2312,14 @@ function dropSession() {
 async function fetchProfile() {
   const token = session.get();
   if (!token) return null;
+  const cached = cachedProfile();
+  if (cached) return cached;
   const response = await fetch(API.me, { headers: { Authorization: `Bearer ${token}` } });
   const data = await response.json();
-  if (data?.ok && data.profile) return data.profile;
+  if (data?.ok && data.profile) {
+    dataCache.set('me', { token, profile: data.profile });
+    return data.profile;
+  }
   dropSession();
   return null;
 }
@@ -2770,7 +2827,7 @@ function keepFresh(profile, render, tries = 0) {
       keepFresh(profile, render, tries + 1);
       return;
     }
-    session.set(data.token);
+    saveSession(data.token, data.profile);
     render(data.profile);
     keepFresh(data.profile, render, tries + 1);
   };
@@ -3674,11 +3731,18 @@ function initDashboard() {
   if (!token) return goHome();
 
   const loading = document.querySelector('[data-dash-loading]');
+  const cached = cachedProfile();
+  if (cached) {
+    renderDashboard(cached);
+    keepFresh(cached, renderDashboard);
+    return;
+  }
 
   fetch(API.me, { headers: { Authorization: `Bearer ${token}` } })
     .then((r) => r.json())
     .then((data) => {
       if (data?.ok && data.profile) {
+        dataCache.set('me', { token, profile: data.profile });
         renderDashboard(data.profile);
         keepFresh(data.profile, renderDashboard);
       } else {
@@ -3821,8 +3885,7 @@ async function initAcademia() {
   if (!msg || !session.get()) return;
   let modules;
   try {
-    const res = await fetch(API.academia, { headers: { Authorization: `Bearer ${session.get()}` } });
-    const body = await res.json();
+    const body = await apiJson(API.academia, 30 * 60_000);
     if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     modules = body.modulos;
@@ -4620,8 +4683,7 @@ function initNews() {
     busy = true;
     const asked = feed;
     try {
-      const res = await fetch(`${API.noticias}?feed=${encodeURIComponent(asked)}`, { headers: { Authorization: `Bearer ${session.get()}` } });
-      const body = await res.json();
+      const body = await apiJson(`${API.noticias}?feed=${encodeURIComponent(asked)}`, seen ? 0 : 2 * 60_000);
       if (body.code === 'no_session') return logout(true);
       if (!body.ok) throw new Error(body.code);
       if (asked !== feed) return;
@@ -4677,6 +4739,20 @@ function initNews() {
 /* Estrategia + Indicador Japonés (/socios/estrategia/): el vídeo de YouTube
    sale del atributo data-strat-video de la página (el ID del vídeo). Vacío,
    se queda el aviso de «Vídeo en preparación». */
+// Navegación instantánea: con la sesión abierta, el navegador prepara por
+// detrás la sección a la que vas (al pasar el ratón o tocar el enlace) y
+// descarga ya las demás. Solo Chrome y Edge; el resto lo ignora. La CSP de las
+// páginas de socio lleva la huella de PRERENDER_RULES para permitirlo.
+// Tal cual: su huella (sha256) está en la CSP de las páginas de socio (test/api.test.js).
+const PRERENDER_RULES = '{"prerender":[{"source":"document","where":{"and":[{"href_matches":"/socios/*"},{"not":{"href_matches":"/socios/admin/*"}},{"not":{"selector_matches":"[target=_blank]"}}]},"eagerness":"moderate"}],"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/socios/*"},{"not":{"href_matches":"/socios/admin/*"}},{"not":{"selector_matches":"[target=_blank]"}}]},"eagerness":"eager"}]}';
+function initPrerender() {
+  if (!session.get() || !MEMBER_PAGES.includes(PAGE) || !HTMLScriptElement.supports?.('speculationrules')) return;
+  const rules = el('script');
+  rules.type = 'speculationrules';
+  rules.textContent = PRERENDER_RULES;
+  document.head.append(rules);
+}
+
 // Cuenta master (sesión con master: la del dueño): los enlaces de los
 // indicadores escritos en la página (como «Añadir a TradingView») no se ven,
 // para poder enseñar la pantalla.
@@ -5087,8 +5163,7 @@ async function initCycle() {
   if (!msg || !session.get()) return;
   let c;
   try {
-    const res = await fetch(API.ciclo, { headers: { Authorization: `Bearer ${session.get()}` } });
-    const body = await res.json();
+    const body = await apiJson(API.ciclo, 10 * 60_000);
     if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     c = body.ciclo;
@@ -5244,8 +5319,7 @@ async function initFear() {
   if (!msg || !session.get()) return;
   let m;
   try {
-    const res = await fetch(API.miedo, { headers: { Authorization: `Bearer ${session.get()}` } });
-    const body = await res.json();
+    const body = await apiJson(API.miedo, 10 * 60_000);
     if (body.code === 'no_session') return logout(true);
     if (!body.ok) throw new Error(body.code);
     m = body.miedo;
@@ -6305,8 +6379,7 @@ async function whTopTraders() {
     return d;
   };
   try {
-    const res = await fetch(API.ballenas, { headers: { Authorization: `Bearer ${session.get()}` } });
-    const body = await res.json();
+    const body = await apiJson(API.ballenas, 2 * 60_000);
     if (!body.ok) throw new Error(body.code);
     const { posiciones, cuentas } = body.topTraders;
     box.replaceChildren(card('Top traders OKX · por dinero', posiciones, 'Cuánto capital tienen en largos'), card('Top traders OKX · por cuentas', cuentas, 'Cuántos de ellos están largos'));
@@ -6840,5 +6913,6 @@ else {
   if (PAGE === 'ballenas' && !GATED) initWhales();
 }
 hideMasterLinks();
+initPrerender();
 initYear();
 initVipDate();

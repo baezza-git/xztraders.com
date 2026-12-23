@@ -15891,3 +15891,28 @@ body[data-page="panel"] .page-head + section {
   font-size: 13.5px;
   color: #ff8a8a;
 }
+
+/* Navegación instantánea: al cambiar de página, fundido corto en vez del
+   parpadeo (Chrome, Edge y Safari 18.2+). El menú lateral, la barra de arriba
+   y la de abajo se quedan quietos. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.16s;
+}
+.side {
+  view-transition-name: xz-side;
+}
+.nav {
+  view-transition-name: xz-nav;
+}
+.tabbar {
+  view-transition-name: xz-tabbar;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}

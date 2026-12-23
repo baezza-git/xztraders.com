@@ -819,3 +819,23 @@ describe('cuenta de demostración (PACOMASTER)', () => {
     assert.ok(mp.benefits.every((b) => b.url === null));
   });
 });
+
+describe('navegación instantánea (precarga de las secciones)', () => {
+  it('la huella de PRERENDER_RULES está en la CSP de todas las páginas de socio', async () => {
+    const { createHash } = await import('node:crypto');
+    const { readdirSync, existsSync } = await import('node:fs');
+    const js = readFileSync(new URL('../assets/js/main.js', import.meta.url), 'utf8');
+    const rules = js.match(/const PRERENDER_RULES = '([^']+)';/)[1];
+    JSON.parse(rules); // JSON válido
+    const hash = `'sha256-${createHash('sha256').update(rules).digest('base64')}'`;
+    const dir = new URL('../socios/', import.meta.url);
+    const pages = ['index.html', ...readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${d.name}/index.html`)];
+    for (const page of pages) {
+      const file = new URL(page, dir);
+      if (!existsSync(file)) continue;
+      const html = readFileSync(file, 'utf8');
+      if (!html.includes("script-src 'self'")) continue; // páginas que solo redirigen
+      assert.ok(html.includes(hash), `falta la huella en socios/${page}`);
+    }
+  });
+});

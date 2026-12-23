@@ -279,3 +279,9 @@ Todo el torneo vive en Netlify (antes era el repositorio `torneos-lbank` con lba
 - **Administración**: `/socios/admin/` (no está en el menú, `noindex`) con la clave de `TORNEO_ADMIN_KEY`: estado y registro de la última ejecución, botones para actualizar o cerrar ya (con «Forzar»), ganadores de cada semana con el UID completo para pagar (y, desplegando, toda la clasificación con UID completos; las semanas que venían de la web antigua los recuperan de LBANK en la siguiente actualización, sin cambiar lo publicado) y las imágenes para redes (historia 1080 × 1920 y post 1080 × 1350, dibujadas en el navegador con las fuentes y el logo de `assets/torneo/`). API: `GET`/`POST /api/admin/torneo` con la cabecera `X-Admin-Key`; 5 claves mal en 15 minutos bloquean la IP un rato.
 
 Los UID van ocultos (`LBA***1538`) pero son únicos, así que la web busca la entrada que encaja con el UID completo del socio (`loadTournament` en `assets/js/main.js`).
+
+## Navegación instantánea en el área de socios
+
+- **Precarga** (Chrome y Edge): `initPrerender` en `main.js` añade unas reglas `speculationrules` (`PRERENDER_RULES`) que descargan ya las páginas de `/socios/` y preparan del todo la que vas a abrir al pasar el ratón o tocar el enlace. La CSP de cada página de socio lleva la huella sha256 de `PRERENDER_RULES`: si cambias las reglas, cambia también la huella (lo comprueba `test/api.test.js`).
+- **Transición suave** entre páginas (`@view-transition` en `styles.css`, Chrome, Edge y Safari 18.2+): el menú lateral y las barras se quedan quietos.
+- **Copias en el navegador** (`dataCache`, sessionStorage, se borran al salir): el panel de `/api/me` va con su token (`saveSession`, `cachedProfile`), así que Inicio y el resto de páginas lo pintan al momento; noticias, ciclo, miedo y codicia, ballenas y academia se guardan unos minutos (`apiJson`).
