@@ -15,7 +15,9 @@ Dos piezas:
 
 Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cuenta).
 
-**1. Nivel de socio.** Por el volumen **acumulado** desde el registro en LBANK: no baja nunca y da las ventajas.
+**1. Nivel de socio.** Por el volumen **acumulado** desde el registro en LBANK: no baja nunca. Da las ventajas de nivel (mentoría, Grupo Privado, WhatsApp, viaje).
+
+**Indicadores.** Los 8 indicadores de TradingView (`category: 'indicador'` en `BENEFITS`) son de todos los socios, de LBANK o BingX, con el depósito mínimo y su primera operación de futuros (volumen acumulado > 0), sea cual sea su nivel. Con el depósito y sin operar salen con `needsTrade`; sin el depósito, con `needsDeposit`.
 
 | Nivel       | Volumen acumulado (USDT)     | Desbloquea                             |
 | ----------- | ---------------------------- | -------------------------------------- |
@@ -34,7 +36,7 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 **Reto semanal «7 días operando».** Cada semana del torneo (lunes a domingo, hora de LBANK) es un reto nuevo desde la 2026-S47: lo completa quien opera los 7 días con al menos 20.000 USDT de volumen de futuros cada día, y el lunes, con el cierre del torneo, los 20 con más volumen esa semana cobran 10 USDT (`RETO`, `retoWeek` y `retoWinners` en `src/reto.js`). El progreso de cada socio (día a día: hecho, fallado o pendiente) va en `stats.reto` / `profile.reto` (la web de socios ya no lo enseña). Los ganadores de cada semana se guardan en Blobs (`v1/reto/<semana>`): `/socios/admin/` y «Pagos de la semana» los enseñan con los UID completos; `/api/torneo` con los UID ocultos.
 
-**BingX.** También se puede ser socio con BingX ([enlace de registro](https://bingxdao.com/partner/baezza/), `LINKS.bingx`): la portada tiene su sección y el acceso, un selector LBANK / BingX. Un socio de BingX (`stats.exchange = 'bingx'` en la sesión; `exchangeOf`, `EXCHANGES` en `src/tiers.js`) solo tiene las ventajas de la categoría «indicador» de su nivel, más el gráfico, el mapa y la academia; los premios en USDT, el torneo, el reto, el grupo VIP y el resto de ventajas salen bloqueados (`lbankOnly`, `profile.prizes = false`; en la web, `LBANK_ONLY_PAGES`, `pageLocked` y `[data-lbank-only]`), y los botones de operar y depositar van a BingX. El UID se comprueba con la API de agentes de BingX (`src/bingx.js`, claves `BINGX_API_KEY` y `BINGX_API_SECRET` en Netlify): `inviteRelationCheck` (invitado, invitación directa, saldo), el volumen de futuros día a día de `commissionDataList` (`swapTradingVolume`, tramos de 30 días, hasta un año atrás: el nivel de un socio de BingX cuenta su último año) y, si el saldo no llega a 100 USDT, los depósitos de USDT de `depositDetailList`. Sin esas claves, `/api/login` con `exchange: 'bingx'` responde `bingx_pending` («El acceso con BingX llega muy pronto»).
+**BingX.** También se puede ser socio con BingX ([enlace de registro](https://bingxdao.com/partner/baezza/), `LINKS.bingx`): la portada tiene su sección y el acceso, un selector LBANK / BingX. Un socio de BingX (`stats.exchange = 'bingx'` en la sesión; `exchangeOf`, `EXCHANGES` en `src/tiers.js`) tiene todos los indicadores (con depósito y primera operación), más el gráfico, el mapa y la academia; los premios en USDT, el torneo, el reto, el grupo VIP y el resto de ventajas salen bloqueados (`lbankOnly`, `profile.prizes = false`; en la web, `LBANK_ONLY_PAGES`, `pageLocked` y `[data-lbank-only]`), y los botones de operar y depositar van a BingX. El UID se comprueba con la API de agentes de BingX (`src/bingx.js`, claves `BINGX_API_KEY` y `BINGX_API_SECRET` en Netlify): `inviteRelationCheck` (invitado, invitación directa, saldo), el volumen de futuros día a día de `commissionDataList` (`swapTradingVolume`, tramos de 30 días, hasta un año atrás: el nivel de un socio de BingX cuenta su último año) y, si el saldo no llega a 100 USDT, los depósitos de USDT de `depositDetailList`. Sin esas claves, `/api/login` con `exchange: 'bingx'` responde `bingx_pending` («El acceso con BingX llega muy pronto»).
 
 **Grupo VIP y señales** (`/socios/notificaciones/`). Para entrar al grupo VIP y para recibir las señales son los mismos pasos en el bot [@xztraders_aibot](https://t.me/xztraders_aibot): copiar el UID (botón que lo copia entero; en pantalla sale oculto como en el resto de la web), abrir el bot y enviárselo. El alta la hace el bot; la web solo explica cómo. Todos los botones de «Grupo VIP» llevan aquí (`VIP_PAGE` en `main.js`). En el menú, una sola entrada en Comunidad; sin depósito, bloqueada. A los socios de BingX les avisa de que el grupo VIP es para socios de LBANK.
 
@@ -89,7 +91,7 @@ Ejemplo que se usa en toda la web: 100 USDT a 52x = posición de 5.200 USDT; al 
 Para cambiarlos:
 
 - Niveles, ventajas, objetivos y ejemplo: `src/tiers.js` (`TIERS`, `BENEFITS`, `MONTHLY_GOALS`, `EXAMPLE_TRADE`).
-- La portada (`index.html`) repite los niveles en "Niveles" y los premios (hitos del mes, torneo y reto, con `data-goal`, `data-tour-*` y `data-reto-*`), y Ventajas (`ventajas/index.html`) en la pista de niveles. Los tests fallan si los mínimos o los premios no coinciden con `src/tiers.js`, `src/torneo/config.js` y `src/reto.js`. Lo del panel sale de la API; los textos de la portada hay que cambiarlos a mano.
+- La portada (`index.html`) repite los niveles en "Niveles" y los premios (hitos del mes, torneo y reto, con `data-goal`, `data-tour-*` y `data-reto-*`). Los tests fallan si los mínimos o los premios no coinciden con `src/tiers.js`, `src/torneo/config.js` y `src/reto.js`. Lo del panel sale de la API; los textos de la portada hay que cambiarlos a mano.
 - Frase de cada nivel en el dashboard: `TIER_LEADS` en `assets/js/main.js`.
 - Medallas de cada nivel: símbolo `#medal` y degradados `metal-<nivel>` en el HTML; colores en `.medal--<nivel>` de `assets/css/styles.css`.
 - Iconos de cada ventaja en el panel: `PERK_ICONS` en `assets/js/main.js`.
@@ -99,7 +101,7 @@ Para cambiarlos:
 ```
 index.html                 Portada (pública) de venta: «Te pagamos por operar» y la estrategia exclusiva de scalping japonés (sección #estrategia, imagen assets/img/scalping-japones.webp: el indicador XZ Scalping sobre las velas reales de BTC de test/fixtures, una operación cerrada en TP). Lo primero, registrarse en LBANK con el enlace de XZ TRADERS (LINKS.lbank); cómo empezar en 3 pasos, premios (mes, torneo, reto), herramientas, niveles y FAQ. «Acceso socios» (arriba) y /#entrar abren el acceso con el UID en una ventana. Si el UID no está registrado, el aviso lleva a registrarse en LBANK
 socios/index.html          Inicio (/socios/): nivel y tarjeta de socio, tareas, tus herramientas y el grupo VIP (sin premios)
-socios/ventajas/index.html Ventajas (/socios/ventajas/): nivel de socio (pista de niveles), las desbloqueadas (con su enlace) y las que faltan por nivel, con el volumen y las operaciones que quedan (calculadora de margen y apalancamiento, la misma que Inicio)
+socios/ventajas/index.html Ya no existe: redirige a /socios/indicadores/ (enlaces antiguos)
 socios/premios/index.html  Redirección a /socios/ (la pestaña Premios se quitó del menú y los premios ya no salen en la web de socios)
 socios/admin/index.html    Administración del torneo (/socios/admin/): estado, pagos e imágenes para redes
 socios/torneos/index.html  Torneo (/socios/torneos/, privado): premios y cuenta atrás, tu puesto, clasificación completa por semanas con buscador, ganadores anteriores, tu historial y bases
@@ -108,7 +110,7 @@ recompensas/, indicadores/, como-funciona/, tarjeta/  Páginas antiguas: redirig
 assets/css/styles.css      Estilos de xztraders.com + "Área de socios" al final
 assets/js/main.js          Enlaces, formulario del UID, panel del socio y animaciones
 assets/js/session-redirect.js  Con la sesión abierta, la portada lleva directamente al panel
-assets/js/member-guard.js  Sin sesión, las páginas de socio (panel, ventajas, premios, torneos, beneficios) llevan a la portada
+assets/js/member-guard.js  Sin sesión, las páginas de socio (panel, indicadores, premios, torneos, beneficios) llevan a la portada
 assets/js/beams.js         Fondo animado del hero (three.js; si no hay WebGL se usa el fondo CSS)
 assets/img/, fonts/, vendor/three/   Igual que en xztraders.com
 CNAME                      Dominio de GitHub Pages (xztraders.com)

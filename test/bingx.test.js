@@ -83,13 +83,13 @@ describe('BingX', () => {
     assert.deepEqual((await checkBingxMember('6666666', cfg, fakeBingx(users), NOW)).stats.deposit, { ok: true, amount: 110 });
   });
 
-  it('/api/login con BingX: sesión de BingX, solo indicadores y sin premios', async () => {
+  it('/api/login con BingX: sesión de BingX, todos los indicadores y sin premios', async () => {
     const res = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '1111111', exchange: 'bingx' }) }), ENV, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
     const body = await res.json();
     assert.equal(body.ok, true);
     assert.equal(readSession(body.token, ENV.SESSION_SECRET, NOW).stats.exchange, 'bingx');
     assert.equal(body.profile.prizes, false);
-    assert.deepEqual(body.profile.benefits.filter((b) => b.unlocked).map((b) => b.id), ['indicador', 'bollinger', 'fibonacci', 'oscilador', 'soportes-resistencias']);
+    assert.deepEqual(body.profile.benefits.filter((b) => b.unlocked).map((b) => b.id), ['indicador', 'bollinger', 'fibonacci', 'oscilador', 'soportes-resistencias', 'volume-profile', 'mapa-liquidaciones', 'senales']);
     const no = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '2222222', exchange: 'bingx' }) }), ENV, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
     assert.equal((await no.json()).code, 'not_registered');
   });

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Páginas de socio (panel, ventajas, indicadores, premios, torneos, beneficios, tradingview, liquidaciones, academia y notificaciones: grupo VIP y señales): sin
+   Páginas de socio (panel, indicadores, premios, torneos, beneficios, tradingview, liquidaciones, academia y notificaciones: grupo VIP y señales): sin
    una sesión válida llevan a la portada para entrar con el UID. Va en el
    <head>, sin defer, para que no lleguen a verse.
    ========================================================================== */

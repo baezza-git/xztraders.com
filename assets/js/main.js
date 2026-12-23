@@ -432,7 +432,7 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // Menú del área de socios: pestañas en la barra de arriba (escritorio) y
 // barra fija abajo (móvil y tableta). Solo en las páginas de socio, que sin
 // sesión llevan a la portada (member-guard.js).
-// Menú de socio: Inicio, Ventajas, Logros y Bonos. En la barra del móvil,
+// Menú de socio: Inicio, Indicadores, Logros y Bonos. En la barra del móvil,
 // en el centro, el botón para operar en LBANK (en escritorio va arriba a la
 // derecha). El mismo nombre en escritorio y en móvil.
 // Torneo en el área de socios: false lo desactiva (sin pestaña, sin «Gana dinero
@@ -443,7 +443,6 @@ const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
   // Mi Estrategia: el tutorial de la estrategia (YouTube) y el Indicador Japonés.
   { page: 'estrategia', href: '/socios/estrategia/', label: 'Mi Estrategia', short: 'Estrategia', icon: 'i-target' },
-  { page: 'ventajas', href: '/socios/ventajas/', label: 'Ventajas', icon: 'i-shield' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
@@ -496,7 +495,7 @@ function fitMemberNav() {
 const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
   // Academia justo debajo de Mi Estrategia.
-  ['General', ['panel', 'estrategia', 'academia']],
+  ['General', ['panel', 'estrategia', 'academia', 'indicadores']],
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
   ...(TOURNAMENT_ON
     ? [
@@ -504,7 +503,6 @@ const SIDE_GROUPS = [
         ['Tu progreso', ['ranking', 'logros']],
       ]
     : [['Ganar', ['ranking', 'logros', 'beneficios']]]),
-  ['Tu nivel', ['ventajas', 'indicadores']],
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['reto10k']],
@@ -512,7 +510,6 @@ const SIDE_GROUPS = [
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
   estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
-  ventajas: ['Ventajas', 'Lo que ya tienes y lo que desbloqueas con tu nivel'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   logros: ['Logros', 'Tu colección de logros: se mintean con número de serie'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
@@ -667,9 +664,9 @@ const MARKET_HINTS = {
 const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
       [MONEY_GROUP, ['torneos', 'beneficios']],
-      ['Tu progreso', ['ranking', 'logros', 'ventajas', 'indicadores']],
+      ['Tu progreso', ['indicadores', 'ranking', 'logros']],
     ]
-  : [['Tu progreso', ['ranking', 'logros', 'beneficios', 'ventajas', 'indicadores']]];
+  : [['Tu progreso', ['indicadores', 'ranking', 'logros', 'beneficios']]];
 
 // En la barra de abajo, el nombre corto si lo hay (Mi Estrategia → Estrategia).
 function tabLabel(tab, bar = false) {
@@ -1217,16 +1214,16 @@ function initLogin() {
 }
 
 const TIER_LEADS = {
-  socio: 'Bienvenido a XZ TRADERS: ya tienes el grupo VIP, el Indicador JAPONÉS, las Bandas de Bollinger y el Fibonacci XZ TRADERS. Tu primera operación de futuros ya suma; en XZ BRONCE te espera el Oscilador XZ TRADERS.',
-  bronce: 'El Oscilador XZ TRADERS ya es tuyo. Siguiente parada: XZ PLATA, con Soportes y Resistencias XZ TRADERS.',
-  plata: 'Soportes y Resistencias XZ TRADERS ya es tuyo. En XZ ORO te espera el Volume Profile XZ TRADERS.',
-  oro: 'Estás entre los socios que más operan: el Volume Profile XZ TRADERS ya es tuyo. En XZ ESMERALDA, el mapa de liquidaciones.',
-  esmeralda: 'Nivel ESMERALDA: el mapa de liquidaciones ya es tuyo. En XZ PLATINO, las Señales XZ TRADERS.',
-  platino: 'Las Señales XZ TRADERS ya son tuyas: eres de los socios top. En XZ DIAMANTE, mentoría 1 a 1 con Baezza.',
+  socio: 'Bienvenido a XZ TRADERS: con tu depósito y tu primera operación de futuros tienes todos los indicadores XZ TRADERS.',
+  bronce: 'Tu primer nivel de socio: tu volumen ya cuenta en XZ TRADERS.',
+  plata: 'Nivel PLATA: operas con constancia y se nota.',
+  oro: 'Estás entre los socios que más operan.',
+  esmeralda: 'Nivel ESMERALDA: de los socios que más operan de XZ TRADERS.',
+  platino: 'Eres de los socios top de XZ TRADERS. En XZ DIAMANTE, mentoría 1 a 1 con Baezza.',
   diamante: 'La mentoría 1 a 1 con Baezza ya es tuya. En XZ ÉLITE, el Grupo Privado.',
   elite: 'Eres ÉLITE: ya estás en el Grupo Privado. En XZ MAESTRO, el WhatsApp de Baezza.',
   maestro: 'Tienes el WhatsApp de Baezza. Solo te queda un nivel: XZ LEYENDA y el viaje con Baezza.',
-  leyenda: 'Eres LEYENDA: el nivel más alto de XZ TRADERS, con todas las ventajas y el viaje con Baezza.',
+  leyenda: 'Eres LEYENDA: el nivel más alto de XZ TRADERS, con el viaje con Baezza.',
 };
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -1274,7 +1271,7 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'ventajas', 'indicadores', 'torneos', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
 const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', logros: 'tus logros', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
@@ -1299,7 +1296,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, ventajas, indicadores, academia, ranking, logros, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, ranking, logros, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -1343,7 +1340,7 @@ function lbankOnlyBox(page) {
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `${page === 'torneos' ? 'El torneo es' : 'El ranking es'} solo para socios de LBANK`),
-    el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes la estrategia, los indicadores de tu nivel, las señales, las herramientas de mercado y la academia. El ranking es para quien opera en LBANK con el enlace de XZ TRADERS.')
+    el('p', 'lockbox__text', 'Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia. El ranking es para quien opera en LBANK con el enlace de XZ TRADERS.')
   );
   const actions = el('div', 'lockbox__actions');
   actions.append(linkButton('Registrarme en LBANK', LINKS.lbank, true));
@@ -1436,7 +1433,7 @@ function renderLevel(profile) {
   const pctText = pct > 0 && pct < 10 ? (Math.floor(pct * 10) / 10).toLocaleString('es-ES') : String(Math.floor(pct));
   setText('[data-level-pct]', next ? `${pctText} %` : '100 %');
   setText('[data-level-to]', next ? `hacia ${next.name}` : 'Nivel máximo');
-  setText('[data-level-left]', next ? `Te faltan ${formatUsdt(next.left)}.` : 'Tienes todas las ventajas.');
+  setText('[data-level-left]', next ? `Te faltan ${formatUsdt(next.left)}.` : 'Estás en el nivel más alto.');
   setText('[data-level-total]', `Llevas ${formatUsdt(volume.lifetime)} en total.`);
   const bar = document.querySelector('[data-level-bar]');
   if (bar) setProgress(bar, bar.querySelector('i'), pct);
@@ -1461,17 +1458,6 @@ function renderLevel(profile) {
   document.querySelector('[data-track-you]').style.left = `${edge + position * (100 - 2 * edge)}%`;
   setText('[data-track-you-value]', formatCompact(volume.lifetime));
 }
-
-// Calculadora de Inicio: margen y apalancamiento que suele usar el socio
-// (se recuerdan en este navegador). Volumen por operación = margen × x × 2.
-const CALC_KEY = 'xz_calc';
-const calc = { margin: 100, leverage: 52 };
-try {
-  Object.assign(calc, JSON.parse(localStorage.getItem(CALC_KEY)) || {});
-} catch {}
-const perTrade = () => calc.margin * calc.leverage * 2;
-const tradesFor = (left) => Math.max(1, Math.ceil(left / perTrade()));
-const tradesText = (left) => `≈ ${trades(tradesFor(left))} de ${formatNumber(calc.margin)} USDT a ${calc.leverage}x`;
 
 // Inicio: el último perfil pintado.
 const home = { profile: null };
@@ -1579,6 +1565,7 @@ function perkRow(b) {
   else if (b.unlocked && b.demo) row.append(el('small', 'tool-row__lock', 'Demo'));
   else if (b.lbankOnly) row.append(el('small', 'tool-row__lock', 'Solo LBANK'));
   else if (b.needsDeposit) row.append(el('small', 'tool-row__lock', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS}`));
+  else if (b.needsTrade) row.append(el('small', 'tool-row__lock', 'Haz 1 operación'));
   return row;
 }
 
@@ -1771,9 +1758,9 @@ function renderDashboard(profile) {
   setText(
     '[data-tier-lead]',
     profile.deposit?.ok === false
-      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear las ventajas de tu nivel.`
+      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus indicadores y herramientas.`
       : profile.prizes === false
-      ? 'Socio de BingX: tienes los indicadores de tu nivel, el gráfico con señales y la academia.'
+      ? 'Socio de BingX: tienes todos los indicadores, el gráfico con señales y la academia.'
       : (TIER_LEADS[profile.tier.id] || '').split(/(?<=\.) /)[0]
   );
   document.querySelectorAll('[data-medal]').forEach((m) => setMedal(m, profile.tier.id));
@@ -1804,12 +1791,27 @@ function renderDashboard(profile) {
 
   renderCelebration(profile);
 
-  // Tus herramientas: lo que ya tiene (o tendría con el depósito)
-  document.querySelector('[data-perks-unlocked]').replaceChildren(...profile.benefits.filter((b) => b.unlocked || b.needsDeposit).map(perkRow));
+  // Tus herramientas: lo que ya tiene (o tendría con el depósito o su primera
+  // operación). Los indicadores bloqueados van juntos en una sola fila.
+  const shown = profile.benefits.filter((b) => b.unlocked || b.needsDeposit || b.needsTrade);
+  const lockedInd = shown.filter((b) => b.category === 'indicador' && !b.unlocked);
+  const rows = shown.filter((b) => !lockedInd.includes(b) || b === lockedInd[0]).map((b) =>
+    b === lockedInd[0] && lockedInd.length > 1
+      ? { id: 'indicadores', title: `${lockedInd.length} indicadores XZ TRADERS`, needsDeposit: b.needsDeposit, needsTrade: b.needsTrade }
+      : b
+  );
+  document.querySelector('[data-perks-unlocked]').replaceChildren(...rows.map(perkRow));
   // Socio de BingX: sin la franja de comunidad.
   document.querySelectorAll('[data-lbank-only]').forEach((n) => (n.hidden = profile.prizes === false));
   // El siguiente desbloqueo ya sale debajo del nivel: aquí solo el aviso del depósito.
-  setText('[data-next-unlock]', noDeposit ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus herramientas.` : '');
+  setText(
+    '[data-next-unlock]',
+    noDeposit
+      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus herramientas.`
+      : profile.benefits.some((b) => b.needsTrade)
+      ? `Haz tu primera operación de futuros en ${EXCHANGE_NAME} y se desbloquean todos los indicadores.`
+      : ''
+  );
   // «Grupo VIP»: a la página con los pasos del bot (sin depósito, a las tareas).
   document.querySelectorAll('[data-vip-link]').forEach((a) => {
     a.href = noDeposit ? '#tareas' : VIP_PAGE;
@@ -1820,20 +1822,6 @@ function renderDashboard(profile) {
   document.querySelector('[data-dash-loading]').hidden = true;
   document.querySelector('[data-dash-content]').hidden = false;
   document.getElementById('top').setAttribute('aria-busy', 'false');
-}
-
-// Calculadora de Inicio: elegir margen y apalancamiento repinta lo que falta.
-function initCalc() {
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-margin], [data-leverage]');
-    if (!b) return;
-    if (b.dataset.margin) calc.margin = Number(b.dataset.margin);
-    if (b.dataset.leverage) calc.leverage = Number(b.dataset.leverage);
-    try {
-      localStorage.setItem(CALC_KEY, JSON.stringify(calc));
-    } catch {}
-    renderLockedPerks();
-  });
 }
 
 // Panel de la sesión (GET /api/me). Sin sesión válida devuelve null y la borra.
@@ -1990,7 +1978,7 @@ async function initLiquidations() {
     document.querySelectorAll('[data-lq-filter]').forEach((b) => b.classList.toggle('is-on', b === button));
     renderLiquidations();
   });
-  // Mapa de liquidaciones (ventaja de XZ ESMERALDA): el enlace si ya lo tiene.
+  // Mapa de liquidaciones (uno de los indicadores): el enlace si ya lo tiene.
   fetchProfile()
     .then((profile) => {
       const perk = profile?.benefits?.find((b) => b.id === 'mapa-liquidaciones');
@@ -2357,122 +2345,24 @@ function medalIcon(tierId, size = 'md') {
 const ordinal = (n) => `${n}.º`;
 const position = (v) => (v?.entry?.puesto ? ordinal(v.entry.puesto) : 'Sin puesto');
 
-// Un nivel por desbloquear: medalla, lo que falta (con barra) y sus ventajas.
-function perkGroup(t, perks, profile) {
-  if (!perks.length) return null;
-  const group = el('article', `perk-group${profile.next?.id === t.id ? ' is-next' : ''}`);
-  const head = el('div', 'perk-group__head');
-  const name = el('div', 'perk-group__name');
-  name.append(el('strong', '', t.name), el('span', '', `Desde ${formatUsdt(t.min)}`));
-  const left = el('div', 'perk-group__left');
-  left.append(el('strong', '', `Te faltan ${formatUsdt(t.left)}`), el('span', '', tradesText(t.left)));
-  head.append(medalIcon(t.id), name, left);
-  const bar = el('div', 'progress__bar');
-  bar.setAttribute('role', 'progressbar');
-  bar.setAttribute('aria-label', `Progreso hacia ${t.name}`);
-  bar.setAttribute('aria-valuemin', '0');
-  bar.setAttribute('aria-valuemax', '100');
-  const fill = el('i');
-  bar.append(fill);
-  setProgress(bar, fill, (profile.volume.lifetime / t.min) * 100);
-  const list = el('ul', 'perk-group__list');
-  for (const b of perks) {
-    const li = el('li');
-    li.append(icon('i-lock'));
-    const text = el('div');
-    text.append(el('strong', '', b.title));
-    li.append(text);
-    list.append(li);
-  }
-  group.append(head, bar, list);
-  return group;
-}
-
-// Página /ventajas/: las que ya tiene y las que le faltan, por nivel, con el
-// volumen y las operaciones que le quedan (según su calculadora).
-let perksProfile = null;
-
-function renderLockedPerks() {
-  const profile = perksProfile;
-  if (!profile) return;
-  const groups = profile.tiers
-    .filter((t) => !t.reached)
-    .map((t) => perkGroup(t, profile.benefits.filter((b) => b.tier.id === t.id), profile))
-    .filter(Boolean);
-  document.querySelector('[data-vt-locked]').replaceChildren(...groups);
-  document.querySelector('[data-vt-locked-sec]').hidden = !groups.length;
-  setText('[data-calc-volume]', formatUsdt(perTrade()));
-  document.querySelectorAll('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.margin) === calc.margin)));
-  document.querySelectorAll('[data-leverage]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.leverage) === calc.leverage)));
-  setText('[data-calc-risk]', calc.leverage >= 50 ? `Con ${calc.leverage}x, un ${formatPct(100 / calc.leverage)} en contra te puede liquidar. Para más volumen, mejor sube el margen.` : '');
-}
-
-function initPerksPage() {
-  const goHome = () => window.location.replace('/acceso/');
-  if (!session.get()) return goHome();
-  fetchProfile()
-    .then((profile) => {
-      if (!profile) return goHome();
-      renderPerksPage(profile);
-      keepFresh(profile, renderPerksPage);
-      document.querySelector('[data-dash-loading]').hidden = true;
-      document.querySelector('[data-dash-content]').hidden = false;
-      document.getElementById('top').setAttribute('aria-busy', 'false');
-    })
-    .catch(() => {
-      document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
-    });
-}
-
-function renderPerksPage(profile) {
-  perksProfile = profile;
-  renderUid();
-  renderLevel(profile);
-  const unlocked = profile.benefits.filter((b) => b.unlocked);
-  const locked = profile.benefits.length - unlocked.length;
-  setText('[data-vt-count]', `${unlocked.length} de ${profile.benefits.length}`);
-  // Sin depósito: las de su nivel, con candado, y el aviso para depositar.
-  const noDeposit = profile.deposit?.ok === false;
-  setDepositNotice(profile);
-  setText('[data-vt-eyebrow]', noDeposit ? 'Ya tienes el nivel' : 'Ya son tuyas');
-  setText('[data-vt-title]', noDeposit ? 'Te falta el depósito' : 'Desbloqueadas');
-  setText('[data-vt-sub]', noDeposit ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} y se abren todas.` : '');
-  document.querySelector('[data-vt-unlocked]').replaceChildren(...profile.benefits.filter((b) => b.unlocked || b.needsDeposit || (b.lbankOnly && profile.tiers.find((t) => t.id === b.tier.id)?.reached)).map(perkRow));
-  const nextPerks = profile.next ? profile.benefits.filter((b) => b.tier.id === profile.next.id).map((b) => b.title) : [];
-  setText(
-    '[data-vt-next]',
-    nextPerks.length
-      ? `Siguiente, en ${profile.next.name}: ${nextPerks.join(' y ')}.`
-      : ''
-  );
-  renderLockedPerks();
-}
-
-// Página /indicadores/: los indicadores de TradingView. Los que tiene, con su
-// botón; los demás, con el nivel que los desbloquea y lo que le falta.
+// Página /indicadores/: los indicadores de TradingView. Son de todos los socios
+// con el depósito mínimo y su primera operación de futuros: si le falta algo,
+// lo que le falta.
 function indicatorCard(b) {
   const card = el('article', `perk ind${b.unlocked ? ' is-unlocked' : ''}`);
   const head = el('div', 'perk__head');
   const badge = el('span', 'perk__icon');
   badge.append(icon(b.unlocked ? PERK_ICONS[b.id] || 'i-indicator' : 'i-lock'));
-  const tier = el('span', 'perk__tier ind__tier');
-  if (b.unlocked) tier.textContent = 'Desbloqueado';
-  else {
-    const medal = icon('medal');
-    medal.setAttribute('class', `medal medal--xs medal--${b.tier.id}`);
-    tier.append(medal, el('span', '', b.tier.name));
-  }
-  head.append(badge, tier);
+  head.append(badge, el('span', 'perk__tier ind__tier', b.unlocked ? 'Desbloqueado' : 'Bloqueado'));
   card.append(head, el('h3', '', b.title), el('p', '', b.text));
   if (b.unlocked && isSafeUrl(b.url)) card.append(linkButton(b.cta, b.url, true));
   else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
-  else if (b.needsDeposit) {
+  else if (b.needsDeposit || b.needsTrade) {
     const lock = el('p', 'perk__lock ind__lock');
-    lock.append(el('strong', '', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquearlo`), el('span', '', `Ya tienes el nivel ${b.tier.name}`));
-    card.append(lock);
-  } else if (!b.unlocked) {
-    const lock = el('p', 'perk__lock ind__lock');
-    lock.append(el('strong', '', `Se desbloquea en ${b.tier.name}`), el('span', '', `Te faltan ${formatUsdt(b.left)} de volumen`));
+    lock.append(
+      el('strong', '', b.needsDeposit ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquearlo` : 'Haz tu primera operación de futuros'),
+      el('span', '', b.needsDeposit ? `En tu cuenta de ${EXCHANGE_NAME}` : 'Y se desbloquea al momento')
+    );
     card.append(lock);
   }
   return card;
@@ -2483,14 +2373,13 @@ function renderIndicatorsPage(profile) {
   const list = profile.benefits.filter((b) => b.category === 'indicador');
   const mine = list.filter((b) => b.unlocked);
   setText('[data-in-count]', `${mine.length} de ${list.length}`);
-  const next = list.find((b) => !b.unlocked && !b.needsDeposit);
   setDepositNotice(profile);
   setText(
     '[data-in-next]',
     profile.deposit?.ok === false
-      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear tus indicadores.`
-      : next
-      ? `El siguiente, ${next.title}, se desbloquea en ${next.tier.name}: te faltan ${formatUsdt(next.left)} de volumen.`
+      ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} y haz tu primera operación de futuros para desbloquear todos los indicadores.`
+      : list.some((b) => b.needsTrade)
+      ? `Haz tu primera operación de futuros en ${EXCHANGE_NAME} y se desbloquean los ${list.length} indicadores.`
       : '¡Tienes todos los indicadores de XZ TRADERS!'
   );
   document.querySelector('[data-in-list]').replaceChildren(...list.map(indicatorCard));
@@ -6432,10 +6321,7 @@ initMoney(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
 } else if (PAGE === 'indicadores') initIndicatorsPage();
-else if (PAGE === 'ventajas') {
-  initPerksPage();
-  initCalc();
-} else {
+else {
   initSessionNav();
   initLogin();
   if (PAGE === 'inicio') initHelpChat();

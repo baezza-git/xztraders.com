@@ -1,7 +1,9 @@
 /* ==========================================================================
    Dos cosas:
    1. Nivel de socio (TIERS): por el volumen de futuros ACUMULADO desde el
-      registro en LBANK. Da las ventajas (BENEFITS) y no baja nunca.
+      registro en LBANK. No baja nunca. Algunas ventajas (BENEFITS) van por
+      nivel; los indicadores, no: son de todos los que han depositado y han
+      hecho su primera operación de futuros.
    2. Objetivos del mes (MONTHLY_GOALS): por el volumen de futuros del mes.
       Premio en USDT en la cuenta de LBANK; el día 1 se empieza de cero.
    Si cambias un nivel u objetivo aquí, cámbialo también en index.html y
@@ -33,9 +35,9 @@ export const MIN_DEPOSIT = 100; // USDT o USDC
 
 // ¿Bloqueado por no llegar al depósito mínimo? Sin dato (null) no se bloquea.
 // Las sesiones antiguas solo tienen `deposited`.
-// Exchanges: los socios de LBANK lo tienen todo; los de BingX, solo las
-// ventajas de la categoría «indicador» (por su nivel). Los premios en USDT,
-// el torneo y el reto, y el resto de ventajas, son solo de LBANK.
+// Exchanges: los socios de LBANK lo tienen todo; los de BingX, solo los
+// indicadores. Los premios en USDT, el torneo y el reto, y el resto de
+// ventajas, son solo de LBANK.
 export const EXCHANGES = { lbank: 'LBANK', bingx: 'BingX' };
 export const exchangeOf = (stats) => (stats?.exchange === 'bingx' ? 'bingx' : 'lbank');
 
@@ -70,7 +72,10 @@ export const EXAMPLE_TRADE = { margin: 100, leverage: 52 };
 export const EXAMPLE_VOLUME = EXAMPLE_TRADE.margin * EXAMPLE_TRADE.leverage * 2;
 
 /*
- * Cada ventaja se desbloquea desde un nivel (`tier`) y sigue en los superiores.
+ * Indicadores (category 'indicador'): todos para quien ha depositado el mínimo
+ * (LBANK o BingX) y ya ha hecho su primera operación de futuros, sea cual sea
+ * su nivel. Por eso van todos en el nivel 'socio'.
+ * El resto de ventajas se desbloquea desde un nivel (`tier`) y sigue en los superiores.
  * El enlace sale de la variable de entorno `urlEnv` (o, si no está, de `url`)
  * y solo se envía a quien la tiene desbloqueada. Sin enlace configurado, se usa `fallbackUrl` o
  * CONTACT_URL.
@@ -89,7 +94,7 @@ export const BENEFITS = [
   },
   {
     // XZ TRADERS <スキャ> Scalping 1m/5m: el de la estrategia de scalping
-    // japonés (/socios/estrategia/). Para todos los socios con depósito.
+    // japonés (/socios/estrategia/).
     id: 'indicador',
     tier: 'socio',
     category: 'indicador',
@@ -100,7 +105,7 @@ export const BENEFITS = [
     url: 'https://es.tradingview.com/script/stIGX5O9/',
   },
   {
-    // XZ TRADERS <> Bandas de Bollinger: para todos los socios con depósito (LBANK o BingX).
+    // XZ TRADERS <> Bandas de Bollinger.
     id: 'bollinger',
     tier: 'socio',
     category: 'indicador',
@@ -111,7 +116,7 @@ export const BENEFITS = [
     url: 'https://es.tradingview.com/script/sotiocT3/',
   },
   {
-    // XZ TRADERS <> Fibonacci: para todos los socios con depósito (LBANK o BingX).
+    // XZ TRADERS <> Fibonacci.
     id: 'fibonacci',
     tier: 'socio',
     category: 'indicador',
@@ -123,7 +128,7 @@ export const BENEFITS = [
   },
   {
     id: 'oscilador',
-    tier: 'bronce',
+    tier: 'socio',
     category: 'indicador',
     title: 'Oscilador XZ TRADERS',
     text: 'RSI, estocástico o MACD en un panel, con divergencias y un resumen de tendencia y momento.',
@@ -133,7 +138,7 @@ export const BENEFITS = [
   },
   {
     id: 'soportes-resistencias',
-    tier: 'plata',
+    tier: 'socio',
     category: 'indicador',
     title: 'Soportes y Resistencias XZ TRADERS',
     text: 'Marca en tu gráfico de TradingView los soportes y resistencias clave del precio.',
@@ -143,7 +148,7 @@ export const BENEFITS = [
   },
   {
     id: 'volume-profile',
-    tier: 'oro',
+    tier: 'socio',
     category: 'indicador',
     title: 'Volume Profile XZ TRADERS',
     text: 'Perfil de volumen automático con el POC: los precios donde más se ha negociado, para ver soportes y resistencias clave.',
@@ -153,7 +158,7 @@ export const BENEFITS = [
   },
   {
     id: 'mapa-liquidaciones',
-    tier: 'esmeralda',
+    tier: 'socio',
     category: 'indicador',
     title: 'Mapa de liquidaciones',
     text: 'XZ TRADERS Heatmap: mapa de calor dinámico de las liquidaciones, para ver en tu gráfico las zonas clave del precio.',
@@ -163,7 +168,7 @@ export const BENEFITS = [
   },
   {
     id: 'senales',
-    tier: 'platino',
+    tier: 'socio',
     category: 'indicador',
     title: 'Señales XZ TRADERS',
     text: 'Señales de compra y venta con stop loss y dos take profit según tu capital y tu riesgo.',
@@ -242,7 +247,7 @@ function remaining(volume, target) {
  */
 function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exchange = 'lbank' }) {
   const bingx = exchange === 'bingx';
-  const perksOf = (tierId) => BENEFITS.filter((b) => b.tier === tierId).map((b) => b.title);
+  const perksOf = (tierId) => BENEFITS.filter((b) => b.tier === tierId && b.category !== 'indicador').map((b) => b.title);
   const tier = (id) => TIERS[tierIndex(id)];
   const fmt = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(n);
   return [
@@ -250,21 +255,21 @@ function buildTasks({ locked, depositAmount, lifetime, month, previousMonth, exc
       id: 'deposito',
       title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${EXCHANGES[exchange]}`,
       text: bingx
-        ? 'Desbloquea tus indicadores, el gráfico y la academia. No es un pago: el dinero sigue en tu cuenta.'
-        : 'Desbloquea todo: ventajas, indicadores, academia y herramientas de trading. No es un pago: el dinero sigue en tu cuenta.',
+        ? 'Desbloquea el gráfico y la academia, y con tu primera operación, todos los indicadores. No es un pago: el dinero sigue en tu cuenta.'
+        : 'Desbloquea la estrategia, la academia, el grupo VIP y las herramientas de trading, y con tu primera operación, todos los indicadores. No es un pago: el dinero sigue en tu cuenta.',
       done: !locked,
       ...(locked && { current: Number(depositAmount) || 0, target: MIN_DEPOSIT }),
     },
     {
       id: 'operar',
       title: 'Haz tu primera operación de futuros',
-      text: 'Cada operación suma a tu nivel.',
+      text: 'Desbloquea todos los indicadores XZ TRADERS en TradingView. Cada operación suma a tu nivel.',
       done: lifetime > 0,
     },
     ...['bronce', 'plata'].map((id) => ({
       id,
       title: `Llega a ${tier(id).name}`,
-      text: `${fmt(tier(id).min)} USDT de volumen acumulado. ${perksOf(id).length ? `Desbloqueas ${perksOf(id).join(' y ')}.` : 'Tu primer nivel de socio.'}`,
+      text: `${fmt(tier(id).min)} USDT de volumen acumulado. ${perksOf(id).length ? `Desbloqueas ${perksOf(id).join(' y ')}.` : id === 'bronce' ? 'Tu primer nivel de socio.' : 'Subes en XZ TRADERS: tu nivel no baja nunca.'}`,
       done: lifetime >= tier(id).min,
       current: lifetime,
       target: tier(id).min,
@@ -293,12 +298,15 @@ export function buildProfile({ uid, at, stats, demo = false }, env) {
   const exchange = exchangeOf(stats);
   const bingx = exchange === 'bingx';
   const depositAmount = stats?.deposit?.amount ?? null;
+  // Primera operación de futuros: cualquier volumen (LBANK o BingX).
+  const traded = lifetime > 0;
 
   const benefits = BENEFITS.map((b) => {
     const from = TIERS[tierIndex(b.tier)];
+    const indicator = b.category === 'indicador';
     const reached = tierIndex(b.tier) <= index;
-    const lbankOnly = bingx && b.category !== 'indicador';
-    const unlocked = reached && !locked && !lbankOnly;
+    const lbankOnly = bingx && !indicator;
+    const unlocked = reached && !locked && !lbankOnly && (!indicator || traded || demo);
     const item = {
       id: b.id,
       category: b.category || 'ventaja',
@@ -313,6 +321,8 @@ export function buildProfile({ uid, at, stats, demo = false }, env) {
     else if (!reached) Object.assign(item, remaining(lifetime, from.min));
     // Tiene el nivel, pero le falta el depósito mínimo.
     else if (locked) item.needsDeposit = true;
+    // Indicadores: con el depósito, le falta su primera operación de futuros.
+    else if (!unlocked && indicator) item.needsTrade = true;
     // Cuenta de demostración (src/demo.js): desbloqueada, pero sin enlaces.
     if (unlocked && demo) Object.assign(item, { url: null, demo: true });
     else if (unlocked) {
