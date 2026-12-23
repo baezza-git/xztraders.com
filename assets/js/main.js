@@ -30,7 +30,6 @@ const API = {
   scalping: `${API_BASE}/api/mercado/scalping`,
   academia: `${API_BASE}/api/academia`,
   ranking: `${API_BASE}/api/ranking`,
-  logros: `${API_BASE}/api/logros`,
   noticias: `${API_BASE}/api/mercado/noticias`,
   ballenas: `${API_BASE}/api/mercado/ballenas`,
   torneo: `${API_BASE}/api/torneo`,
@@ -432,7 +431,7 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // Menú del área de socios: pestañas en la barra de arriba (escritorio) y
 // barra fija abajo (móvil y tableta). Solo en las páginas de socio, que sin
 // sesión llevan a la portada (member-guard.js).
-// Menú de socio: Inicio, Indicadores, Logros y Bonos. En la barra del móvil,
+// Menú de socio: Inicio, Indicadores y Bonos. En la barra del móvil,
 // en el centro, el botón para operar en LBANK (en escritorio va arriba a la
 // derecha). El mismo nombre en escritorio y en móvil.
 // Torneo en el área de socios: false lo desactiva (sin pestaña, sin «Gana dinero
@@ -450,7 +449,6 @@ const MEMBER_TABS = [
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
-  { page: 'logros', href: '/socios/logros/', label: 'Logros', icon: 'i-star' },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
@@ -503,9 +501,9 @@ const SIDE_GROUPS = [
   ...(TOURNAMENT_ON
     ? [
         [MONEY_GROUP, ['cashback', 'torneos', 'beneficios']],
-        ['Tu progreso', ['ranking', 'logros']],
+        ['Tu progreso', ['ranking']],
       ]
-    : [['Ganar', ['cashback', 'ranking', 'logros', 'beneficios']]]),
+    : [['Ganar', ['cashback', 'ranking', 'beneficios']]]),
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
   ['Aprender', ['reto10k']],
@@ -515,7 +513,6 @@ const PAGE_META = {
   estrategia: ['Mi Estrategia', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   cashback: ['Cashback', 'Próximamente: lo que te devolverá cada operación, pagado cada día a las 4:00'],
-  logros: ['Logros', 'Tu colección de logros: se mintean con número de serie'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
   ranking: ['Ranking', 'Tu puesto entre todos los traders de XZ TRADERS este mes'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
@@ -668,9 +665,9 @@ const MARKET_HINTS = {
 const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
       [MONEY_GROUP, ['torneos', 'beneficios']],
-      ['Tu progreso', ['cashback', 'indicadores', 'ranking', 'logros']],
+      ['Tu progreso', ['cashback', 'indicadores', 'ranking']],
     ]
-  : [['Tu progreso', ['cashback', 'indicadores', 'ranking', 'logros', 'beneficios']]];
+  : [['Tu progreso', ['cashback', 'indicadores', 'ranking', 'beneficios']]];
 
 // En la barra de abajo, el nombre corto si lo hay (Mi Estrategia → Estrategia).
 function tabLabel(tab, bar = false) {
@@ -1276,8 +1273,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'logros', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', logros: 'tus logros', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -1301,7 +1298,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, ranking, logros, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, ranking, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -5538,180 +5535,6 @@ async function initRanking() {
 }
 
 /* ==========================================================================
-   Logros (/socios/logros/): /api/logros (src/logros.js). Tarjetas
-   coleccionables con brillo holográfico de su rareza que se inclinan con el
-   ratón; las nuevas se «mintean» en una ventana: la tarjeta aparece del revés
-   (logo XZ), gira y brilla. Bloqueadas: oscuras, con su progreso.
-   ========================================================================== */
-const LG_RAREZA = { comun: 'Común', rara: 'Rara', epica: 'Épica', legendaria: 'Legendaria', mitica: 'Mítica' };
-const LG_ORDER = ['mitica', 'legendaria', 'epica', 'rara', 'comun'];
-
-function lgProgress(l) {
-  if (l.formato === 'puesto') return l.actual ? `Tu mejor puesto: #${formatNumber(l.actual)} · meta: top ${l.meta}` : `Meta: top ${l.meta}`;
-  if (l.formato === 'dias') return `${formatNumber(l.actual || 0)} / ${formatNumber(l.meta)} días`;
-  if (l.formato === 'si') return l.texto;
-  return `${formatCompact(Math.max(0, l.actual || 0))} / ${formatCompact(l.meta)} USDT`;
-}
-
-function lgPct(l) {
-  if (l.conseguido) return 100;
-  if (l.formato === 'puesto') return l.actual ? Math.min(99, (l.meta / l.actual) * 100) : 0;
-  return Math.min(99, ((l.actual || 0) / l.meta) * 100);
-}
-
-// La tarjeta (cara con el logro y dorso con el logo XZ).
-function lgCard(l, { flip = false } = {}) {
-  const card = el('div', `lg-card lg-card--${l.rareza}${l.conseguido ? ' is-got' : ' is-locked'}${flip ? ' is-flip' : ''}`);
-  const inner = el('div', 'lg-card__inner');
-  const front = el('div', 'lg-card__face lg-card__front');
-  const shine = el('i', 'lg-card__shine');
-  const top = el('div', 'lg-card__top');
-  top.append(el('span', 'lg-card__rar', LG_RAREZA[l.rareza]), el('span', 'lg-card__serial', l.conseguido && l.serie ? `Nº ${String(l.serie).padStart(3, '0')}` : l.conseguido ? '' : '🔒'));
-  const art = el('div', 'lg-card__art');
-  art.append(el('span', 'lg-card__emoji', l.emoji));
-  const body = el('div', 'lg-card__body');
-  body.append(el('strong', 'lg-card__name', l.nombre), el('p', 'lg-card__text', l.texto));
-  const foot = el('div', 'lg-card__foot');
-  if (l.conseguido) {
-    foot.append(el('span', '', `Minteado el ${new Date(l.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}`), el('span', '', `${formatNumber(l.socios || 1)} ${l.socios === 1 ? 'socio lo tiene' : 'socios lo tienen'}`));
-  } else {
-    const bar = el('div', 'lg-card__bar');
-    const fill = el('i');
-    fill.style.width = `${lgPct(l)}%`;
-    bar.append(fill);
-    foot.append(bar, el('span', '', lgProgress(l)));
-  }
-  front.append(shine, top, art, body, foot);
-  const back = el('div', 'lg-card__face lg-card__back');
-  const mark = icon('logo-mark');
-  mark.setAttribute('class', 'lg-card__logo');
-  back.append(mark, el('span', '', 'XZ TRADERS'));
-  inner.append(front, back);
-  card.append(inner);
-  // Brillo e inclinación con el ratón (solo las conseguidas)
-  if (l.conseguido && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    card.addEventListener('pointermove', (event) => {
-      const r = card.getBoundingClientRect();
-      const x = (event.clientX - r.left) / r.width;
-      const y = (event.clientY - r.top) / r.height;
-      card.style.setProperty('--mx', `${x * 100}%`);
-      card.style.setProperty('--my', `${y * 100}%`);
-      card.style.setProperty('--rx', `${(0.5 - y) * 14}deg`);
-      card.style.setProperty('--ry', `${(x - 0.5) * 18}deg`);
-    });
-    card.addEventListener('pointerleave', () => {
-      card.style.setProperty('--rx', '0deg');
-      card.style.setProperty('--ry', '0deg');
-    });
-  }
-  return card;
-}
-
-function lgMint(list) {
-  const box = document.querySelector('[data-lg-mint]');
-  const stage = document.querySelector('[data-lg-mint-stage]');
-  const btn = document.querySelector('[data-lg-mint-next]');
-  let i = 0;
-  const show = () => {
-    const l = list[i];
-    const card = lgCard(l, { flip: true });
-    stage.replaceChildren(card);
-    setText('[data-lg-mint-text]', `${LG_RAREZA[l.rareza]} · Nº ${String(l.serie || 1).padStart(3, '0')}${l.socios ? ` · ${l.socios === 1 ? 'eres el primero en tenerlo' : `solo ${formatNumber(l.socios)} socios lo tienen`}` : ''}`);
-    btn.textContent = i < list.length - 1 ? `Siguiente (${i + 1}/${list.length})` : 'Guardar en mi colección';
-    // Del revés a la cara: gira tras un instante
-    requestAnimationFrame(() => setTimeout(() => card.classList.add('is-minted'), 350));
-  };
-  btn.onclick = () => {
-    i += 1;
-    if (i < list.length) show();
-    else {
-      box.hidden = true;
-      document.body.classList.remove('hm-lock');
-    }
-  };
-  box.hidden = false;
-  document.body.classList.add('hm-lock');
-  show();
-}
-
-async function initLogros() {
-  const msg = document.querySelector('[data-lg-msg]');
-  if (!msg || !session.get()) return;
-  let body;
-  try {
-    const res = await fetch(API.logros, { headers: { Authorization: `Bearer ${session.get()}` } });
-    body = await res.json();
-    if (body.code === 'no_session') return logout();
-    if (!body.ok) throw new Error(body.code);
-  } catch (err) {
-    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para empezar tu colección.` : 'No hemos podido abrir tu colección. Inténtalo en unos minutos.';
-    return;
-  }
-  msg.hidden = true;
-  document.querySelector('[data-lg]').hidden = false;
-  const logros = body.logros;
-  setText('[data-lg-have]', String(body.conseguidos));
-  setText('[data-lg-total]', `/ ${body.total}`);
-  document.querySelector('[data-lg-bar]').style.width = `${(body.conseguidos / body.total) * 100}%`;
-  const rar = document.querySelector('[data-lg-rar]');
-  rar.replaceChildren(
-    ...LG_ORDER.map((r) => {
-      const n = logros.filter((l) => l.rareza === r && l.conseguido).length;
-      const t = logros.filter((l) => l.rareza === r).length;
-      return el('span', `lg-chip lg-chip--${r}${n ? ' is-on' : ''}`, `${LG_RAREZA[r]} ${n}/${t}`);
-    })
-  );
-  // Siguiente logro: el bloqueado más cerca de conseguirse
-  const next = logros.filter((l) => !l.conseguido && l.formato !== 'si').sort((a, b) => lgPct(b) - lgPct(a))[0];
-  const nextBox = document.querySelector('[data-lg-next-card]');
-  if (next) {
-    const row = el('div', 'lg-next__row');
-    row.append(el('span', 'lg-next__emoji', next.emoji));
-    const txt = el('div', '');
-    txt.append(el('strong', '', `${next.nombre} · ${LG_RAREZA[next.rareza]}`), el('small', '', next.texto));
-    row.append(txt);
-    const bar = el('div', 'lg-card__bar');
-    const fill = el('i');
-    fill.style.width = `${lgPct(next)}%`;
-    bar.append(fill);
-    const left = next.formato === 'usdt' ? `Te faltan ${formatUsdt(Math.max(0, next.meta - (next.actual || 0)))}` : lgProgress(next);
-    nextBox.replaceChildren(row, bar, el('p', 'lg-next__left', left));
-    nextBox.append(linkButton('Operar y conseguirlo', LINKS.trade, true));
-  } else {
-    nextBox.replaceChildren(el('p', 'lg-next__left', '👑 Tienes todos los logros que se pueden conseguir. Leyenda.'));
-  }
-  // Por grupos
-  const groups = document.querySelector('[data-lg-groups]');
-  const names = [...new Set(logros.map((l) => l.grupo))];
-  groups.replaceChildren(
-    ...names.map((g) => {
-      const sec = el('section', 'lg-group');
-      const items = logros.filter((l) => l.grupo === g);
-      const head = el('header', 'lg-group__head');
-      head.append(el('h2', '', g), el('span', '', `${items.filter((l) => l.conseguido).length}/${items.length}`));
-      const grid = el('div', 'lg-grid');
-      grid.append(...items.map((l) => lgCard(l)));
-      sec.append(head, grid);
-      return sec;
-    })
-  );
-  // Los nuevos, de menos a más raro: el mejor, el último. El navegador
-  // recuerda los que ya enseñó, para no repetir el minteo (la demo no guarda nada).
-  const seenKey = `xz_logros_${sessionUid() || 'demo'}`;
-  let seen = [];
-  try {
-    seen = JSON.parse(localStorage.getItem(seenKey) || '[]');
-  } catch {}
-  const fresh = logros
-    .filter((l) => body.nuevos.includes(l.id) && !seen.includes(l.id))
-    .sort((a, b) => LG_ORDER.indexOf(b.rareza) - LG_ORDER.indexOf(a.rareza));
-  try {
-    localStorage.setItem(seenKey, JSON.stringify([...new Set([...seen, ...logros.filter((l) => l.conseguido).map((l) => l.id)])]));
-  } catch {}
-  if (fresh.length) lgMint(fresh);
-}
-
-/* ==========================================================================
    Ballenas (/socios/ballenas/): todo desde el navegador, con datos públicos.
    - Órdenes grandes a mercado de BTC (las que empujan el precio) en OKX
      (perpetuo y spot), Binance (futuros y spot) y Coinbase, por WebSocket.
@@ -6518,7 +6341,6 @@ else {
   if (PAGE === 'fibonacci' && !GATED) initFibonacci();
   if (PAGE === 'ema' && !GATED) initEma();
   if (PAGE === 'ranking' && !GATED) initRanking();
-  if (PAGE === 'logros' && !GATED) initLogros();
   if (PAGE === 'ballenas' && !GATED) initWhales();
 }
 initYear();
