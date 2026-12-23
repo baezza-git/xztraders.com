@@ -30,7 +30,6 @@ const API = {
   scalping: `${API_BASE}/api/mercado/scalping`,
   intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
-  ranking: `${API_BASE}/api/ranking`,
   noticias: `${API_BASE}/api/mercado/noticias`,
   ballenas: `${API_BASE}/api/mercado/ballenas`,
   torneo: `${API_BASE}/api/torneo`,
@@ -448,7 +447,6 @@ const MEMBER_TABS = [
   // próximamente (CB_SOON): sin cifras, solo cómo será y la calculadora.
   { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback', soon: true },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
-  { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
   { page: 'intradia', href: '/socios/intradia/', label: 'Intradía 1H', short: 'Intradía', icon: 'i-rocket' },
@@ -503,9 +501,8 @@ const SIDE_GROUPS = [
   ...(TOURNAMENT_ON
     ? [
         [MONEY_GROUP, ['cashback', 'torneos', 'beneficios']],
-        ['Tu progreso', ['ranking']],
       ]
-    : [['Ganar', ['cashback', 'ranking', 'beneficios']]]),
+    : [['Ganar', ['cashback', 'beneficios']]]),
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
 ];
@@ -515,7 +512,6 @@ const PAGE_META = {
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   cashback: ['Cashback', 'Próximamente: lo que te devolverá cada operación, pagado cada día a las 4:00'],
   torneos: ['Torneo', 'La clasificación de la semana, en directo'],
-  ranking: ['Ranking', 'Tu puesto entre todos los traders de XZ TRADERS este mes'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   intradia: ['Intradía 1H', 'El indicador XZ TRADERS Señales en 1 hora y el gráfico de TradingView'],
@@ -667,11 +663,11 @@ const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
       ['Operar', ['tradingview', 'intradia']],
       [MONEY_GROUP, ['torneos', 'beneficios']],
-      ['Tu progreso', ['cashback', 'indicadores', 'ranking']],
+      ['Tu progreso', ['cashback', 'indicadores']],
     ]
   : [
       ['Operar', ['tradingview', 'intradia']],
-      ['Tu progreso', ['cashback', 'indicadores', 'ranking', 'beneficios']],
+      ['Tu progreso', ['cashback', 'indicadores', 'beneficios']],
     ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping Japonés → Japonés).
@@ -1277,8 +1273,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', torneos: 'el torneo', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -1302,7 +1298,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   const body = el('div', 'lockbox__body');
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, ranking, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -1345,13 +1341,13 @@ function lbankOnlyBox(page) {
   badge.append(icon('i-lock'));
   const body = el('div', 'lockbox__body');
   body.append(
-    el('h2', 'lockbox__title', `${page === 'torneos' ? 'El torneo es' : page === 'cashback' ? 'El cashback diario es' : 'El ranking es'} solo para socios de LBANK`),
+    el('h2', 'lockbox__title', `${page === 'cashback' ? 'El cashback diario es' : 'El torneo es'} solo para socios de LBANK`),
     el(
       'p',
       'lockbox__text',
       page === 'cashback'
         ? 'Lo paga LBANK cada día a las 4:00 a quien opera con el enlace de XZ TRADERS. Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia.'
-        : 'Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia. El ranking es para quien opera en LBANK con el enlace de XZ TRADERS.'
+        : 'Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia. El torneo es para quien opera en LBANK con el enlace de XZ TRADERS.'
     )
   );
   const actions = el('div', 'lockbox__actions');
@@ -1394,7 +1390,7 @@ function applyDepositGate(page) {
 /* Socios de BingX (stats.exchange en la sesión): los botones de operar y de
    depositar van a BingX, y los premios, el torneo y el reto son solo de LBANK
    (src/tiers.js). Se mira una vez, al cargar la página. */
-const LBANK_ONLY_PAGES = ['torneos', 'ranking', 'cashback'];
+const LBANK_ONLY_PAGES = ['torneos', 'cashback'];
 function sessionExchange() {
   try {
     return sessionData()?.stats?.exchange === 'bingx' ? 'bingx' : 'lbank';
@@ -5596,127 +5592,6 @@ function initEma() {
 }
 
 /* ==========================================================================
-   Ranking (/socios/ranking/): el puesto del socio entre todos los traders de
-   XZ TRADERS por volumen de futuros del mes (/api/ranking). El número sube
-   desde el último puesto hasta el suyo; cuenta atrás hasta el cierre del mes.
-   ========================================================================== */
-const RK_MEDALS = ['🥇', '🥈', '🥉'];
-const rkUsd = (n) => (n >= 1e6 ? `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n / 1e6)} M USDT` : formatUsdt(n));
-
-function rkRow(r) {
-  const li = el('li', `rk-row${r.yo ? ' is-me' : ''}${r.puesto <= 3 ? ` is-top${r.puesto}` : ''}`);
-  li.append(
-    el('span', 'rk-row__pos', r.puesto <= 3 ? RK_MEDALS[r.puesto - 1] : `#${formatNumber(r.puesto)}`),
-    el('span', 'rk-row__who', r.yo ? 'Tú' : r.uid),
-    el('b', 'rk-row__vol', rkUsd(r.volumen))
-  );
-  return li;
-}
-
-function rkCountUp(node, to, from) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || from <= to) {
-    node.textContent = formatNumber(to);
-    return;
-  }
-  const t0 = performance.now();
-  const dur = 1400;
-  const step = (t) => {
-    const k = Math.min(1, (t - t0) / dur);
-    const e = 1 - Math.pow(1 - k, 3);
-    node.textContent = formatNumber(Math.round(from - (from - to) * e));
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
-function rkCountdown(end) {
-  const pad = (n) => String(n).padStart(2, '0');
-  const tick = () => {
-    const left = Math.max(0, end - Date.now());
-    const s = Math.floor(left / 1000);
-    setText('[data-rk-d]', String(Math.floor(s / 86400)));
-    setText('[data-rk-h]', pad(Math.floor((s % 86400) / 3600)));
-    setText('[data-rk-m]', pad(Math.floor((s % 3600) / 60)));
-    setText('[data-rk-s]', pad(s % 60));
-  };
-  tick();
-  setInterval(tick, 1000);
-}
-
-async function initRanking() {
-  const msg = document.querySelector('[data-rk-msg]');
-  if (!msg || !session.get()) return;
-  let body;
-  try {
-    const res = await fetch(API.ranking, { headers: { Authorization: `Bearer ${session.get()}` } });
-    body = await res.json();
-    if (body.code === 'no_session') return logout();
-    if (!body.ok) throw new Error(body.code);
-  } catch (err) {
-    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para entrar en el ranking.` : 'No hemos podido cargar el ranking. Inténtalo en unos minutos.';
-    return;
-  }
-  const r = body.ranking;
-  if (!r) {
-    msg.textContent = 'El ranking de este mes se está calculando: vuelve en un rato.';
-    return;
-  }
-  msg.hidden = true;
-  document.querySelector('[data-rk]').hidden = false;
-  const month = new Date(r.cierre - 86_400_000).toLocaleDateString('es-ES', { month: 'long', timeZone: 'UTC' });
-  setText('[data-rk-eyebrow]', `Ranking de la comunidad · ${month}`);
-  const me = r.yo;
-  const pos = document.querySelector('[data-rk-pos]');
-  if (me.puesto) {
-    rkCountUp(pos, me.puesto, r.total);
-    setText('[data-rk-of]', `de ${formatNumber(r.total)} traders con volumen este mes`);
-    const badge = document.querySelector('[data-rk-badge]');
-    badge.hidden = false;
-    badge.textContent = me.puesto <= 3 ? `${RK_MEDALS[me.puesto - 1]} En el podio` : me.puesto <= 10 ? '🔥 Top 10 de la comunidad' : `Top ${me.top} %`;
-  } else {
-    pos.textContent = '—';
-    setText('[data-rk-of]', `Aún sin volumen este mes · ${formatNumber(r.total)} traders en el ranking`);
-  }
-  rkCountdown(r.cierre);
-  // Para subir un puesto
-  const next = me.siguiente;
-  const nextText = document.querySelector('[data-rk-next-text]');
-  const bar = document.querySelector('[data-rk-next-bar]');
-  if (next) {
-    nextText.textContent = me.puesto
-      ? `Te faltan ${formatUsdt(next.falta)} para pasar al puesto #${formatNumber(next.puesto)} (≈ ${trades(Math.max(1, Math.ceil(next.falta / 10_400)))} de 100 USDT a 52x).`
-      : 'Tu primera operación de futuros te mete en el ranking.';
-    const pct = me.puesto ? (me.volumen / (me.volumen + next.falta)) * 100 : 0;
-    bar.style.width = `${Math.max(3, Math.min(100, pct))}%`;
-  } else if (me.puesto === 1) {
-    nextText.textContent = '👑 Eres el número 1 de la comunidad este mes. ¡Defiende el puesto!';
-    bar.style.width = '100%';
-  }
-  const cta = document.querySelector('[data-rk-cta]');
-  cta.href = LINKS.trade;
-  setText('[data-rk-vol]', rkUsd(me.volumen));
-  setText('[data-rk-total]', formatNumber(r.total));
-  setText('[data-rk-sum]', rkUsd(r.volumenTotal));
-  // Podio y top 10
-  const podium = document.querySelector('[data-rk-podium]');
-  podium.replaceChildren(
-    ...[1, 0, 2]
-      .map((i) => r.top[i])
-      .filter(Boolean)
-      .map((t) => {
-        const card = el('div', `rk-podium__item is-p${t.puesto}${t.yo ? ' is-me' : ''}`);
-        card.append(el('span', 'rk-podium__medal', RK_MEDALS[t.puesto - 1]), el('strong', '', t.yo ? 'Tú' : t.uid), el('small', '', rkUsd(t.volumen)), el('i', 'rk-podium__step', `#${t.puesto}`));
-        return card;
-      })
-  );
-  document.querySelector('[data-rk-top]').replaceChildren(...r.top.slice(3).map(rkRow));
-  const near = document.querySelector('[data-rk-near]');
-  near.replaceChildren(...r.cerca.map(rkRow));
-  document.querySelector('[data-rk-near-empty]').hidden = r.cerca.length > 0;
-  setText('[data-rk-note]', `El ranking se actualiza una vez al día con los datos de LBANK (último: ${new Date(r.actualizado).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}); tu volumen, al momento. Cuenta el volumen de futuros del mes. UID ocultos.`);
-}
-
-/* ==========================================================================
    Ballenas (/socios/ballenas/): todo desde el navegador, con datos públicos.
    - Órdenes grandes a mercado de BTC (las que empujan el precio) en OKX
      (perpetuo y spot), Binance (futuros y spot) y Coinbase, por WebSocket.
@@ -6522,7 +6397,6 @@ else {
   if (PAGE === 'volumen' && !GATED) initVolumeProfile();
   if (PAGE === 'fibonacci' && !GATED) initFibonacci();
   if (PAGE === 'ema' && !GATED) initEma();
-  if (PAGE === 'ranking' && !GATED) initRanking();
   if (PAGE === 'ballenas' && !GATED) initWhales();
 }
 initYear();

@@ -64,7 +64,7 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 **EMA 200** (`/socios/ema/`, `initEma` en `main.js`, solo con depósito). Velas de OKX (`vpFetch`, ~1.200 al cargar para que la EMA coincida con la de TradingView; después solo las últimas, cada 30 s) y la EMA de 200 cierres en dorado (`emaOf`: arranca con la media simple, como TradingView). Al lado: tendencia (precio por encima o por debajo), distancia, pendiente de las últimas 10 velas y último cruce. Las 36 monedas, de 1m a 1D, con pantalla completa.
 
-**Ranking** (`/socios/ranking/`, `GET /api/ranking`, solo socios de LBANK con depósito). Todos los traders de XZ TRADERS (invitados directos) por volumen de futuros del mes (calendario de LBANK, UTC+8). Lo guarda la tarea del torneo (`src/torneo/job.js`, `v1/ranking/<mes>` en Blobs, con UID completos) en cada actualización diaria y, si falta el del mes, en la siguiente pasada horaria. La API (`buildRanking` en `src/handler.js`) usa el volumen más reciente de la sesión del socio para su puesto y devuelve: puesto, total, top %, lo que falta para subir un puesto, el top 10 y los que tiene cerca (UID ocultos; el suyo no se envía) y el cierre del mes. La página anima el puesto y tiene la cuenta atrás hasta fin de mes.
+**Ranking**: retirado del área de socios (`/socios/ranking/` lleva al Inicio). El servidor sigue teniendo `GET /api/ranking`, sin uso en la web.
 
 **Logros**: retirados. La página `/socios/logros/` lleva al Inicio de socios y no sale en el menú; `src/logros.js` y `GET /api/logros` siguen en el servidor, sin uso, con los logros ya guardados.
 
