@@ -346,6 +346,15 @@ function el(tag, className, text) {
 }
 
 const setText = (selector, text) => document.querySelectorAll(selector).forEach((n) => (n.textContent = text));
+// Volumen con «USDT» aparte, más pequeño (en móvil caben las cifras en una línea).
+function setVol(selector, n) {
+  const text = formatVol(n);
+  const num = text.replace(/\s*USDT$/, '');
+  document.querySelectorAll(selector).forEach((node) => {
+    node.textContent = num;
+    if (num !== text) node.append(' ', el('small', 'kpi__unit', 'USDT'));
+  });
+}
 
 function isSafeUrl(url) {
   try {
@@ -1650,10 +1659,10 @@ function renderStats(profile) {
   // Fecha de hoy en la cabecera: «martes, 22 de diciembre de 2026».
   setText('[data-today]', new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase()));
 
-  setText('[data-kpi-month]', formatVol(v.month || 0));
+  setVol('[data-kpi-month]', v.month || 0);
   setText('[data-kpi-month-note]', `Mes pasado: ${formatVol(v.previousMonth || 0)}`);
-  setText('[data-kpi-week]', formatVol(v.week || 0));
-  setText('[data-kpi-total]', formatVol(v.lifetime || 0));
+  setVol('[data-kpi-week]', v.week || 0);
+  setVol('[data-kpi-total]', v.lifetime || 0);
   if (profile.since) {
     const d = lbankDate(profile.since);
     setText('[data-kpi-total-note]', `Desde ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`);

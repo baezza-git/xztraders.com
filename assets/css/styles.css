@@ -15455,3 +15455,230 @@ body[data-page="panel"] .page-head + section {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Área de socios en móvil (2.º estudio de UX): marca destacada arriba,
+   cifras que caben en una línea, cabeceras más compactas y controles de los
+   gráficos en filas deslizables para que el gráfico salga antes.
+   ========================================================================== */
+.kpi__unit {
+  color: var(--text-3);
+  font-size: 0.55em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+@media (max-width: 1020px) {
+  /* Marca de arriba como en el escritorio: logo en su cuadrado y el dominio en degradado */
+  body.has-tabbar .nav .brand {
+    gap: 9px;
+  }
+
+  body.has-tabbar .nav .brand__mark {
+    box-sizing: content-box;
+    width: 20px;
+    height: 15px;
+    padding: 7px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 9px;
+    background: linear-gradient(160deg, #26223a, #121119);
+    box-shadow: 0 0 14px -4px rgba(167, 139, 250, 0.75);
+  }
+
+  body.has-tabbar .nav .brand__name--site {
+    display: inline;
+    background: linear-gradient(100deg, #ffffff 0%, #e4e4ee 30%, var(--violet-hi) 42%, #ffffff 50%, var(--violet-hi) 58%, #e4e4ee 70%, #ffffff 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    animation: side-brand-text 5s linear infinite;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Cabecera de cada sección: menos aire para llegar antes al contenido */
+  .dash-hero {
+    padding: calc(var(--nav-h) + 18px) 0 14px;
+  }
+
+  .dash-hero__text {
+    gap: 10px;
+  }
+
+  .dash-hero .title--xl {
+    font-size: clamp(1.6rem, 7.4vw, 1.95rem);
+    line-height: 1.12;
+  }
+
+  .dash-hero .lead {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .page-head {
+    padding-top: calc(var(--nav-h) + 16px);
+  }
+
+  /* Controles de los gráficos: cada grupo en una fila que se desliza */
+  .liq-filters,
+  .vp-bar .liq-filters,
+  .liq-filters:has(.coin-more) {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .liq-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .liq-filters > * {
+    flex: none;
+  }
+
+  .liq-filters button,
+  .coin-more {
+    min-height: 36px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 13px;
+  }
+
+  .liq-filters button {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+
+  /* Que las filas deslizables no ensanchen la página */
+  .tv__head .liq-filters,
+  .hm__ctrls .liq-filters,
+  .vp-bar .liq-filters {
+    contain: inline-size;
+  }
+
+  .tv__head,
+  .hm__head,
+  .hm__ctrls,
+  .vp-bar,
+  .cy-panel {
+    min-width: 0;
+  }
+
+  .hm__ctrls {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .vp-bar .liq-filters:has(.coin-more) {
+    flex: 1 1 0;
+  }
+
+  .vp-bar .liq-filters:not(:has(.coin-more)) {
+    flex: 1 1 100%;
+  }
+
+  /* La fila de monedas ocupa todo el ancho; temporalidad y «Pantalla completa», juntas debajo */
+  .tv__head .liq-filters:has(.coin-more),
+  .hm__ctrls .liq-filters:has(.coin-more) {
+    flex: 1 1 100%;
+  }
+
+  .tv__head .liq-filters:not(:has(.coin-more)),
+  .hm__ctrls .liq-filters:not(:has(.coin-more)) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hm__full,
+  .tv__head .hm__full {
+    flex: none;
+    justify-content: center;
+    width: 38px;
+    height: 36px;
+    margin-left: 0;
+    padding: 0;
+  }
+
+  .hm__full span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .hm__full svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Indicadores: tarjetas más compactas */
+  .perk.ind {
+    gap: 8px;
+    padding: 18px 16px;
+  }
+
+  .perk.ind h3 {
+    font-size: 17px;
+  }
+
+  .perk.ind p {
+    font-size: 14px;
+  }
+
+  /* Menú: casillas algo más bajas para ver más secciones sin desplazarse */
+  .mmenu__tile {
+    min-height: 72px;
+    gap: 6px;
+    padding: 10px 6px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Inicio: las cifras en una línea, con «USDT» pequeño */
+  .kpi__icon {
+    display: none;
+  }
+
+  .kpi__label {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kpi__value {
+    font-size: clamp(18px, 5.6vw, 22px);
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+@media (max-width: 380px) {
+  .kpi {
+    padding: 14px 13px;
+  }
+
+  .kpi__label {
+    font-size: 12.5px;
+  }
+
+  .kpi__value {
+    font-size: 17px;
+    letter-spacing: -0.03em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.has-tabbar .nav .brand__name--site {
+    animation: none;
+  }
+}
