@@ -185,7 +185,7 @@ function layout(env, { preheader, title, intro, button, link, foot }) {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#000000">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#000000"><tr><td align="center" style="padding:40px 16px 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
-<tr><td align="center" style="padding:0 0 28px"><a href="${site}/" style="text-decoration:none"><img src="${site}/assets/img/email-logo.png" width="172" height="26" alt="XZ TRADERS" style="display:block;border:0;outline:none;width:172px;height:26px;color:#ffffff;font-size:16px;font-weight:700;letter-spacing:2px"></a></td></tr>
+<tr><td align="center" style="padding:0 0 28px"><a href="${site}/" style="text-decoration:none"><img src="${site}/assets/img/email-logo-2.png" width="216" height="49" alt="XZ TRADERS" style="display:block;border:0;outline:none;width:216px;height:49px;color:#ffffff;font-size:16px;font-weight:700;letter-spacing:2px"></a></td></tr>
 <tr><td style="background:#0f0f14;border:1px solid #23232c;border-radius:20px;overflow:hidden">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td style="height:3px;line-height:3px;font-size:0;background:#8b7bff;background-image:linear-gradient(90deg,#5b4bdb,#8b7bff,#c3c1ff);border-radius:20px 20px 0 0">&nbsp;</td></tr>
