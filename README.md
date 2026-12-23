@@ -333,3 +333,9 @@ Todo lo que pasa solo cada día (horas, qué hace, dónde mirar si falla y qué 
 | 30+ días sin operar | N días sin operar · Vuelve a operar hoy | Operar en LBANK/BingX |
 
 Activos, master y cuentas demo no ven nada. Con el historial a medias (`complete: false`) tampoco se dice «primera operación».
+
+También en la página: `initStepBanner()` lo pone debajo de la cabecera (no en las páginas bloqueadas, que ya enseñan el aviso de depósito, ni en el Inicio salvo para volver a operar). Con el aviso en la página, el de instalar la app no sale: un aviso a la vez.
+
+## Textos
+
+Web sencilla: frases cortas, con marketing, que inviten a operar como trader de XZ TRADERS sin presionar. Sin resultados ni testimonios inventados; se mantienen «No es un pago» y «no es una recomendación de inversión».

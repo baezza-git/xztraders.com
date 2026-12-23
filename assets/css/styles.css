@@ -16316,3 +16316,83 @@ body[data-page="panel"] .page-head + section {
     animation: none;
   }
 }
+
+/* ---------- Siguiente paso, en la página (main.js, initStepBanner) */
+.stepban {
+  margin-top: 4px;
+  margin-bottom: 18px;
+}
+.stepban__card {
+  --c: 240, 185, 58;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px 18px 22px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--c), 0.5);
+  border-radius: 20px;
+  color: var(--text);
+  text-decoration: none;
+  background:
+    radial-gradient(70% 160% at 0% 0%, rgba(var(--c), 0.22), rgba(var(--c), 0) 70%),
+    linear-gradient(90deg, rgba(var(--c), 0.08), rgba(var(--c), 0.02));
+  box-shadow: 0 18px 40px -24px rgba(var(--c), 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: xz-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.stepban__card.nextstep--operar,
+.stepban__card.nextstep--inactivo {
+  --c: 139, 124, 255;
+}
+.stepban__card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: rgb(var(--c));
+}
+.stepban__body {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.stepban__title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.stepban__text {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.stepban__cta.btn {
+  flex: none;
+  gap: 8px;
+  padding: 11px 18px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.stepban__cta svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s;
+}
+.stepban__card:hover .stepban__cta svg {
+  transform: translateX(2px);
+}
+@media (max-width: 640px) {
+  .stepban__card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px;
+  }
+  .stepban__title {
+    font-size: 18px;
+  }
+  .stepban__cta.btn {
+    justify-content: center;
+  }
+}

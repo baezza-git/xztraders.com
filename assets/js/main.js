@@ -1551,7 +1551,7 @@ function initLogin() {
 }
 
 const TIER_LEADS = {
-  socio: 'Bienvenido a XZ TRADERS: con tu depósito y tu primera operación de futuros tienes todos los indicadores XZ TRADERS.',
+  socio: 'Ya eres trader XZ: todos los indicadores son tuyos.',
   bronce: 'Tu primer nivel de socio: tu volumen ya cuenta en XZ TRADERS.',
   plata: 'Nivel PLATA: operas con constancia y se nota.',
   oro: 'Estás entre los socios que más operan.',
@@ -1638,20 +1638,20 @@ function nextStep() {
   const tasks = '/socios/#tareas';
   if (stats.pending) {
     return stats.pending === 'not_direct'
-      ? { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Hazte socio con nuestro enlace', text: `Tu cuenta de ${EXCHANGE_NAME} es de otro enlace. Mira cómo arreglarlo.`, href: tasks }
-      : { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Verifica tu UID', text: `Aún no te vemos como socio en ${EXCHANGE_NAME}. Mira cómo hacerlo.`, href: tasks };
+      ? { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Únete con nuestro enlace', text: 'Tu cuenta es de otro enlace. Te ayudamos.', cta: 'Ver cómo', href: tasks }
+      : { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Activa tu cuenta de socio', text: 'Verifica tu UID y entra en XZ TRADERS.', cta: 'Verificar', href: tasks };
   }
   if (!stats.deposited) {
-    return { stage: 'deposito', kicker: 'Paso 2 de 3', title: `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS}`, text: 'Desbloquea todo. No es un pago: el dinero sigue en tu cuenta.', href: tasks };
+    return { stage: 'deposito', kicker: 'Paso 2 de 3', title: `Desbloquea todo con ${MIN_DEPOSIT} USDT`, text: 'También vale USDC. Sigue siendo tu dinero.', cta: 'Depositar', href: tasks };
   }
   if (!(stats.lifetime > 0)) {
     if (stats.complete === false) return null; // historial a medias: mejor no decir nada
-    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Desbloquea todos los indicadores XZ TRADERS en TradingView.', href: LINKS.trade, external: true };
+    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Y opera con todos los indicadores XZ.', cta: 'Operar ahora', href: LINKS.trade, external: true };
   }
   const last = Number(stats.lastTrade);
   const days = last ? Math.floor((Date.now() - last) / 86_400_000) : 0;
   if (days >= INACTIVE_DAYS) {
-    return { stage: 'inactivo', kicker: `${days} días sin operar`, title: 'Vuelve a operar hoy', text: 'Cada operación sube tu volumen y tu nivel de socio.', href: LINKS.trade, external: true };
+    return { stage: 'inactivo', kicker: `${days} días sin operar`, title: 'El mercado no espera', text: 'Vuelve hoy y sigue subiendo de nivel.', cta: 'Volver a operar', href: LINKS.trade, external: true };
   }
   return null;
 }
@@ -1674,6 +1674,34 @@ function stepCard(step, where) {
   return a;
 }
 
+// El mismo paso, destacado en la página, debajo de la cabecera. No en las
+// páginas bloqueadas (ya enseñan el aviso de depósito) ni en el Inicio, que
+// tiene sus tareas, salvo para volver a operar.
+function initStepBanner(gated) {
+  const step = nextStep();
+  if (!step || gated || !MEMBER_PAGES.includes(PAGE)) return;
+  if (PAGE === 'panel' && step.stage !== 'inactivo') return;
+  const head = document.querySelector('main .page-head, main .dash-hero');
+  if (!head) return;
+  const sec = el('section', 'stepban container');
+  const card = el('a', `stepban__card nextstep--${step.stage}`);
+  card.href = step.href;
+  if (step.external) {
+    card.target = '_blank';
+    card.rel = 'noopener';
+  }
+  const top = el('span', 'nextstep__top');
+  top.append(el('span', 'nextstep__dot'), el('span', '', step.kicker));
+  const body = el('span', 'stepban__body');
+  body.append(top, el('strong', 'stepban__title', step.title), el('span', 'stepban__text', step.text));
+  const cta = el('span', 'btn stepban__cta', step.cta);
+  const go = icon(step.external ? 'i-arrow-up' : 'i-arrow');
+  cta.append(go);
+  card.append(body, cta);
+  sec.append(card);
+  head.after(sec);
+}
+
 // Aviso para depositar: en Ventajas e Indicadores, encima; en las pestañas
 // bloqueadas (GATED_PAGES), en lugar de la página.
 function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL, big = false, pending = null } = {}) {
@@ -1689,8 +1717,8 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
         'p',
         'lockbox__text',
         pending === 'not_direct'
-          ? `Tu cuenta de ${EXCHANGE_NAME} está registrada con el enlace de otra persona. Para ser socio, crea tu cuenta con el enlace de XZ TRADERS. Si tienes dudas, escribe a Soporte.`
-          : `Aún no vemos tu UID como socio de XZ TRADERS. Si no tienes cuenta, créala con nuestro enlace. Si acabas de registrarte, puede tardar unos minutos: se desbloquea solo.`
+          ? `Tu cuenta de ${EXCHANGE_NAME} es de otro enlace. Créala con el de XZ TRADERS para ser socio. ¿Dudas? Escribe a Soporte.`
+          : `Aún no te vemos como socio. Crea tu cuenta con nuestro enlace; si acabas de hacerlo, se activa sola en unos minutos.`
       )
     );
     const actions = el('div', 'lockbox__actions');
@@ -1706,7 +1734,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
   }
   body.append(
     el('h2', 'lockbox__title', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear ${what}`),
-    el('p', 'lockbox__text', `Es tu primera tarea de socio: con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} se desbloquea todo (estrategia, indicadores, academia, TradingView, liquidaciones, calendario y noticias). No es un pago: el dinero sigue siendo tuyo. Al depositar, se desbloquea solo en unos minutos.`)
+    el('p', 'lockbox__text', `Con ${MIN_DEPOSIT} ${DEPOSIT_COINS} en tu cuenta de ${EXCHANGE_NAME} tienes todo XZ TRADERS. No es un pago: el dinero sigue siendo tuyo.`)
   );
   if (amount > 0) {
     const progress = el('div', 'lockbox__progress');
@@ -1714,7 +1742,7 @@ function depositBox({ what = 'todo', amount = null, guideUrl = DEPOSIT_GUIDE_URL
     const fill = el('i');
     fill.style.width = `${Math.min(100, (amount / MIN_DEPOSIT) * 100)}%`;
     bar.append(fill);
-    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} ${DEPOSIT_COINS}/USDC`), bar);
+    progress.append(el('p', '', `Llevas ${formatNumber(amount)} de ${MIN_DEPOSIT} ${DEPOSIT_COINS}`), bar);
     body.append(progress);
   }
   const actions = el('div', 'lockbox__actions');
@@ -4963,13 +4991,14 @@ function installTile() {
 
 // Aviso en el Inicio (móvil y tableta), que se puede cerrar durante 30 días.
 function installCard() {
-  const card = el('section', 'appcard container');
-  card.dataset.installCard = '';
+  const wrap = el('section', 'container appwrap');
+  wrap.dataset.installCard = '';
+  const card = el('div', 'appcard');
   const img = el('img', 'appcard__icon');
   img.src = '/assets/img/app-192.png';
   img.alt = '';
   const text = el('div', 'appcard__text');
-  text.append(el('strong', '', 'Lleva XZ TRADERS en tu móvil'), el('span', '', 'Instálala como app: un toque desde tu pantalla de inicio y a pantalla completa.'));
+  text.append(el('strong', '', 'XZ TRADERS en tu móvil'), el('span', '', 'Instala la app y opera a un toque.'));
   const go = el('button', 'btn appcard__go');
   go.type = 'button';
   go.dataset.installApp = '';
@@ -4982,10 +5011,11 @@ function installCard() {
     try {
       localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now()));
     } catch {}
-    card.remove();
+    wrap.remove();
   });
   card.append(img, text, go, x);
-  return card;
+  wrap.append(card);
+  return wrap;
 }
 
 function installCardHidden() {
@@ -5001,7 +5031,8 @@ function refreshInstall() {
   document.querySelectorAll('.mmenu__tile--app').forEach((b) => (b.hidden = !ok));
   const card = document.querySelector('[data-install-card]');
   if (!ok) card?.remove();
-  else if (!card && PAGE === 'panel' && !installCardHidden() && window.matchMedia('(max-width: 1024px)').matches) {
+  // Un solo aviso a la vez: si hay un paso pendiente en la página, ese manda.
+  else if (!card && PAGE === 'panel' && !installCardHidden() && !document.querySelector('.stepban') && window.matchMedia('(max-width: 1024px)').matches) {
     document.querySelector('[data-dash-content] .page-head')?.after(installCard());
   }
 }
@@ -7184,6 +7215,7 @@ if (PAGE === 'inicio' && location.hash === '#entrar') window.location.replace('/
 initScrollHints();
 
 const GATED = applyDepositGate(PAGE);
+initStepBanner(GATED);
 initMoney(PAGE);
 if (PAGE === 'panel') {
   initDashboard();
