@@ -7441,6 +7441,22 @@ body[data-page="tradingview"] main .container {
   background: #00C853;
 }
 
+/* Intradía 1H: triángulos LONG (verde, hacia arriba) y SHORT (rojo, hacia abajo) */
+.xz-legend__t {
+  width: 0;
+  height: 0;
+  margin-left: 10px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid #f14040;
+}
+
+.xz-legend__t.is-up {
+  margin-left: 0;
+  border-top: 0;
+  border-bottom: 8px solid #30d453;
+}
+
 .xz-legend__z {
   width: 16px;
   height: 10px;

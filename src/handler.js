@@ -24,6 +24,7 @@ import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heat
 import { academiaForMembers } from './academia.js';
 import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } from './bingx.js';
 import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
+import { INTRADIA_COINS, INTRADIA_TFS, fetchIntradiaCandles, intradiaView } from './intradia.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
 import { loadFng } from './miedo.js';
@@ -53,6 +54,7 @@ export function resetState() {
   tournamentCache = null;
   heatmapCache.clear();
   scalpingCache.clear();
+  intradiaCache.clear();
   newsCache.clear();
   clearTranslations();
   cycleCache = null;
@@ -243,6 +245,33 @@ async function scalping(request, env, { now, fetchImpl }) {
     }
   }
   return json({ ok: true, scalping: scalpingCache.get(key).view }, 200);
+}
+
+// Indicador XZ Intradía 1H (src/intradia.js): igual que el Scalping, con
+// sesión y depósito, y las velas en memoria un minuto.
+const INTRADIA_CACHE_MS = 60_000;
+const intradiaCache = new Map(); // `${coin}:${tf}` → { candles, view, at }
+
+async function intradia(request, env, { now, fetchImpl }) {
+  const session = readSession(readBearer(request), hasSecret(env) ? env.SESSION_SECRET : null, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  const url = new URL(request.url);
+  const coin = String(url.searchParams.get('moneda') || 'BTC').toUpperCase();
+  const tf = String(url.searchParams.get('tf') || '60');
+  if (!INTRADIA_COINS.includes(coin) || !INTRADIA_TFS[tf]) return json({ ok: false, code: 'bad_request' }, 400);
+  const key = `${coin}:${tf}`;
+  const cached = intradiaCache.get(key);
+  if (!cached || now - cached.at > INTRADIA_CACHE_MS) {
+    try {
+      const candles = await fetchIntradiaCandles(coin, tf, cached?.candles, fetchImpl);
+      intradiaCache.set(key, { candles, view: intradiaView(coin, tf, candles, now), at: now });
+    } catch (err) {
+      console.error(`XZ Intradía: ${err.message}`);
+      if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, intradia: intradiaCache.get(key).view }, 200);
 }
 
 // Acceso con el UID de BingX: mismos límites y caché que LBANK, con «bx:»
@@ -617,7 +646,7 @@ export async function handleApi(request, env, options = {}) {
 async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null } = {}) {
   const cors = corsHeaders(request, env);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -635,6 +664,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
   else response = me(request, env, { now });
 

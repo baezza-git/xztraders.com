@@ -28,6 +28,7 @@ const API = {
   me: `${API_BASE}/api/me`,
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
+  intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
   ranking: `${API_BASE}/api/ranking`,
   noticias: `${API_BASE}/api/mercado/noticias`,
@@ -450,6 +451,7 @@ const MEMBER_TABS = [
   { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-rank' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping', icon: 'i-tv' },
+  { page: 'intradia', href: '/socios/intradia/', label: 'Intradía 1H', short: 'Intradía', icon: 'i-rocket' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
   { page: 'ema', href: '/socios/ema/', label: 'EMA 200', icon: 'i-ema' },
@@ -495,8 +497,8 @@ const MONEY_GROUP = 'Gana dinero';
 const SIDE_GROUPS = [
   // Academia justo debajo de Mi Estrategia.
   ['General', ['panel', 'estrategia', 'academia', 'indicadores']],
-  // Operar: el gráfico con el indicador en 1 minuto.
-  ['Operar', ['tradingview']],
+  // Operar: los gráficos con nuestros indicadores (1 minuto y 1 hora).
+  ['Operar', ['tradingview', 'intradia']],
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
   ...(TOURNAMENT_ON
     ? [
@@ -516,6 +518,7 @@ const PAGE_META = {
   ranking: ['Ranking', 'Tu puesto entre todos los traders de XZ TRADERS este mes'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
+  intradia: ['Intradía 1H', 'El indicador XZ TRADERS Señales en 1 hora y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
   ema: ['EMA 200', 'La EMA de 200 en dorado: la tendencia de un vistazo'],
   fibonacci: ['Fibonacci', 'El Fibonacci XZ TRADERS, dentro del gráfico'],
@@ -662,12 +665,12 @@ const MARKET_HINTS = {
 };
 const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
-      ['Operar', ['tradingview']],
+      ['Operar', ['tradingview', 'intradia']],
       [MONEY_GROUP, ['torneos', 'beneficios']],
       ['Tu progreso', ['cashback', 'indicadores', 'ranking']],
     ]
   : [
-      ['Operar', ['tradingview']],
+      ['Operar', ['tradingview', 'intradia']],
       ['Tu progreso', ['cashback', 'indicadores', 'ranking', 'beneficios']],
     ];
 
@@ -1274,8 +1277,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'tradingview', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', tradingview: 'el Scalping 1min', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'torneos', 'ranking', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'Mi Estrategia y el Indicador Japonés', torneos: 'el torneo', ranking: 'el ranking', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (premios y torneo).
@@ -3496,8 +3499,11 @@ function initCoinMore(group, attr) {
   });
 }
 const TV_INTERVALS = ['1', '5', '15', '60', '240', 'D'];
-const XZ_TFS = ['1', '5'];
-const XZ_REFRESH = { 1: 15_000, 5: 30_000 };
+// La misma página sirve para el Intradía 1H (/socios/intradia/): otro indicador
+// (XZ TRADERS Señales, /api/mercado/intradia) en velas de 1 hora.
+const IS_INTRADIA = document.body.dataset.page === 'intradia';
+const XZ_TFS = IS_INTRADIA ? ['60'] : ['1', '5'];
+const XZ_REFRESH = { 1: 15_000, 5: 30_000, 60: 60_000 };
 const XZ_DECIMALS = { BTC: 1, ETH: 2, SOL: 2, XRP: 4, DOGE: 5 };
 const XZ_UP = '#00C853';
 const XZ_DOWN = '#FF1744';
@@ -3661,6 +3667,124 @@ class XzPrimitive {
 
 const xz = { chart: null, candles: null, emaR: null, emaL: null, prim: null, key: '', seq: 0, timer: null, active: false, state: null };
 
+/* Intradía 1H: la última operación como la herramienta de posición de
+   TradingView (zonas TP1, TP2 y SL de 18 velas, con la entrada y sus precios
+   a la derecha), las señales LONG / SHORT de todas las velas y los checks
+   (✔ TP1 o ✖ SL, lo que toque antes; ✔ TP2). */
+class IdPrimitive extends XzPrimitive {
+  drawBack(target) {
+    const v = this.visible();
+    const u = this.d?.ultima;
+    if (!v || !u) return;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const x1 = this.x(u.i0);
+      const x2 = this.x(u.i1);
+      const yE = this.y(u.entrada);
+      if ([x1, x2, yE].includes(null)) return;
+      const w = Math.max(2, x2 - x1);
+      for (const [from, to, fill] of [
+        [u.entrada, u.tp, 'rgba(48, 212, 83, 0.16)'],
+        [u.tp, u.tp2, 'rgba(48, 212, 83, 0.08)'],
+        [u.entrada, u.sl, 'rgba(241, 64, 64, 0.16)'],
+      ]) {
+        const a = this.y(from);
+        const b = this.y(to);
+        if (a === null || b === null) continue;
+        ctx.fillStyle = fill;
+        ctx.fillRect(x1, Math.min(a, b), w, Math.abs(a - b));
+      }
+      ctx.strokeStyle = 'rgba(160, 160, 170, 0.9)';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x1, yE);
+      ctx.lineTo(x2, yE);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  drawTop(target) {
+    const v = this.visible();
+    if (!v) return;
+    const { senales, ultima: u, bars, coin } = this.d;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      ctx.textAlign = 'center';
+      // Señales: triángulo bajo la vela (LONG) o sobre ella (SHORT), con su texto.
+      for (const sg of senales) {
+        if (sg.i < v.from || sg.i > v.to) continue;
+        const bar = bars[sg.i];
+        const x = this.x(sg.i);
+        const y = this.y(sg.dir === 1 ? bar.low : bar.high);
+        if (!bar || x === null || y === null) continue;
+        const color = sg.dir === 1 ? '#30d453' : '#f14040';
+        const tip = sg.dir === 1 ? y + 6 : y - 6;
+        const base = sg.dir === 1 ? tip + 9 : tip - 9;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, tip);
+        ctx.lineTo(x + 6, base);
+        ctx.lineTo(x - 6, base);
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = '700 10.5px system-ui, sans-serif';
+        ctx.textBaseline = sg.dir === 1 ? 'top' : 'bottom';
+        ctx.fillText(sg.dir === 1 ? 'LONG' : 'SHORT', x, sg.dir === 1 ? base + 3 : base - 3);
+      }
+      if (!u) return;
+      // Precios a la derecha de la caja (como las etiquetas del script).
+      const x2 = this.x(u.i1);
+      if (x2 !== null) {
+        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        for (const [label, price, bg, fg] of [
+          ['TP2', u.tp2, 'rgba(48, 212, 83, 0.7)', '#000'],
+          ['TP1', u.tp, '#30d453', '#000'],
+          ['ENTRADA', u.entrada, 'rgba(255, 235, 59, 0.85)', '#000'],
+          ['SL', u.sl, '#f14040', '#fff'],
+        ]) {
+          const y = this.y(price);
+          if (y === null) continue;
+          const text = `${label}: ${xzPrice(price, coin)}$`;
+          const w = ctx.measureText(text).width + 12;
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(x2, y);
+          ctx.lineTo(x2 + 6, y - 9);
+          ctx.lineTo(x2 + 6 + w, y - 9);
+          ctx.lineTo(x2 + 6 + w, y + 9);
+          ctx.lineTo(x2 + 6, y + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = fg;
+          ctx.fillText(text, x2 + 12, y + 0.5);
+        }
+      }
+      // Checks: ✔ verde (TP1, TP2) o ✖ rojo (SL), en el precio tocado.
+      ctx.textAlign = 'center';
+      ctx.font = '700 12px system-ui, sans-serif';
+      for (const [i, price, good] of [
+        [u.iTp1, u.tp, true],
+        [u.iSl, u.sl, false],
+        [u.iTp2, u.tp2, true],
+      ]) {
+        if (i === null) continue;
+        const x = this.x(i);
+        const y = this.y(price);
+        if (x === null || y === null) continue;
+        ctx.fillStyle = good ? '#16a34a' : '#dc2626';
+        ctx.beginPath();
+        ctx.roundRect(x - 10, y - 10, 20, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(good ? '✔' : '✖', x, y + 1);
+      }
+    });
+  }
+}
+
 function xzCreate(box) {
   const L = window.LightweightCharts;
   if (!L) return false;
@@ -3675,6 +3799,11 @@ function xzCreate(box) {
     localization: { locale: 'es-ES', priceFormatter: (price) => xzPrice(price, xz.state?.coin) },
   });
   xz.candles = xz.chart.addSeries(L.CandlestickSeries, { upColor: '#22c98a', downColor: '#f05252', borderVisible: false, wickUpColor: '#22c98a', wickDownColor: '#f05252' });
+  if (IS_INTRADIA) {
+    xz.prim = new IdPrimitive();
+    xz.candles.attachPrimitive(xz.prim);
+    return true;
+  }
   const line = { lineWidth: 1, lineStyle: L.LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
   xz.emaR = xz.chart.addSeries(L.LineSeries, { ...line, color: '#ffffff' });
   xz.emaL = xz.chart.addSeries(L.LineSeries, { ...line, color: '#F5C542' });
@@ -3731,6 +3860,49 @@ function xzRender(d, fresh) {
   setText('[data-xz-reset]', xzReset());
 }
 
+function idRender(d, fresh) {
+  const coin = d.coin;
+  if (XZ_DECIMALS[coin] === undefined && d.velas.length) XZ_DECIMALS[coin] = decimalsFor(d.velas.at(-1)[4]);
+  const tfSec = 3600;
+  const bars = d.velas.map(([t, o, h, l, c]) => ({ time: xzLocal(t), open: o, high: h, low: l, close: c }));
+  const first = d.velas[0][0];
+  const index = (t) => (t === null ? null : Math.round((t - first) / tfSec));
+  const dec = XZ_DECIMALS[coin] ?? 2;
+  xz.candles.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
+  xz.candles.setData(bars);
+  const u = d.ultima;
+  xz.prim.set({
+    n: bars.length,
+    bars,
+    coin,
+    senales: d.senales.map((sg) => ({ ...sg, i: index(sg.t) })),
+    ultima: u && { ...u, i0: index(u.desde), i1: index(u.hasta), iTp1: index(u.tp1), iSl: index(u.slTocado), iTp2: index(u.tp2Tocado) },
+  });
+  if (fresh) {
+    // Las últimas velas (menos en el móvil) y, a la derecha, sitio para la caja y sus precios (~130 px).
+    const w = xz.chart.timeScale().width() || 600;
+    const n = w < 600 ? 50 : 120;
+    const last = bars.length - 1;
+    const right = u ? Math.max(0, index(u.hasta) - last) : 0;
+    const pad = Math.max(4, (130 * (n + right)) / Math.max(200, w - 130));
+    xz.chart.timeScale().setVisibleLogicalRange({ from: last - n, to: last + right + pad });
+  }
+
+  // Resumen: la última señal y cómo va, y las de las últimas 24 h y del histórico.
+  const op = document.querySelector('[data-id-op]');
+  if (u) {
+    const estado = u.slTocado ? 'SL ✖' : u.tp2Tocado ? 'TP1 ✔ · TP2 ✔' : u.tp1 ? 'TP1 ✔ · a por el TP2' : 'en curso';
+    op.textContent = `${u.dir === 1 ? 'LONG' : 'SHORT'} ${xzPrice(u.entrada, coin)} → TP1 ${xzPrice(u.tp, coin)} · TP2 ${xzPrice(u.tp2, coin)} · SL ${xzPrice(u.sl, coin)} (${estado})`;
+    op.className = u.dir === 1 ? 'is-up' : 'is-down';
+  } else {
+    op.textContent = '—';
+    op.className = '';
+  }
+  setText('[data-id-hoy]', `L${d.stats.hoy.largos}/S${d.stats.hoy.cortos}`);
+  setText('[data-id-hist-label]', `Últimos ${d.stats.dias} días`);
+  setText('[data-id-hist]', `L${d.stats.largos}/S${d.stats.cortos} · TP1 ✔ ${d.stats.tp1} · SL ✖ ${d.stats.sl} · TP2 ✔ ${d.stats.tp2}`);
+}
+
 async function xzLoad() {
   clearTimeout(xz.timer);
   if (!xz.active) return;
@@ -3744,12 +3916,13 @@ async function xzLoad() {
     msg.textContent = 'Cargando el gráfico…';
   }
   try {
-    const res = await fetch(`${API.scalping}?moneda=${coin}&tf=${xzTf}`, { headers: { Authorization: `Bearer ${session.get()}` } });
+    const res = await fetch(`${IS_INTRADIA ? API.intradia : API.scalping}?moneda=${coin}&tf=${xzTf}`, { headers: { Authorization: `Bearer ${session.get()}` } });
     const body = await res.json();
     if (seq !== xz.seq || !xz.active) return; // llegó tarde: ya se pidió otra cosa
     if (body.code === 'no_session') return logout();
     if (!body.ok) throw new Error(body.code);
-    xzRender(body.scalping, fresh);
+    if (IS_INTRADIA) idRender(body.intradia, fresh);
+    else xzRender(body.scalping, fresh);
     xz.key = key;
     msg.hidden = true;
   } catch (err) {
@@ -3765,7 +3938,7 @@ async function xzLoad() {
 function initTradingView() {
   const chart = document.querySelector('[data-tv-chart]');
   if (!chart || !session.get()) return;
-  const state = { mode: 'xz', coin: 'BTC', interval: '1', xzTf: '1' };
+  const state = { mode: 'xz', coin: 'BTC', interval: IS_INTRADIA ? '60' : '1', xzTf: XZ_TFS[0] };
   try {
     const saved = JSON.parse(localStorage.getItem(TV_KEY) || '{}');
     if (TV_COINS.includes(saved.coin)) state.coin = saved.coin;
@@ -6340,7 +6513,7 @@ else {
   }
   if (PAGE === 'academia' && !GATED) initAcademia();
   if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
-  if (PAGE === 'tradingview' && !GATED) initTradingView();
+  if ((PAGE === 'tradingview' || PAGE === 'intradia') && !GATED) initTradingView();
   if (PAGE === 'calendario' && !GATED) initCalendar();
   if (PAGE === 'noticias' && !GATED) initNews();
   if (PAGE === 'estrategia' && !GATED) initStrategy();

@@ -233,12 +233,12 @@ export function computeScalping(candles, cfg = SCALPING) {
 
 const OKX = 'https://www.okx.com/api/v5/market/candles';
 
-async function okxPage(coin, bar, { after, limit = 300 } = {}, fetchImpl = fetch) {
+export async function okxPage(coin, bar, { after, limit = 300 } = {}, fetchImpl = fetch) {
   const url = `${OKX}?instId=${coin}-USDT-SWAP&bar=${bar}&limit=${limit}${after ? `&after=${after}` : ''}`;
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000) });
   const body = await res.json();
   if (body.code !== '0' || !Array.isArray(body.data)) throw new Error(`OKX velas: ${body.msg || res.status}`);
-  return body.data.map((k) => ({ t: Number(k[0]), o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), c: Number(k[4]), confirmed: k[8] === '1' }));
+  return body.data.map((k) => ({ t: Number(k[0]), o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), c: Number(k[4]), v: Number(k[5]) || 0, confirmed: k[8] === '1' }));
 }
 
 /**
