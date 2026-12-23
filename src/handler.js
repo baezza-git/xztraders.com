@@ -195,8 +195,9 @@ async function readBody(request) {
  *   (con el registro activo, ya no se entra solo con el UID).
  * - askPassword: comprueba LOGIN_PASSWORD (el acceso antiguo con UID).
  * - limits: false con el UID guardado de una cuenta (ya contó en sus límites).
+ * - ipCounted: la IP ya contó en los límites de las cuentas (registro).
  */
-async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limitStore }, { previous = null, onlyRefresh = false, askPassword = false, password, limits = true } = {}) {
+async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limitStore }, { previous = null, onlyRefresh = false, askPassword = false, password, limits = true, ipCounted = false } = {}) {
   if (!hasSecret(env)) {
     console.error('Falta SESSION_SECRET (32+ caracteres)');
     return { error: json({ ok: false, code: 'unavailable' }, 503) };
@@ -205,7 +206,7 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
     if (!hasBingx(env)) return { error: json({ ok: false, code: 'bingx_pending' }, 200) };
     const uid = parseBingxUid(rawUid);
     const key = uid ? `bx:${uid}` : null;
-    const blocked = limits && (await checkLoginLimits({ ip, uid: key, secret: env.SESSION_SECRET, now, store: limitStore }));
+    const blocked = limits && (await checkLoginLimits({ ip, uid: key, secret: env.SESSION_SECRET, now, store: limitStore, countIp: !ipCounted }));
     if (blocked) return { error: limitResponse(blocked) };
     if (!uid) return { error: json({ ok: false, code: 'invalid_uid' }, 400) };
     const refresh = previous?.uid === uid;
@@ -234,7 +235,7 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
   const id = parseUid(rawUid);
   const uid = demo ? DEMO_UID : id ? id.openId || id.numOpenId : null;
   // Límites antes de nada (también cuentan los intentos con UID no válido).
-  const blocked = limits && (await checkLoginLimits({ ip, uid, secret: env.SESSION_SECRET, now, store: limitStore }));
+  const blocked = limits && (await checkLoginLimits({ ip, uid, secret: env.SESSION_SECRET, now, store: limitStore, countIp: !ipCounted }));
   if (blocked) return { error: limitResponse(blocked) };
   if (demo) return { uid: DEMO_UID, result: { ok: true, stats: demoStats(now), checkedAt: now }, refresh: previous?.uid === DEMO_UID, demo: true };
   if (!id) return { error: json({ ok: false, code: 'invalid_uid' }, 400) };
@@ -332,7 +333,7 @@ function register(request, env, ctx) {
     const existing = await c.accounts.byEmail(email);
     if (existing?.verified) return json({ ok: false, code: 'email_taken' }, 409);
     // El UID tiene que ser de un socio (registrado con el enlace de XZ TRADERS).
-    const check = await checkUid(env, exchange, body?.uid, c);
+    const check = await checkUid(env, exchange, body?.uid, c, { ipCounted: true });
     if (check.error) return check.error;
     if (!check.result.ok) return json({ ok: false, code: check.result.code }, 200);
     if (await c.accounts.verifiedByUid(exchange, check.uid)) return json({ ok: false, code: 'uid_taken' }, 409);

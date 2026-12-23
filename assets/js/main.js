@@ -419,7 +419,7 @@ if (IS_BINGX) {
   LINKS['lbank-home'] = LINKS['bingx-home'];
 }
 
-function loginErrorBox(code, exchange = 'lbank') {
+function loginErrorBox(code, exchange = 'lbank', { support = true } = {}) {
   let msg = LOGIN_MESSAGES[code] || LOGIN_MESSAGES.unavailable;
   // Con BingX, los avisos de registro hablan de BingX y llevan a su enlace.
   if (exchange === 'bingx' && msg.actions?.some((a) => a.link === 'lbank')) {
@@ -427,9 +427,9 @@ function loginErrorBox(code, exchange = 'lbank') {
   }
   const box = el('div', 'notice notice--error');
   const body = el('div');
-  body.append(el('strong', '', msg.title), el('p', '', `${msg.text} Si tienes algún problema, habla con Soporte por Telegram.`));
-  // Siempre con el botón de Soporte, además de los propios del mensaje.
-  const buttons = [...(msg.actions || []), { label: 'Hablar con Soporte por Telegram', link: 'contact' }]
+  body.append(el('strong', '', msg.title), el('p', '', support ? `${msg.text} Si tienes algún problema, habla con Soporte por Telegram.` : msg.text));
+  // Con el botón de Soporte (salvo en los avisos sencillos), además de los propios del mensaje.
+  const buttons = [...(msg.actions || []), ...(support ? [{ label: 'Hablar con Soporte por Telegram', link: 'contact' }] : [])]
     .filter((a) => LINKS[a.link])
     .map((a) => {
       const button = linkButton(a.label, LINKS[a.link], a.primary);
@@ -1209,10 +1209,10 @@ function initLogin() {
   const msgText = document.querySelector('[data-acc-msg]');
   const resend = document.querySelector('[data-acc-resend]');
   const LEADS = {
-    entrar: ['Accede a tu panel', 'Entra con tu email y tu contraseña. ¿Primera vez o venías con tu UID? Crea tu cuenta en un minuto.'],
-    registro: ['Crea tu cuenta de socio', 'Con tu UID de LBANK o BingX (registrado con el enlace de XZ TRADERS), tu email y una contraseña.'],
-    olvido: ['¿Has olvidado tu contraseña?', 'Escribe el email de tu cuenta y te mandamos un enlace para elegir una nueva.'],
-    restablecer: ['Elige tu contraseña nueva', 'Al guardarla, entras directamente a tu panel.'],
+    entrar: ['Accede a tu panel', 'Entra con tu email. ¿Venías con tu UID? Crea tu cuenta una sola vez.'],
+    registro: ['Crea tu cuenta de socio', 'Con tu UID de LBANK o BingX (con el enlace de XZ TRADERS), tu email y una contraseña.'],
+    olvido: ['Recupera tu contraseña', 'Te mandamos un enlace para elegir una nueva.'],
+    restablecer: ['Elige tu contraseña nueva', 'Al guardarla, entras a tu panel.'],
   };
   let pendingEmail = '';
 
@@ -1231,6 +1231,11 @@ function initLogin() {
       setText('[data-acc-lead]', LEADS[name][1]);
     }
     if (!keepResult) result.replaceChildren();
+    // El aviso, justo encima del botón del formulario que se ve.
+    const pane = document.querySelector(`[data-acc-pane="${name}"]`);
+    const submit = pane?.querySelector('button[type="submit"]');
+    if (submit) submit.before(result);
+    else pane?.after(result);
     if (focus) document.querySelector(`[data-acc-pane="${name}"] input:not([type="hidden"])`)?.focus({ preventScroll: true });
   };
   // Pantalla de mensaje (email enviado, activando la cuenta…).
@@ -1247,6 +1252,18 @@ function initLogin() {
     const t = event.target.closest('[data-acc-tab]');
     if (t) show(t.dataset.accTab);
   });
+  // Ver u ocultar la contraseña.
+  document.querySelectorAll('[data-acc-eye]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const input = b.parentElement.querySelector('input');
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      b.setAttribute('aria-pressed', String(!showing));
+      b.setAttribute('aria-label', showing ? 'Mostrar contraseña' : 'Ocultar contraseña');
+      b.querySelector('use')?.setAttribute('href', showing ? '#i-eye' : '#i-eye-off');
+      input.focus({ preventScroll: true });
+    })
+  );
   document.querySelectorAll('[data-acc-go]').forEach((b) =>
     b.addEventListener('click', () => {
       const target = b.dataset.accGo;
@@ -1268,13 +1285,12 @@ function initLogin() {
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', String(on));
     });
-    setText('[data-login-label]', `Tu UID de ${bingx ? 'BingX' : 'LBANK'}`);
-    setText('[data-login-hint]', bingx ? 'Está en tu perfil de BingX (solo números).' : 'Está en tu perfil de LBANK y empieza por LBA.');
-    if (uidInput) uidInput.placeholder = bingx ? '1234567890' : 'LBA3232332';
+    setText('[data-login-label]', `UID de ${bingx ? 'BingX' : 'LBANK'}`);
+    if (uidInput) uidInput.placeholder = bingx ? 'Solo números, p. ej. 1234567890' : 'Empieza por LBA, p. ej. LBA3232332';
     const join = document.querySelector('[data-login-join]');
     if (join) {
       join.href = bingx ? LINKS.bingx : LINKS.lbank;
-      join.textContent = `¿Aún no tienes cuenta? Créala en ${bingx ? 'BingX' : 'LBANK'}`;
+      join.textContent = `Abrir cuenta en ${bingx ? 'BingX' : 'LBANK'}`;
     }
   };
   document.querySelector('[data-login-exchanges]')?.addEventListener('click', (event) => {
@@ -1296,8 +1312,9 @@ function initLogin() {
     session.set(data.token);
     window.location.assign(PANEL_URL);
   };
+  const SIMPLE = ['email_invalid', 'password_short', 'password_long', 'bad_credentials', 'invalid_uid', 'email_taken', 'rate_limited'];
   const fail = (code, f) => {
-    result.replaceChildren(loginErrorBox(code, loginExchange));
+    result.replaceChildren(loginErrorBox(code, loginExchange, { support: !SIMPLE.includes(code) }));
     if (f) busy(f, false);
     // En el móvil, el aviso puede quedar debajo del teclado o del botón.
     result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1308,7 +1325,7 @@ function initLogin() {
     f.elements.email.value = email;
     return email;
   };
-  const sentText = (email) => `Te hemos mandado un email a ${email}. Abre el enlace para activar tu cuenta y entrar. Si no lo ves en unos minutos, mira en Spam o Promociones.`;
+  const sentText = (email) => `Te hemos mandado un enlace a ${email} para activar tu cuenta. Si no lo ves en unos minutos, mira en Spam o Promociones.`;
 
   // Entrar
   form.addEventListener('submit', async (event) => {
@@ -1414,8 +1431,8 @@ function initLogin() {
     // Venía con el UID (sesión antigua) o desde un enlace de «Crear cuenta».
     show('registro', { focus: false });
     if (params.get('motivo') === 'registro') {
-      setText('[data-acc-title]', 'Ahora se entra con email y contraseña');
-      setText('[data-acc-lead]', 'Para proteger tu cuenta, crea tu acceso una sola vez con tu UID, tu email y una contraseña. Tu nivel y tu historial siguen igual.');
+      setText('[data-acc-title]', 'Crea tu acceso de socio');
+      setText('[data-acc-lead]', 'Ahora se entra con email y contraseña. Créalo una sola vez: tu nivel y tu historial siguen igual.');
     }
   } else {
     show('entrar');

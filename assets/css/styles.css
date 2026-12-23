@@ -15512,3 +15512,197 @@ body[data-page="panel"] .page-head + section {
 .notice--info > svg {
   color: var(--violet-hi);
 }
+
+/* Acceso (/acceso/): tarjeta compacta. Etiqueta y enlace en la misma fila,
+   el ojo para ver la contraseña y avisos ligeros junto al botón. */
+.access-page .access-card {
+  width: min(420px, 100%);
+  padding: 24px 22px 18px;
+}
+
+.access-page .access-card__title {
+  margin-top: 18px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.access-page .access-card__lead {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.access-page .acc-tabs {
+  margin-top: 16px;
+}
+
+.access-page .acc-tabs button {
+  padding: 9px 6px 11px;
+  font-size: 14px;
+}
+
+.access-page .access-form {
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.access-page .access-form__ex {
+  margin-top: 0;
+}
+
+.access-page .login-ex button {
+  padding: 8px;
+  font-size: 14px;
+}
+
+.acc-field {
+  display: grid;
+  gap: 6px;
+}
+
+.acc-field__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.access-page .access-form__label {
+  font-size: 12.5px;
+}
+
+.access-page .access-form__input {
+  margin-top: 0;
+  width: 100%;
+  padding: 11px 13px;
+  font-size: 15px;
+}
+
+.access-page .access-form__input::placeholder {
+  font-family: var(--font);
+  letter-spacing: 0;
+  font-size: 14px;
+}
+
+.access-page .acc-field__top .access-form__link {
+  justify-self: auto;
+  margin-top: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.acc-pw {
+  position: relative;
+}
+
+.acc-pw .access-form__input {
+  padding-right: 46px;
+}
+
+.acc-pw__eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.acc-pw__eye:hover,
+.acc-pw__eye[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.acc-pw__eye:focus-visible {
+  outline: 2px solid var(--violet-hi);
+  outline-offset: -2px;
+}
+
+.acc-pw__eye svg {
+  width: 18px;
+  height: 18px;
+}
+
+.access-page .access-form__submit {
+  margin-top: 4px;
+  padding: 12px 20px;
+  font-size: 15px;
+}
+
+.access-page .access-form__fine {
+  margin-top: -2px;
+  font-size: 12px;
+}
+
+.access-page .access-form__link--center {
+  margin-top: 2px;
+}
+
+.access-page .access-form .access-card__result:not(:empty) {
+  margin-top: 0;
+}
+
+/* Avisos dentro de la tarjeta: más pequeños */
+.access-card .notice {
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.access-card .notice > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.access-card .notice strong {
+  font-size: 14px;
+}
+
+.access-card .notice p {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.access-card .notice__actions {
+  margin-top: 10px;
+}
+
+.access-card .notice__actions .btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.access-page .acc-msg {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.access-page .access-card__help {
+  margin-top: 14px;
+}
+
+.access-page .access-card__foot {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+@media (max-width: 420px) {
+  .access-page .access-main {
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .access-page .access-card {
+    padding: 20px 18px 16px;
+  }
+}

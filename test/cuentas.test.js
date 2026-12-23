@@ -249,3 +249,19 @@ describe('Supabase y Resend (peticiones reales simuladas)', () => {
     assert.equal(seen[0].auth, undefined); // las claves sb_secret_ no van como Bearer
   });
 });
+
+describe('límites de las cuentas', () => {
+  it('desde la misma conexión se puede registrar, reenviar y entrar varias veces sin «demasiados intentos»', async () => {
+    for (let i = 0; i < 4; i++) assert.equal((await register()).ok, true);
+    for (let i = 0; i < 6; i++) assert.equal((await call('/api/login', { email: 'socio@ejemplo.com', password: 'mala-clave' })).code, 'bad_credentials');
+    assert.equal((await call('/api/reenviar', { email: 'socio@ejemplo.com' })).ok, true);
+    // Y el login con UID (demo) sigue teniendo su propio cupo.
+    assert.equal((await call('/api/login', { uid: 'PACOMASTER' })).ok, true);
+  });
+
+  it('sigue frenando a quien prueba muchas contraseñas', async () => {
+    let last;
+    for (let i = 0; i < 31; i++) last = await call('/api/login', { email: `x${i}@ejemplo.com`, password: 'mala-clave' });
+    assert.equal(last.code, 'rate_limited');
+  });
+});

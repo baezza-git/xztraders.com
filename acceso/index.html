@@ -21,9 +21,9 @@
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261223a" />
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261223b" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.js?v=20261223a" defer></script>
+    <script src="/assets/js/main.js?v=20261223b" defer></script>
   </head>
 
   <body data-page="acceso" class="access-page">
@@ -74,6 +74,8 @@
         <symbol id="i-sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="M19 15v4M17 17h4" /></g></symbol>
         <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></g></symbol>
         <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></g></symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></g></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></g></symbol>
         <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></g></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></g></symbol>
@@ -103,7 +105,7 @@
         </a>
 
         <h1 class="access-card__title" id="login-title" data-acc-title>Accede a tu panel</h1>
-        <p class="access-card__lead" data-acc-lead>Entra con tu email y tu contraseña. ¿Primera vez o venías con tu UID? Crea tu cuenta en un minuto.</p>
+        <p class="access-card__lead" data-acc-lead>Entra con tu email. ¿Venías con tu UID? Crea tu cuenta una sola vez.</p>
 
         <!-- Cuentas de socio (main.js, initLogin): entrar, crear cuenta, contraseña olvidada y los enlaces del email -->
         <div class="acc-tabs" role="tablist" aria-label="Acceso" data-acc-tabs>
@@ -112,11 +114,17 @@
         </div>
 
         <form class="access-form" id="login-form" data-acc-pane="entrar" novalidate>
-          <label class="access-form__label" for="login-email">Email</label>
-          <input class="access-form__input access-form__input--text" id="login-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
-          <label class="access-form__label access-form__label--gap" for="login-password">Contraseña</label>
-          <input class="access-form__input access-form__input--text" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required />
-          <button type="button" class="access-form__link" data-acc-go="olvido">¿Has olvidado tu contraseña?</button>
+          <div class="acc-field">
+            <label class="access-form__label" for="login-email">Email</label>
+            <input class="access-form__input access-form__input--text" id="login-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          </div>
+          <div class="acc-field">
+            <div class="acc-field__top"><label class="access-form__label" for="login-password">Contraseña</label><button type="button" class="access-form__link" data-acc-go="olvido">¿La has olvidado?</button></div>
+            <div class="acc-pw">
+              <input class="access-form__input access-form__input--text" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="Tu contraseña" required />
+              <button type="button" class="acc-pw__eye" data-acc-eye aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true"><use href="#i-eye" /></svg></button>
+            </div>
+          </div>
           <button class="btn btn--block access-form__submit login__submit" type="submit">
             <span class="login__spinner" aria-hidden="true"></span>
             <span>Entrar al panel</span>
@@ -125,31 +133,41 @@
         </form>
 
         <form class="access-form" id="register-form" data-acc-pane="registro" novalidate hidden>
-          <p class="access-form__label">¿Con qué exchange eres socio?</p>
           <div class="login-ex access-form__ex" role="group" aria-label="¿Con qué exchange eres socio?" data-login-exchanges>
             <button type="button" class="is-on" aria-pressed="true" data-login-exchange="lbank">LBANK</button>
             <button type="button" aria-pressed="false" data-login-exchange="bingx">BingX</button>
           </div>
-          <label class="access-form__label access-form__label--gap" for="uid" data-login-label>Tu UID de LBANK</label>
-          <input class="access-form__input" id="uid" name="uid" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="LBA3232332" required />
-          <p class="access-form__hint" data-login-hint>Está en tu perfil de LBANK y empieza por LBA.</p>
-          <a class="access-form__join" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-login-join data-login-join-short>¿Aún no tienes cuenta? Créala en LBANK</a>
-          <label class="access-form__label access-form__label--gap" for="reg-email">Email</label>
-          <input class="access-form__input access-form__input--text" id="reg-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
-          <label class="access-form__label access-form__label--gap" for="reg-password">Contraseña</label>
-          <input class="access-form__input access-form__input--text" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
-          <p class="access-form__hint">Mínimo 8 caracteres.</p>
+          <div class="acc-field">
+            <div class="acc-field__top">
+              <label class="access-form__label" for="uid" data-login-label>UID de LBANK</label>
+              <a class="access-form__link" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-login-join>Abrir cuenta en LBANK</a>
+            </div>
+            <input class="access-form__input" id="uid" name="uid" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Empieza por LBA, p. ej. LBA3232332" required />
+          </div>
+          <div class="acc-field">
+            <label class="access-form__label" for="reg-email">Email</label>
+            <input class="access-form__input access-form__input--text" id="reg-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          </div>
+          <div class="acc-field">
+            <div class="acc-field__top"><label class="access-form__label" for="reg-password">Contraseña</label></div>
+            <div class="acc-pw">
+              <input class="access-form__input access-form__input--text" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Mínimo 8 caracteres" required />
+              <button type="button" class="acc-pw__eye" data-acc-eye aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true"><use href="#i-eye" /></svg></button>
+            </div>
+          </div>
           <button class="btn btn--block access-form__submit login__submit" type="submit">
             <span class="login__spinner" aria-hidden="true"></span>
             <span>Crear mi cuenta</span>
             <svg aria-hidden="true"><use href="#i-arrow" /></svg>
           </button>
-          <p class="access-form__fine">Te mandaremos un email para confirmarlo. Solo lo usamos para tu cuenta de socio.</p>
+          <p class="access-form__fine">Te enviaremos un email para activarla.</p>
         </form>
 
         <form class="access-form" id="forgot-form" data-acc-pane="olvido" novalidate hidden>
-          <label class="access-form__label" for="forgot-email">Email de tu cuenta</label>
-          <input class="access-form__input access-form__input--text" id="forgot-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          <div class="acc-field">
+            <label class="access-form__label" for="forgot-email">Email</label>
+            <input class="access-form__input access-form__input--text" id="forgot-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+          </div>
           <button class="btn btn--block access-form__submit login__submit" type="submit">
             <span class="login__spinner" aria-hidden="true"></span>
             <span>Mandarme el enlace</span>
@@ -159,9 +177,13 @@
         </form>
 
         <form class="access-form" id="reset-form" data-acc-pane="restablecer" novalidate hidden>
-          <label class="access-form__label" for="reset-password">Contraseña nueva</label>
-          <input class="access-form__input access-form__input--text" id="reset-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
-          <p class="access-form__hint">Mínimo 8 caracteres.</p>
+          <div class="acc-field">
+            <div class="acc-field__top"><label class="access-form__label" for="reset-password">Contraseña nueva</label></div>
+            <div class="acc-pw">
+              <input class="access-form__input access-form__input--text" id="reset-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Mínimo 8 caracteres" required />
+              <button type="button" class="acc-pw__eye" data-acc-eye aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true"><use href="#i-eye" /></svg></button>
+            </div>
+          </div>
           <button class="btn btn--block access-form__submit login__submit" type="submit">
             <span class="login__spinner" aria-hidden="true"></span>
             <span>Guardar y entrar</span>

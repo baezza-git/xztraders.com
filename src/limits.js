@@ -20,6 +20,9 @@ import { createHmac } from 'node:crypto';
 
 export const LIMITS = {
   ipAttempts: { max: 10, windowMs: 10 * 60_000 },
+  // Cuentas de socio (registro, entrar con email, enlaces): su propio cupo por IP.
+  accIpAttempts: { max: 30, windowMs: 10 * 60_000 },
+  accNetAttempts: { max: 60, windowMs: 10 * 60_000 },
   netAttempts: { max: 25, windowMs: 10 * 60_000 },
   ipUids: { max: 5, windowMs: 24 * 3_600_000 },
   uidAttempts: { max: 20, windowMs: 3_600_000 },
@@ -100,11 +103,12 @@ async function bump(store, key, { max, windowMs }, now) {
  * Antes de comprobar un UID. Devuelve null si puede seguir o el motivo del
  * bloqueo: 'ip' | 'uids' | 'uid'.
  */
-export async function checkLoginLimits({ ip, uid, secret, now, store }) {
+export async function checkLoginLimits({ ip, uid, secret, now, store, countIp = true }) {
   const s = withFallback(store);
   const ipKey = hash(ip || 'unknown', secret);
-  if (await bump(s, `ip/${ipKey}`, LIMITS.ipAttempts, now)) return 'ip';
-  if (await bump(s, `net/${hash(networkOf(ip), secret)}`, LIMITS.netAttempts, now)) return 'ip';
+  // countIp false: la IP ya contó en checkEmailLimits (registro).
+  if (countIp && (await bump(s, `ip/${ipKey}`, LIMITS.ipAttempts, now))) return 'ip';
+  if (countIp && (await bump(s, `net/${hash(networkOf(ip), secret)}`, LIMITS.netAttempts, now))) return 'ip';
   if (!uid) return null;
 
   // UID distintos desde esta IP en el día.
@@ -123,13 +127,15 @@ export async function checkLoginLimits({ ip, uid, secret, now, store }) {
 }
 
 /**
- * Cuentas de socio (registro, entrar con email, enlaces…): los mismos límites
- * por IP y red que el login, y por email (no cuenta como un UID distinto).
+ * Cuentas de socio (registro, entrar con email, enlaces…): un cupo por IP y
+ * red aparte del login con UID (cada paso del registro cuenta una vez) y otro
+ * por email (no cuenta como un UID distinto).
  */
 export async function checkEmailLimits({ ip, email, secret, now, store }) {
-  const blocked = await checkLoginLimits({ ip, uid: null, secret, now, store });
-  if (blocked || !email) return blocked;
   const s = withFallback(store);
+  if (await bump(s, `acc/${hash(ip || 'unknown', secret)}`, LIMITS.accIpAttempts, now)) return 'ip';
+  if (await bump(s, `accnet/${hash(networkOf(ip), secret)}`, LIMITS.accNetAttempts, now)) return 'ip';
+  if (!email) return null;
   if (await bump(s, `mail/${hash(email, secret)}`, LIMITS.uidAttempts, now)) return 'uid';
   return null;
 }
