@@ -2,6 +2,7 @@
 // (la lógica está en src/handler.js).
 import { blobStore, tournamentStore } from '../../src/blobs.js';
 import { handleApi } from '../../src/handler.js';
+import { supabaseStats } from '../../src/estadisticas.js';
 import { jobKey } from '../../src/torneo/job.js';
 
 // Historial de volumen de cada socio (caché: si falla, se vuelve a pedir a LBANK).
@@ -18,6 +19,8 @@ export default (request, context) =>
   handleApi(request, process.env, {
     ip: context.ip,
     store: volumeStore(),
+    // Contadores diarios para el informe (src/estadisticas.js).
+    stats: supabaseStats(process.env),
     // Límites contra el abuso y resultados recientes por UID (src/limits.js).
     // Consistencia fuerte: todas las instancias ven la misma cuenta.
     limitStore: blobStore('socios-limites', { consistency: 'strong' }),
@@ -36,7 +39,7 @@ export default (request, context) =>
   });
 
 export const config = {
-  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/me', '/api/torneo', '/api/ranking', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/mercado/ballenas', '/api/academia', '/api/admin/torneo'],
+  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/me', '/api/torneo', '/api/ranking', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/mercado/ballenas', '/api/academia', '/api/admin/torneo'],
   // Primera barrera, en el CDN de Netlify antes de ejecutar la función:
   // como mucho 30 peticiones por minuto desde la misma IP.
   rateLimit: { action: 'rate_limit', aggregateBy: ['ip', 'domain'], windowSize: 60, windowLimit: 30 },

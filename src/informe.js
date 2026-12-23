@@ -1,0 +1,232 @@
+/* ==========================================================================
+   Informe diario por email (netlify/functions/informe-cron.mjs, cada mañana
+   a las 08:37 de Madrid en invierno, 09:37 en verano) con los datos del día
+   anterior: socios y fases, cambios de fase, registros, visitas, emails
+   enviados, salud de las tareas automáticas y errores. Se manda a REPORT_TO
+   (variable de Netlify; no se guarda en el código).
+   Datos: la tabla socios (cuentas) y la tabla estadisticas (contadores).
+   ========================================================================== */
+
+import { madridDay } from './estadisticas.js';
+import { EXCHANGES } from './tiers.js';
+
+const DAY = 86_400_000;
+export const RESEND_DAILY_LIMIT = 100; // plan gratis de Resend
+const STAGES = [
+  ['uid', 'UID sin vincular'],
+  ['deposito', 'Socio sin depósito'],
+  ['operar', 'Depositado sin operar'],
+  ['activo', 'Activo (operó en 30 días)'],
+  ['inactivo', 'Inactivo (30+ días sin operar)'],
+  [null, 'Aún sin revisar'],
+];
+const STAGE_NAME = Object.fromEntries(STAGES.map(([k, v]) => [k ?? 'null', v]));
+const EMAIL_NAME = {
+  'uid-1': 'UID · 1 (falta un paso)',
+  'uid-2': 'UID · 2 (ayuda con el UID)',
+  'uid-3': 'UID · 3 (lo que te espera)',
+  'deposito-1': 'Depósito · 1',
+  'deposito-2': 'Depósito · 2 (academia y VIP)',
+  'deposito-3': 'Depósito · 3 (último paso)',
+  'operar-1': 'Operar · 1 (te queda una operación)',
+  'operar-2': 'Operar · 2 (con la estrategia)',
+  'operar-3': 'Operar · 3 (indicadores bloqueados)',
+  'inactivo-1': 'Inactivo · 1 (30 días)',
+  'inactivo-2': 'Inactivo · 2 (vuelve con la estrategia)',
+  'inactivo-3': 'Inactivo · 3 (¿seguimos contando contigo?)',
+  'activo-1': 'Todo desbloqueado',
+};
+
+// Día de Madrid anterior a `now` y su rango en ms.
+export function reportDay(now) {
+  const today = madridDay(now);
+  let t = now - DAY;
+  while (madridDay(t) === today) t -= 3_600_000;
+  const day = madridDay(t);
+  return { day, inDay: (v) => Boolean(v) && madridDay(Date.parse(v)) === day };
+}
+
+const sum = (o, prefix) => Object.entries(o).reduce((a, [k, n]) => (k.startsWith(prefix) ? a + n : a), 0);
+const pick = (o, prefix) =>
+  Object.entries(o)
+    .filter(([k]) => k.startsWith(prefix))
+    .map(([k, n]) => [k.slice(prefix.length), n])
+    .sort((a, b) => b[1] - a[1]);
+
+// Junta los datos del informe (sin HTML: así se puede probar).
+export function buildReport({ accounts, stats, week = [], now }) {
+  const { day, inDay } = reportDay(now);
+  const members = accounts.filter((a) => a.verified && !a.master);
+  const s = stats || {};
+  const byStage = Object.fromEntries(STAGES.map(([k]) => [k ?? 'null', 0]));
+  for (const a of members) byStage[a.mail_stage ?? 'null'] = (byStage[a.mail_stage ?? 'null'] || 0) + 1;
+  const byExchange = {};
+  for (const a of members) byExchange[EXCHANGES[a.exchange] || a.exchange] = (byExchange[EXCHANGES[a.exchange] || a.exchange] || 0) + 1;
+
+  const deposited = members.filter((a) => ['operar', 'activo', 'inactivo'].includes(a.mail_stage));
+  const changes = members.filter((a) => a.mail_stage_prev && inDay(a.mail_changed_at));
+  const newDeposits = changes.filter((a) => ['uid', 'deposito'].includes(a.mail_stage_prev) && ['operar', 'activo'].includes(a.mail_stage));
+  const firstTrades = changes.filter((a) => ['uid', 'deposito', 'operar'].includes(a.mail_stage_prev) && a.mail_stage === 'activo');
+  const registered = accounts.filter((a) => inDay(a.created_at) && !a.master);
+  const inactive = members
+    .filter((a) => a.mail_stage === 'inactivo')
+    .map((a) => ({ ...a, days: Math.floor((now - Date.parse(a.mail_stage_at)) / DAY) + 30 }))
+    .sort((a, b) => a.days - b.days);
+
+  const emailsAuto = sum(s, 'emails:auto:');
+  const emailsTotal = emailsAuto + (s['emails:verificacion'] || 0) + (s['emails:reset'] || 0);
+  const weekTotals = (key) => week.reduce((a, d) => a + (d[key] || 0), 0);
+
+  // Salud de las tareas automáticas: lo que hay que mirar.
+  const alerts = [];
+  if (!s['correos:pasadas']) alerts.push('La revisión diaria de correos no se ejecutó ayer (correos-cron). Mira los registros de Netlify.');
+  if (s['correos:errores']) alerts.push(`La revisión de correos no pudo comprobar ${s['correos:errores']} cuenta(s) con el exchange.`);
+  if (s['correos:pendientes']) alerts.push(`No dio tiempo a revisar ${s['correos:pendientes']} cuenta(s): se revisan primero hoy. Si se repite, hay que pasarla más veces al día.`);
+  if (s['errores:resend']) alerts.push(`Resend no envió ${s['errores:resend']} email(s).`);
+  if (s['errores:api']) alerts.push(`La API devolvió ${s['errores:api']} error(es) del servidor: ${pick(s, 'errores:api:').map(([k, n]) => `${k} (${n})`).join(', ') || 'ver registros'}.`);
+  if (s['errores:inesperado']) alerts.push(`${s['errores:inesperado']} error(es) inesperado(s) en la API: mira los registros (evento api_inesperado).`);
+  if (emailsTotal >= RESEND_DAILY_LIMIT * 0.8) alerts.push(`Se enviaron ${emailsTotal} emails: cerca del límite gratis de Resend (${RESEND_DAILY_LIMIT} al día).`);
+  const unchecked = members.filter((a) => !a.mail_checked_at || now - Date.parse(a.mail_checked_at) > 2 * DAY).length;
+  if (unchecked && s['correos:pasadas']) alerts.push(`${unchecked} socio(s) llevan más de 2 días sin revisar.`);
+
+  return {
+    day,
+    alerts,
+    members: members.length,
+    unverified: accounts.filter((a) => !a.verified).length,
+    optout: members.filter((a) => a.mail_optout).length,
+    byStage,
+    byExchange,
+    deposited: deposited.length,
+    traded: members.filter((a) => ['activo', 'inactivo'].includes(a.mail_stage)).length,
+    registered,
+    verifiedToday: accounts.filter((a) => inDay(a.verified_at) && !a.master).length,
+    logins: accounts.filter((a) => inDay(a.last_login) && !a.master).length,
+    changes,
+    newDeposits,
+    firstTrades,
+    inactive,
+    emails: { total: emailsTotal, verificacion: s['emails:verificacion'] || 0, reset: s['emails:reset'] || 0, auto: pick(s, 'emails:auto:') },
+    bajas: s.bajas || 0,
+    visits: {
+      paginas: s['visitas:paginas'] || 0,
+      entradas: s['visitas:entradas'] || 0,
+      publicas: s['visitas:publicas'] || 0,
+      socios: s['visitas:socios'] || 0,
+      top: pick(s, 'pagina:').slice(0, 10),
+      semana: { paginas: weekTotals('visitas:paginas'), entradas: weekTotals('visitas:entradas'), registros: weekTotals('registros'), emails: week.reduce((a, d) => a + sum(d, 'emails:auto:') + (d['emails:verificacion'] || 0) + (d['emails:reset'] || 0), 0) },
+    },
+    job: { revisadas: s['correos:revisadas'] || 0, pasadas: s['correos:pasadas'] || 0 },
+    counts: { registros: s.registros || 0, verificaciones: s.verificaciones || 0, entradas: s['entradas:cuenta'] || 0 },
+  };
+}
+
+// ---------- Email
+
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fmt = (n) => new Intl.NumberFormat('es-ES').format(n || 0);
+const dateEs = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const ex = (a) => EXCHANGES[a.exchange] || a.exchange;
+const MAX_ROWS = 40;
+
+export function reportEmail(r, { site = 'https://xztraders.com' } = {}) {
+  const font = "font-family:'Geist','Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const h2 = (t) => `<tr><td style="padding:28px 28px 8px;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#a99dff">${esc(t)}</td></tr>`;
+  const kpis = (items) =>
+    `<tr><td style="padding:4px 22px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${items
+      .map(([label, value, note]) => `<td width="${Math.floor(100 / items.length)}%" valign="top" style="padding:6px"><div style="padding:14px 14px 12px;border:1px solid #23232c;border-radius:12px;background:#121218"><div style="font-size:12px;color:#8c8c98">${esc(label)}</div><div style="padding-top:6px;font-size:24px;font-weight:700;color:#ffffff">${esc(value)}</div>${note ? `<div style="padding-top:4px;font-size:11.5px;color:#686874">${esc(note)}</div>` : ''}</div></td>`)
+      .join('')}</tr></table></td></tr>`;
+  const table = (head, rows, empty = 'Nada ayer.') => {
+    if (!rows.length) return `<tr><td style="padding:0 28px;font-size:14px;color:#686874">${esc(empty)}</td></tr>`;
+    const more = rows.length > MAX_ROWS ? `<tr><td colspan="${head.length}" style="padding:8px 0;font-size:12px;color:#686874">… y ${rows.length - MAX_ROWS} más.</td></tr>` : '';
+    return `<tr><td style="padding:0 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.45">
+<tr>${head.map((h, i) => `<td style="padding:6px 0;border-bottom:1px solid #2a2a34;color:#8c8c98;font-weight:600;${i ? 'text-align:right;' : ''}">${esc(h)}</td>`).join('')}</tr>
+${rows
+  .slice(0, MAX_ROWS)
+  .map((row) => `<tr>${row.map((c, i) => `<td style="padding:7px 0;border-bottom:1px solid #1c1c24;color:${i ? '#b4b4c0' : '#e4e4ec'};${i ? 'text-align:right;padding-left:10px;' : 'word-break:break-all;'}">${esc(c)}</td>`).join('')}</tr>`)
+  .join('\n')}${more}</table></td></tr>`;
+  };
+
+  const alerts = r.alerts.length
+    ? `<tr><td style="padding:22px 28px 0"><div style="padding:14px 16px;border:1px solid #5c3b1e;border-radius:12px;background:#1d140b;font-size:13.5px;line-height:1.6;color:#f3c98b"><b style="color:#ffb35c">Revisar:</b><br>${r.alerts.map((a) => `• ${esc(a)}`).join('<br>')}</div></td></tr>`
+    : `<tr><td style="padding:22px 28px 0"><div style="padding:12px 16px;border:1px solid #1f4a33;border-radius:12px;background:#0b1a12;font-size:13.5px;color:#8fe0b0">✓ Todo en orden: las tareas automáticas funcionaron y no hubo errores.</div></td></tr>`;
+
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Informe diario XZ TRADERS</title></head>
+<body style="margin:0;padding:0;background:#000000;${font};color:#f5f5f8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#000000"><tr><td align="center" style="padding:28px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;background:#0f0f14;border:1px solid #23232c;border-radius:18px">
+<tr><td style="padding:26px 28px 0"><img src="${site}/assets/img/email-logo-2.png" width="180" height="41" alt="XZ TRADERS" style="display:block;border:0;width:180px;height:41px"></td></tr>
+<tr><td style="padding:18px 28px 0;font-size:24px;font-weight:700;color:#ffffff">Informe diario</td></tr>
+<tr><td style="padding:4px 28px 0;font-size:14px;color:#8c8c98">${esc(dateEs(r.day))} · hora de Madrid</td></tr>
+${alerts}
+${h2('Socios')}
+${kpis([
+  ['Socios', fmt(r.members), `${fmt(r.unverified)} sin confirmar email`],
+  ['Registros ayer', fmt(r.registered.length), `${fmt(r.verifiedToday)} confirmaron`],
+  ['Entraron ayer', fmt(r.logins), 'socios distintos'],
+])}
+${kpis([
+  ['Han depositado', fmt(r.deposited), `${fmt(r.newDeposits.length)} nuevos ayer`],
+  ['Han operado', fmt(r.traded), `${fmt(r.firstTrades.length)} primera vez ayer`],
+  ['Inactivos', fmt(r.byStage.inactivo), '30+ días sin operar'],
+])}
+${h2('Socios por fase')}
+${table(
+  ['Fase', 'Socios'],
+  STAGES.map(([k, name]) => [name, fmt(r.byStage[k ?? 'null'])]),
+)}
+${table(['Exchange', 'Socios'], Object.entries(r.byExchange).map(([k, n]) => [k, fmt(n)]), 'Sin socios todavía.')}
+${h2('Cambios de fase ayer')}
+${table(['Socio', 'De → a'], r.changes.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, `${STAGE_NAME[a.mail_stage_prev] || a.mail_stage_prev} → ${STAGE_NAME[a.mail_stage] || a.mail_stage}`]))}
+${h2('Registros ayer')}
+${table(['Email · UID', 'Email confirmado'], r.registered.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, a.verified ? 'Sí' : 'No']))}
+${h2('Inactivos (30+ días sin operar)')}
+${table(['Socio', 'Días sin operar'], r.inactive.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, fmt(a.days)]), 'Ningún socio inactivo.')}
+${h2('Emails enviados ayer')}
+${kpis([
+  ['Total', fmt(r.emails.total), `límite gratis: ${RESEND_DAILY_LIMIT}/día`],
+  ['Automáticos', fmt(r.emails.auto.reduce((a, [, n]) => a + n, 0)), `${fmt(r.job.revisadas)} socios revisados`],
+  ['Bajas', fmt(r.bajas), `${fmt(r.optout)} dados de baja en total`],
+])}
+${table(
+  ['Email', 'Enviados'],
+  [['Confirmar email', fmt(r.emails.verificacion)], ['Cambiar contraseña', fmt(r.emails.reset)], ...r.emails.auto.map(([k, n]) => [EMAIL_NAME[k] || k, fmt(n)])],
+)}
+${h2('Visitas ayer')}
+${kpis([
+  ['Visitas', fmt(r.visits.entradas), 'llegadas desde fuera'],
+  ['Páginas vistas', fmt(r.visits.paginas), `${fmt(r.visits.publicas)} web · ${fmt(r.visits.socios)} socios`],
+  ['Últimos 7 días', fmt(r.visits.semana.entradas), `${fmt(r.visits.semana.paginas)} páginas · ${fmt(r.visits.semana.registros)} registros`],
+])}
+${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin visitas registradas.')}
+<tr><td style="padding:26px 28px 26px;font-size:11.5px;line-height:1.6;color:#55555f">Visitas contadas sin cookies (solo la página y el día; los bots no cuentan). Las fases salen de la revisión diaria con el exchange (17:07 de Madrid). La cuenta master no cuenta. Informe automático de xztraders.com: lo explica docs/OPERACIONES.md.</td></tr>
+</table></td></tr></table></body></html>`;
+
+  const lines = [
+    `Informe diario XZ TRADERS · ${dateEs(r.day)}`,
+    r.alerts.length ? `REVISAR:\n${r.alerts.map((a) => `- ${a}`).join('\n')}` : 'Todo en orden.',
+    `Socios: ${r.members} (${r.unverified} sin confirmar) · registros ayer: ${r.registered.length} · entraron: ${r.logins}`,
+    `Han depositado: ${r.deposited} (+${r.newDeposits.length}) · han operado: ${r.traded} (+${r.firstTrades.length}) · inactivos: ${r.byStage.inactivo}`,
+    `Fases: ${STAGES.map(([k, n]) => `${n}: ${r.byStage[k ?? 'null']}`).join(' · ')}`,
+    `Emails: ${r.emails.total} (verificación ${r.emails.verificacion}, contraseña ${r.emails.reset}, automáticos ${r.emails.auto.map(([k, n]) => `${k}: ${n}`).join(', ') || '0'}) · bajas: ${r.bajas}`,
+    `Visitas: ${r.visits.entradas} · páginas vistas: ${r.visits.paginas} (web ${r.visits.publicas}, socios ${r.visits.socios})`,
+  ];
+  const tag = [r.registered.length && `${r.registered.length} registro${r.registered.length === 1 ? '' : 's'}`, r.newDeposits.length && `${r.newDeposits.length} depósito${r.newDeposits.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+  const shortDay = new Date(`${r.day}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return {
+    subject: `${r.alerts.length ? '⚠️ ' : ''}Informe XZ TRADERS · ${shortDay}${tag ? ` · ${tag}` : ''}`,
+    html,
+    text: lines.join('\n\n'),
+  };
+}
+
+// Junta todo y lo manda (lo llama informe-cron.mjs).
+export async function sendReport({ env, accounts, stats, mailer, now = Date.now() }) {
+  const { day } = reportDay(now);
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(madridDay(Date.parse(`${day}T12:00:00Z`) - i * DAY));
+  const week = await Promise.all(days.map((d) => stats.day(d).catch(() => ({}))));
+  const report = buildReport({ accounts: await accounts.all(), stats: week[0], week, now });
+  await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }) });
+  return report;
+}

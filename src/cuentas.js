@@ -77,6 +77,8 @@ export const validToken = (token) => typeof token === 'string' && /^[A-Za-z0-9_-
 
 export class AccountsError extends Error {}
 
+const REPORT_COLUMNS = 'id,email,exchange,uid,verified,master,created_at,verified_at,last_login,mail_optout,mail_stage,mail_stage_prev,mail_stage_at,mail_changed_at,mail_last_at,mail_checked_at';
+
 export function supabaseAccounts(env, fetchImpl = fetch) {
   const base = `${String(env.SUPABASE_URL).replace(/\/+$/, '')}/rest/v1/socios`;
   // Clave nueva (sb_secret_…): solo en «apikey». La antigua (service_role, un JWT): también como Bearer.
@@ -108,6 +110,8 @@ export function supabaseAccounts(env, fetchImpl = fetch) {
     verifiedByUid: (exchange, uid) => one(`exchange=${eq(exchange)}&uid=${eq(uid)}&verified=is.true`),
     // Emails automáticos (src/correos.js): cuentas confirmadas, sin la master ni
     // las dadas de baja, las que llevan más tiempo sin revisar primero.
+    // Informe diario (src/informe.js): todas las cuentas, sin contraseñas ni tokens.
+    all: () => call(`?select=${REPORT_COLUMNS}&order=created_at.asc&limit=10000`),
     forMail: (limit = 1000) => call(`?select=*&verified=is.true&master=is.false&mail_optout=is.false&order=mail_checked_at.asc.nullsfirst&limit=${limit}`),
     async insert(row) {
       const out = await call('', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
@@ -136,6 +140,7 @@ export function memoryAccounts() {
     byVerifyHash: async (hash) => clone(find((r) => r.verify_hash === hash)),
     byResetHash: async (hash) => clone(find((r) => r.reset_hash === hash)),
     verifiedByUid: async (exchange, uid) => clone(find((r) => r.verified && r.exchange === exchange && r.uid === uid)),
+    all: async () => [...rows.values()].map(({ pass_hash, verify_hash, reset_hash, ...r }) => structuredClone(r)),
     forMail: async (limit = 1000) =>
       [...rows.values()]
         .filter((r) => r.verified && r.master !== true && r.mail_optout !== true)

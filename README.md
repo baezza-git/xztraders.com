@@ -210,6 +210,8 @@ Se configuran en Netlify, en *Site configuration → Environment variables*. Nun
 | `RESEND_API_KEY`        | Para las cuentas | Clave de la API de Resend. Márcala como secreta |
 | `MAIL_FROM`             | No          | Remitente de los emails (`XZ TRADERS <no-reply@xztraders.com>`); el dominio tiene que estar verificado en Resend |
 | `SITE_URL`              | No          | Web de los enlaces de los emails (`https://xztraders.com`) |
+| `REPORT_TO`             | Para el informe | Email al que llega el informe diario (`src/informe.js`). Sin él, no se manda |
+| `CORREOS_OFF`           | No          | `1` apaga los emails automáticos según la fase (`src/correos.js`) sin tocar código |
 | `TORNEO_ADMIN_KEY`      | Para `/socios/admin/` | Clave de la página de administración del torneo (12 caracteres o más, larga y aleatoria) |
 | `REQUIRE_DIRECT_INVITE` | No (`true`) | `false` acepta también a los invitados por tus subafiliados            |
 | `SESSION_HOURS`         | No (`12`)   | Horas que dura la sesión                                               |
@@ -290,6 +292,10 @@ Los UID van ocultos (`LBA***1538`) pero son únicos, así que la web busca la en
 
 - **Área de socios:** `initEnter` (main.js) añade `.xz-enter` al mostrarse la página (si se preparó por detrás, al abrirla). Con eso las secciones suben con un fundido una detrás de otra, las barras de progreso se llenan y las cifras del panel cuentan desde 0 (`countUp`, solo la primera vez). Las tarjetas se elevan al pasar el ratón y los botones se hunden al pulsar. Con «reducir movimiento» no hay animaciones.
 - **Portada:** `assets/js/beams.js` solo carga `beams-scene.js` (el fondo 3D con three.js, ~180 KB) cuando la página ya está pintada y el navegador está libre; con «ahorro de datos» no se carga y se queda el fondo CSS.
+
+## Operación diaria, registros e informe
+
+Todo lo que pasa solo cada día (horas, qué hace, dónde mirar si falla y qué hacer) está en **[docs/OPERACIONES.md](docs/OPERACIONES.md)**.
 
 ## Emails automáticos según la fase del socio
 

@@ -20,6 +20,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { layout, siteUrl } from './cuentas.js';
 import { EXCHANGES, MIN_DEPOSIT } from './tiers.js';
+import { track } from './estadisticas.js';
+import { log } from './log.js';
 
 const DAY = 86_400_000;
 export const INACTIVE_DAYS = 30;
@@ -64,6 +66,7 @@ export function planFor(account, { stage, since, days }, now) {
     stageAt = since || now;
     step = 0;
     Object.assign(patch, { mail_stage: stage, mail_stage_at: iso(stageAt), mail_step: 0 });
+    if (changed) Object.assign(patch, { mail_stage_prev: account.mail_stage || null, mail_changed_at: iso(now) });
   }
   if (stage === 'activo') return { patch, mail: changed && FUNNEL.includes(account.mail_stage) ? { stage, step: 0 } : null };
   const sequence = SEQUENCES[stage];
@@ -252,10 +255,14 @@ export function lifecycleEmail(env, account, mail) {
 // check(account): la comprobación con el exchange (src/handler.js, mailCheck).
 // Para el límite de LBANK (5 llamadas cada 10 s), una cuenta cada pauseMs; si
 // el tiempo se acaba, las que faltan van primero al día siguiente.
-export async function runMailJob({ env, accounts, mailer, check, now = () => Date.now(), budgetMs = 12 * 60_000, pauseMs = 6_000, sleep = (t) => new Promise((r) => setTimeout(r, t)), dryRun = false }) {
-  const out = { checked: 0, sent: {}, skipped: 0, errors: 0, dryRun };
-  if (env.CORREOS_OFF) return { ...out, off: true };
+export async function runMailJob({ env, accounts, mailer, check, stats = null, now = () => Date.now(), budgetMs = 12 * 60_000, pauseMs = 6_000, sleep = (t) => new Promise((r) => setTimeout(r, t)), dryRun = false }) {
+  const out = { checked: 0, sent: {}, skipped: 0, errors: 0, changes: {}, dryRun };
+  if (env.CORREOS_OFF) {
+    log('aviso', 'correos_apagado', { motivo: 'CORREOS_OFF' });
+    return { ...out, off: true };
+  }
   const start = now();
+  log('info', 'correos_inicio', {});
   const list = await accounts.forMail();
   for (const account of list) {
     if (now() - start > budgetMs) {
@@ -272,13 +279,20 @@ export async function runMailJob({ env, accounts, mailer, check, now = () => Dat
       if (c.error) throw new Error(`código ${c.error.status}`);
       result = c.result;
     } catch (err) {
-      console.error(`correos: ${account.id} sin comprobar (${err.message})`);
-      if (++out.errors >= 5) break; // el exchange no responde: mañana otra vez
+      log('error', 'correos_sin_comprobar', { cuenta: account.id, exchange: account.exchange, error: err.message });
+      if (++out.errors >= 5) {
+        log('error', 'correos_cortado', { motivo: '5 cuentas seguidas sin respuesta del exchange' });
+        break; // el exchange no responde: mañana otra vez
+      }
       continue;
     }
     out.checked++;
     const t = now();
     const { patch, mail } = planFor(account, stageOf(result, t), t);
+    if (patch.mail_stage && account.mail_stage) {
+      const k = `${account.mail_stage}>${patch.mail_stage}`;
+      out.changes[k] = (out.changes[k] || 0) + 1;
+    }
     if (mail) {
       const email = lifecycleEmail(env, account, mail);
       if (email) {
@@ -289,13 +303,23 @@ export async function runMailJob({ env, accounts, mailer, check, now = () => Dat
           const k = `${mail.stage}-${mail.step + 1}`;
           out.sent[k] = (out.sent[k] || 0) + 1;
         } catch (err) {
-          console.error(`correos: no se pudo enviar a ${account.id} (${err.message})`);
+          out.failed = (out.failed || 0) + 1;
+          log('error', 'correos_envio_fallo', { cuenta: account.id, email: `${mail.stage}-${mail.step + 1}`, error: err.message });
         }
       }
     }
     if (!dryRun) await accounts.update(account.id, patch);
     await sleep(pauseMs);
   }
+  const values = { 'correos:pasadas': 1, 'correos:revisadas': out.checked, 'correos:errores': out.errors, 'correos:pendientes': out.pending || 0 };
+  for (const [k, n] of Object.entries(out.sent)) {
+    values['emails:auto'] = (values['emails:auto'] || 0) + n;
+    values[`emails:auto:${k}`] = n;
+  }
+  if (out.failed) values['errores:resend'] = out.failed;
+  for (const [k, n] of Object.entries(out.changes)) values[`fase:${k}`] = n;
+  if (!dryRun) await track(stats, values, now());
+  log(out.errors || out.failed ? 'aviso' : 'info', 'correos_fin', { ...out, segundos: Math.round((now() - start) / 1000) });
   return out;
 }
 

@@ -26,6 +26,7 @@ const API_BASE = 'https://xztraders-socios.netlify.app';
 const API = {
   login: `${API_BASE}/api/login`,
   baja: `${API_BASE}/api/baja`,
+  visita: `${API_BASE}/api/visita`,
   registro: `${API_BASE}/api/registro`,
   verificar: `${API_BASE}/api/verificar`,
   reenviar: `${API_BASE}/api/reenviar`,
@@ -4799,6 +4800,24 @@ function initBaja() {
   on.addEventListener('click', () => send(true));
 }
 
+// Visitas para el informe diario (src/estadisticas.js): solo la página y si
+// llega de fuera de la web. Sin cookies ni nada guardado en el navegador. Las
+// páginas preparadas por detrás (precarga) cuentan solo si se abren.
+function initVisit() {
+  if (!PAGE || navigator.webdriver || !navigator.sendBeacon) return;
+  const send = () => {
+    let entry = true;
+    try {
+      entry = !document.referrer || new URL(document.referrer).host !== location.host;
+    } catch {}
+    try {
+      navigator.sendBeacon(API.visita, JSON.stringify({ p: location.pathname, e: entry }));
+    } catch {}
+  };
+  if (document.prerendering) document.addEventListener('prerenderingchange', send, { once: true });
+  else send();
+}
+
 // Animación de entrada de las páginas de socio (styles.css, .xz-enter): las
 // secciones suben un poco al aparecer, una detrás de otra. Si la página se ha
 // preparado por detrás (precarga), espera a que se muestre para animarla.
@@ -6984,6 +7003,7 @@ else {
 }
 if (PAGE === 'baja') initBaja();
 hideMasterLinks();
+initVisit();
 initPrerender();
 initEnter();
 initYear();

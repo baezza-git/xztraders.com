@@ -47,3 +47,27 @@ alter table public.socios add column if not exists mail_step       integer not n
 alter table public.socios add column if not exists mail_last_at    timestamptz; -- último email automático
 alter table public.socios add column if not exists mail_checked_at timestamptz; -- última revisión con el exchange
 create index if not exists socios_mail_checked on public.socios (mail_checked_at nulls first) where verified and not master and not mail_optout;
+alter table public.socios add column if not exists mail_stage_prev text;        -- fase anterior (para el informe diario)
+alter table public.socios add column if not exists mail_changed_at timestamptz; -- cuándo cambió de fase
+
+-- Contadores diarios para el informe (src/estadisticas.js): visitas, registros,
+-- emails enviados, errores… por día de Madrid. Solo números.
+create table if not exists public.estadisticas (
+  dia   date   not null,
+  clave text   not null,
+  valor bigint not null default 0,
+  primary key (dia, clave)
+);
+alter table public.estadisticas enable row level security;
+revoke all on public.estadisticas from anon, authenticated;
+grant select, insert, update on public.estadisticas to service_role;
+
+-- Suma de golpe varios contadores de un día (atómico: sin perder visitas).
+create or replace function public.sumar_estadisticas(p_dia date, p_valores jsonb)
+returns void language sql security invoker set search_path = '' as $$
+  insert into public.estadisticas (dia, clave, valor)
+  select p_dia, key, value::bigint from jsonb_each_text(p_valores)
+  on conflict (dia, clave) do update set valor = public.estadisticas.valor + excluded.valor;
+$$;
+revoke execute on function public.sumar_estadisticas(date, jsonb) from public, anon, authenticated;
+grant execute on function public.sumar_estadisticas(date, jsonb) to service_role;

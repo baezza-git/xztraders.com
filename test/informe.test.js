@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { memoryAccounts } from '../src/cuentas.js';
+import { madridDay, memoryStats, visitPath } from '../src/estadisticas.js';
+import { buildReport, reportDay, reportEmail, sendReport } from '../src/informe.js';
+import { runMailJob } from '../src/correos.js';
+import { handleApi } from '../src/handler.js';
+
+const DAY = 86_400_000;
+const NOW = Date.UTC(2026, 11, 24, 7, 37); // 08:37 en Madrid
+const AYER = Date.UTC(2026, 11, 23, 12);
+const iso = (ms) => new Date(ms).toISOString();
+const env = { SESSION_SECRET: 's'.repeat(40), SUPABASE_URL: 'x', SUPABASE_SERVICE_KEY: 'x', RESEND_API_KEY: 'x', REPORT_TO: 'dueño@example.com' };
+
+describe('informe diario', () => {
+  it('el día de Madrid de ayer, también en verano y a medianoche', () => {
+    assert.equal(reportDay(NOW).day, '2026-12-23');
+    assert.equal(reportDay(Date.UTC(2026, 6, 15, 7, 37)).day, '2026-07-14');
+    assert.equal(madridDay(Date.UTC(2026, 11, 23, 23, 30)), '2026-12-24'); // 00:30 en Madrid
+  });
+
+  it('junta socios, fases, cambios, emails, visitas y alertas', () => {
+    const accounts = [
+      { id: '1', email: 'a@x.com', exchange: 'lbank', uid: 'LBA1', verified: true, created_at: iso(AYER), verified_at: iso(AYER), mail_stage: 'uid' },
+      { id: '2', email: 'b@x.com', exchange: 'lbank', uid: 'LBA2', verified: true, created_at: iso(AYER - 9 * DAY), last_login: iso(AYER), mail_stage: 'operar', mail_stage_prev: 'deposito', mail_changed_at: iso(AYER), mail_checked_at: iso(AYER) },
+      { id: '3', email: 'c@x.com', exchange: 'bingx', uid: '123', verified: true, created_at: iso(AYER - 90 * DAY), mail_stage: 'inactivo', mail_stage_at: iso(NOW - 5 * DAY), mail_checked_at: iso(AYER) },
+      { id: '4', email: 'd@x.com', exchange: 'lbank', uid: 'LBA4', verified: false, created_at: iso(AYER) },
+      { id: '5', email: 'yo@x.com', exchange: 'lbank', uid: 'LBA666', verified: true, master: true, created_at: iso(AYER), mail_stage: null },
+    ];
+    const stats = { 'correos:pasadas': 2, 'correos:revisadas': 3, 'emails:auto:uid-1': 2, 'emails:verificacion': 3, 'visitas:paginas': 40, 'visitas:entradas': 12, 'pagina:/': 20, 'pagina:/socios/': 15, 'errores:api': 1, 'errores:api:login': 1 };
+    const r = buildReport({ accounts, stats, week: [stats, { 'visitas:entradas': 8 }], now: NOW });
+    assert.equal(r.members, 3); // sin la master ni la sin confirmar
+    assert.equal(r.unverified, 1);
+    assert.equal(r.registered.length, 2);
+    assert.equal(r.deposited, 2);
+    assert.equal(r.newDeposits.length, 1);
+    assert.equal(r.byStage.inactivo, 1);
+    assert.equal(r.inactive[0].days, 35);
+    assert.equal(r.emails.total, 5);
+    assert.equal(r.visits.semana.entradas, 20);
+    assert.equal(r.alerts.length, 2); // error de la API + 1 socio sin revisar
+    const email = reportEmail(r);
+    assert.match(email.subject, /^⚠️ Informe XZ TRADERS · 23 dic · 2 registros · 1 depósito$/);
+    assert.ok(email.html.includes('b@x.com') && !email.html.includes('yo@x.com'));
+    assert.ok(!email.html.includes('pass_hash'));
+  });
+
+  it('avisa si la revisión de correos no se ejecutó', () => {
+    const r = buildReport({ accounts: [], stats: {}, now: NOW });
+    assert.ok(r.alerts.some((a) => a.includes('no se ejecutó')));
+    assert.ok(reportEmail(buildReport({ accounts: [], stats: { 'correos:pasadas': 1 }, now: NOW })).html.includes('Todo en orden'));
+  });
+
+  it('de principio a fin: la revisión cuenta, el informe lo lee y se manda a REPORT_TO', async () => {
+    const accounts = memoryAccounts();
+    const a = await accounts.insert({ email: 'a@x.com', exchange: 'lbank', uid: 'LBA1' });
+    await accounts.update(a.id, { verified: true });
+    const stats = memoryStats();
+    await runMailJob({ env, accounts, mailer: async () => {}, check: async () => ({ result: { ok: true, stats: { pending: 'not_registered' } } }), stats, now: () => AYER, pauseMs: 0, sleep: async () => {} });
+    const sent = [];
+    const r = await sendReport({ env, accounts, stats, mailer: async (m) => sent.push(m), now: NOW });
+    assert.equal(r.job.pasadas, 1);
+    assert.equal(r.byStage.uid, 1);
+    assert.equal(sent[0].to, 'dueño@example.com');
+  });
+});
+
+describe('visitas', () => {
+  it('limpia la ruta y no cuenta bots ni rutas raras', async () => {
+    assert.equal(visitPath('/socios/noticias'), '/socios/noticias/');
+    assert.equal(visitPath('/?utm=1'), '/');
+    assert.equal(visitPath('https://otra.com/'), null);
+    assert.equal(visitPath('/<script>'), null);
+    const stats = memoryStats();
+    const post = (body, ua = 'Mozilla/5.0 (iPhone) Safari') => handleApi(new Request('https://api.test/api/visita', { method: 'POST', headers: { 'User-Agent': ua, Origin: 'https://xztraders.com' }, body: JSON.stringify(body) }), env, { stats, now: NOW });
+    assert.equal((await post({ p: '/', e: true })).status, 204);
+    await post({ p: '/socios/', e: false });
+    await post({ p: '/' }, 'Googlebot/2.1');
+    await post({ p: '/<x>' });
+    assert.deepEqual(await stats.day(madridDay(NOW)), { 'visitas:paginas': 2, 'visitas:publicas': 1, 'visitas:entradas': 1, 'pagina:/': 1, 'visitas:socios': 1, 'pagina:/socios/': 1 });
+  });
+
+  it('los errores del servidor también se cuentan', async () => {
+    const stats = memoryStats();
+    await handleApi(new Request('https://api.test/api/registro', { method: 'POST', body: '{}' }), { SESSION_SECRET: 's'.repeat(40) }, { stats, now: NOW });
+    const d = await stats.day(madridDay(NOW));
+    assert.equal(d['errores:api'], 1);
+    assert.equal(d['errores:api:registro'], 1);
+  });
+});

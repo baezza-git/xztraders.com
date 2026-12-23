@@ -1,0 +1,145 @@
+# Operación diaria de xztraders.com
+
+Este documento explica qué hace el sistema por su cuenta cada día, dónde se ven los registros (logs), qué trae el informe diario y qué hacer cuando algo falla.
+
+## Mapa rápido
+
+| Pieza | Dónde está | Qué hace |
+| --- | --- | --- |
+| Web (portada, acceso, área de socios) | GitHub Pages, rama `main` | Páginas estáticas. Se publican al subir a `main` (tarda 1 o 2 minutos) |
+| API de socios | Netlify, proyecto `xztraders-socios` | `netlify/functions/api.mjs` → `src/handler.js` |
+| Tareas automáticas | Netlify (funciones programadas) | Ver «Tareas de cada día» |
+| Cuentas de socio y contadores | Supabase, proyecto «XZ TRADERS» | Tablas `socios` y `estadisticas` (`supabase/socios.sql`) |
+| Emails | Resend, remitente `no-reply@xztraders.com` | Confirmar email, cambiar contraseña, emails automáticos e informe diario |
+| Datos de trading | API de afiliados de LBANK y de agentes de BingX | Si es socio, depósito y volumen de cada UID |
+
+Netlify no está conectado a GitHub: cada cambio del servidor se publica a mano (ver «Publicar»).
+
+## Tareas de cada día
+
+Las horas de Netlify van en UTC. En Madrid son +1 h en invierno y +2 h en verano.
+
+| Hora (Madrid, invierno) | Tarea | Archivo | Qué hace |
+| --- | --- | --- | --- |
+| 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario») |
+| 17:07 | **Revisión de socios y emails automáticos** (1.ª pasada) | `correos-cron.mjs` → `correos-job.mjs` → `src/correos.js` | Revisa con el exchange cada cuenta confirmada, apunta su fase y manda el email que le toque |
+| 18:07 | **Revisión de socios** (2.ª pasada) | Los mismos | Solo revisa las cuentas que no dio tiempo a ver en la primera |
+| Cada hora, minuto 7 | **Torneo semanal** | `torneo-cron.mjs` → `torneo-job.mjs` | Actualiza el torneo con los datos de LBANK (ver README, «Torneo semanal») |
+| Siempre | **Contadores** | `src/estadisticas.js` | Cada visita, registro, entrada, email y error suma en la tabla `estadisticas` |
+
+Fuera de horario, todo lo demás pasa cuando alguien usa la web: entrar, registrarse, el panel que se actualiza cada 15 minutos (3 minutos si el UID está pendiente), etc.
+
+### Revisión de socios y emails automáticos
+
+Fases y calendario: README, «Emails automáticos según la fase del socio». En resumen:
+
+1. Coge las cuentas confirmadas que no son master ni están dadas de baja, primero las que llevan más tiempo sin revisar.
+2. A cada una le pregunta al exchange (la misma comprobación que al entrar). Va de una en una, con 6 s de pausa por el límite de LBANK (5 consultas cada 10 s).
+3. Apunta la fase en `socios.mail_stage`. Si ha cambiado, guarda la anterior en `mail_stage_prev` y la hora en `mail_changed_at`.
+4. Si toca email y han pasado 2 días desde el último, lo manda y suma `mail_step`.
+5. Para tras 12 minutos. Las cuentas que falten van primero en la segunda pasada o al día siguiente. Con unas 100 cuentas por pasada, hay sitio para unas 200 al día.
+6. Si 5 cuentas seguidas no se pueden comprobar (el exchange no responde), corta y lo deja para el día siguiente.
+
+### Informe diario
+
+Llega cada mañana a `REPORT_TO`. El asunto lleva ⚠️ si hay algo que revisar. Trae:
+
+- **Revisar / Todo en orden:** alertas de las tareas automáticas (lista abajo).
+- **Socios:** total, sin confirmar el email, registros de ayer, cuántos confirmaron y cuántos entraron.
+- **Embudo:** cuántos han depositado y han operado (y cuántos nuevos ayer), inactivos.
+- **Socios por fase y por exchange.**
+- **Cambios de fase de ayer** (email, exchange y UID; de qué fase a cuál).
+- **Registros de ayer** (email, UID y si confirmó el email).
+- **Inactivos:** socios con 30 días o más sin operar, con los días.
+- **Emails enviados ayer:** confirmación, contraseña y cada email automático, bajas, y el límite de Resend.
+- **Visitas de ayer:** visitas (llegadas desde fuera), páginas vistas (web y socios), últimos 7 días y las 10 páginas más vistas.
+
+No cuenta la cuenta master. Las fases salen de la última revisión con el exchange (la de las 17:07).
+
+**Alertas que puede traer y qué hacer:**
+
+| Alerta | Qué significa | Qué hacer |
+| --- | --- | --- |
+| La revisión diaria de correos no se ejecutó | No hay pasadas de `correos-job` del día | Mirar los registros de `correos-cron` y `correos-job` en Netlify. Comprobar que el último despliegue está bien |
+| No pudo comprobar N cuentas con el exchange | LBANK o BingX no respondió o dio error | Si es un día suelto, nada: se reintenta. Si se repite, mirar el evento `correos_sin_comprobar` y la API de LBANK |
+| No dio tiempo a revisar N cuentas | Más de ~200 cuentas | Añadir más pasadas en `correos-cron.mjs` (`schedule`) |
+| Resend no envió N emails | Fallo de Resend (clave, dominio o límite) | Panel de Resend → Logs. Comprobar `RESEND_API_KEY` y el dominio |
+| La API devolvió N errores del servidor | Respuestas 5xx (la lista dice en qué ruta) | Registros de la función `api`, evento `api_error` y el mensaje anterior |
+| Errores inesperados en la API | Un fallo de código | Evento `api_inesperado`: trae el mensaje. Hay que arreglarlo |
+| Cerca del límite gratis de Resend | 80 o más emails en un día (el plan gratis permite 100 al día y 3.000 al mes) | Subir de plan en Resend |
+| N socios llevan más de 2 días sin revisar | Alguna cuenta se queda siempre fuera | Ver `correos_sin_comprobar` con ese id de cuenta |
+
+## Registros (logs)
+
+Las tareas nuevas escriben una línea JSON por suceso, con `nivel` (`info`, `aviso` o `error`) y `evento`. No se registran emails, contraseñas ni tokens: solo ids de cuenta, códigos y números.
+
+Dónde verlos: Netlify → proyecto `xztraders-socios` → Logs → Functions → elegir la función y buscar el texto, por ejemplo `"evento":"correos_fin"`.
+
+| Evento | Función | Nivel | Qué cuenta |
+| --- | --- | --- | --- |
+| `correos_cron` | correos-cron | info / error | El cron lanzó la revisión (`estado` 202 = bien) |
+| `correos_inicio`, `correos_fin` | correos-job | info / aviso | Inicio y resumen: revisadas, enviados por tipo, cambios de fase, errores, segundos |
+| `correos_sin_comprobar` | correos-job | error | Cuenta que el exchange no pudo comprobar (`cuenta`, `exchange`, `error`) |
+| `correos_cortado` | correos-job | error | Cortó tras 5 fallos seguidos del exchange |
+| `correos_envio_fallo` | correos-job | error | Resend no envió un email automático |
+| `correos_sin_tiempo` | correos-job | aviso | Quedaron cuentas sin revisar |
+| `correos_apagado` | correos-job | aviso | `CORREOS_OFF` está puesto |
+| `correos_sin_clave`, `correos_sin_config` | correos-job | aviso / error | Llamada sin la clave interna, o faltan Supabase o Resend |
+| `informe_enviado` | informe-cron | info / aviso | Informe mandado (`dia`, `socios`, `alertas`) |
+| `informe_fallo`, `informe_sin_destino`, `informe_sin_config` | informe-cron | error | No se pudo mandar, falta `REPORT_TO`, o faltan Supabase o Resend |
+| `api_error` | api | error | Respuesta 5xx (`ruta`, `estado`) |
+| `api_inesperado` | api | error | Excepción no prevista (`error`) |
+| `baja`, `alta` | api | info | Un socio se dio de baja o volvió a apuntarse (`cuenta`) |
+| `estadisticas_fallo` | todas | aviso | No se pudo sumar un contador (Supabase). No rompe nada |
+
+Las rutas de siempre de la API (login, LBANK, BingX, Supabase, mercado…) escriben además mensajes de texto con el servicio que falló, por ejemplo `LBANK: …` o `Cuentas: Supabase: HTTP 500`.
+
+## Contadores (tabla `estadisticas`)
+
+Una fila por día de Madrid y clave. Solo números.
+
+| Clave | Cuándo suma |
+| --- | --- |
+| `visitas:paginas`, `visitas:publicas`, `visitas:socios` | Cada página vista (de la web pública o del área de socios) |
+| `visitas:entradas` | Página vista llegando desde fuera de la web (≈ visitas) |
+| `pagina:/ruta/` | Vistas de cada página |
+| `registros`, `verificaciones`, `entradas:cuenta` | Registro, email confirmado, entrada con email y contraseña |
+| `emails:verificacion`, `emails:reset` | Emails de confirmar email y de cambiar la contraseña |
+| `emails:auto`, `emails:auto:<fase>-<n>` | Emails automáticos (total y cada uno) |
+| `bajas`, `altas` | Bajas de los emails automáticos y vueltas a apuntarse |
+| `correos:pasadas`, `correos:revisadas`, `correos:errores`, `correos:pendientes` | Resumen de cada pasada de la revisión |
+| `fase:<antes>><después>` | Cambios de fase vistos en la revisión |
+| `errores:api`, `errores:api:<ruta>`, `errores:inesperado`, `errores:resend` | Errores |
+
+Las visitas se cuentan desde la web con `navigator.sendBeacon` a `POST /api/visita`: sin cookies ni nada guardado en el navegador. Los bots, las páginas preparadas por detrás que no se llegan a abrir y los navegadores automatizados no cuentan. Para ver un día a mano en Supabase:
+
+```sql
+select clave, valor from public.estadisticas where dia = '2026-12-24' order by valor desc;
+```
+
+## Revisión diaria de fallos (Claude)
+
+Además del informe, una tarea programada de Claude se ejecuta cada mañana después del informe. Revisa los registros de Netlify de las últimas 24 h (respuestas 5xx y los eventos de error de arriba) y los contadores de Supabase. Si encuentra un fallo, lo investiga y avisa. No cambia nada en producción sin preguntar.
+
+## Variables de entorno (Netlify)
+
+Lista completa en el README («Variables de entorno»). Las de estas tareas:
+
+- `REPORT_TO`: email del informe diario.
+- `CORREOS_OFF=1`: apaga los emails automáticos (la revisión no se ejecuta).
+- `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `RESEND_API_KEY`, `SESSION_SECRET`: sin ellas no funcionan ni la revisión ni el informe.
+
+## Tareas a mano
+
+- **Dar de baja a alguien de los emails:** que use el enlace del email, o en Supabase: `update public.socios set mail_optout = true where email = '…';`
+- **Borrar la cuenta de un socio (lo pide por Soporte):** `delete from public.socios where email = '…';`
+- **Cuenta master:** `update public.socios set master = true where email = '…';` (todo desbloqueado, sin enlaces privados, sin emails automáticos).
+- **Apagar los emails automáticos:** variable `CORREOS_OFF=1` en Netlify y volver a publicar el servidor.
+- **Volver a mandar la serie de una fase a alguien:** `update public.socios set mail_stage = null, mail_step = 0 where email = '…';` (al día siguiente empieza otra vez desde el día 0).
+
+## Publicar
+
+1. Pruebas: `npm test` (todas tienen que pasar).
+2. Web: subir a la rama `main` de GitHub. GitHub Pages la publica en 1 o 2 minutos.
+3. Servidor: desplegar en Netlify (proyecto `xztraders-socios`) desde la carpeta del repositorio. El despliegue vuelve a pasar `npm test`.
+4. Cambios de la base de datos: aplicar el SQL nuevo de `supabase/socios.sql` en Supabase antes de publicar el servidor que lo usa.

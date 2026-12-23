@@ -34,6 +34,8 @@ import { loadCycle } from './ciclo.js';
 import { loadFng } from './miedo.js';
 import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
+import { isBot, track, visitPath } from './estadisticas.js';
+import { log } from './log.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -311,7 +313,23 @@ async function unsubscribe(request, env, ctx) {
     console.error(err.message);
     return json({ ok: false, code: 'unavailable' }, 502);
   }
+  ctx.count?.(optout ? 'bajas' : 'altas');
+  log('info', optout ? 'baja' : 'alta', { cuenta: u });
   return json({ ok: true, optout }, 200);
+}
+
+// POST /api/visita { p: ruta, e: true si llega de fuera }: cuenta la visita
+// (sin cookies, sin IP: solo la página y el día). La manda main.js.
+async function visit(request, { count }) {
+  if (isBot(request.headers.get('User-Agent'))) return new Response(null, { status: 204 });
+  const body = await readBody(request);
+  const p = visitPath(body?.p);
+  if (!p) return new Response(null, { status: 204 });
+  count('visitas:paginas');
+  count(p.startsWith('/socios/') ? 'visitas:socios' : 'visitas:publicas');
+  if (body.e === true) count('visitas:entradas');
+  count(`pagina:${p}`);
+  return new Response(null, { status: 204 });
 }
 
 // UID con el formato del exchange (sin preguntar al exchange): el de la cuenta.
@@ -366,6 +384,7 @@ async function sendVerify(env, ctx, account, now) {
   const token = newToken();
   await ctx.accounts.update(account.id, { verify_hash: tokenHash(token), verify_exp: iso(now + VERIFY_HOURS * 3_600_000), mail_at: iso(now) });
   await mailerOf(env, ctx)({ to: account.email, ...verifyEmail(env, token) });
+  ctx.count?.('emails:verificacion');
 }
 
 const recentlyMailed = (account, now) => account.mail_at && now - Date.parse(account.mail_at) < MAIL_GAP_MS;
@@ -408,6 +427,7 @@ function register(request, env, ctx) {
     let account = existing ? await c.accounts.update(existing.id, row) : await c.accounts.insert(row);
     if (!account) return json({ ok: false, code: 'email_taken' }, 409);
     if (!recentlyMailed(existing || {}, c.now)) await sendVerify(env, c, account, c.now);
+    c.count?.('registros');
     return json({ ok: true, sent: true }, 200);
   });
 }
@@ -424,6 +444,7 @@ function verify(request, env, ctx) {
     if (await c.accounts.verifiedByUid(account.exchange, account.uid)) return json({ ok: false, code: 'uid_taken' }, 409);
     const done = await c.accounts.update(account.id, { verified: true, verified_at: iso(c.now), verify_hash: null, verify_exp: null, mail_at: null, last_login: iso(c.now) });
     if (!done) return json({ ok: false, code: 'uid_taken' }, 409);
+    c.count?.('verificaciones');
     const check = await accountCheck(env, account, c);
     if (check.error) return check.error;
     return sessionResponse(env, c.now, { ...check, acc: account.id });
@@ -443,6 +464,7 @@ function accountLogin(env, body, ctx) {
     const check = await accountCheck(env, account, c);
     if (check.error) return check.error;
     await c.accounts.update(account.id, { last_login: iso(c.now) });
+    c.count?.('entradas:cuenta');
     return sessionResponse(env, c.now, { ...check, acc: account.id });
   });
 }
@@ -473,6 +495,7 @@ function forgot(request, env, ctx) {
       const token = newToken();
       await c.accounts.update(account.id, { reset_hash: tokenHash(token), reset_exp: iso(c.now + RESET_HOURS * 3_600_000), mail_at: iso(c.now) });
       await mailerOf(env, c)({ to: account.email, ...resetEmail(env, token) });
+      c.count?.('emails:reset');
     }
     return json({ ok: true, sent: true }, 200);
   });
@@ -912,29 +935,34 @@ export async function handleApi(request, env, options = {}) {
     return await route(request, env, options);
   } catch (err) {
     // Nunca se devuelven detalles del error: solo quedan en el registro.
-    console.error(`Error inesperado: ${err?.message}`);
+    log('error', 'api_inesperado', { error: err?.message });
+    await track(options.stats, { 'errores:api': 1, 'errores:inesperado': 1 }, options.now);
     return json({ ok: false, code: 'unavailable' }, 500);
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null, stats = null } = {}) {
   const cors = corsHeaders(request, env);
+  // Contadores de esta petición (src/estadisticas.js): se guardan al final.
+  const counts = {};
+  const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
   else if (request.method === 'OPTIONS') response = new Response(null, { status: 204 });
   else if (!allowed.includes(request.method)) response = json({ ok: false, code: 'method_not_allowed' }, 405, { Allow: allowed.join(', ') });
   else if (!originAllowed(request, env)) response = json({ ok: false, code: 'forbidden' }, 403);
-  else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/registro') response = await register(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/verificar') response = await verify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/reenviar') response = await resendVerify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/olvido') response = await forgot(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/restablecer') response = await resetPassword(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/cambiar-uid') response = await changeUid(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer });
-  else if (path === '/api/baja') response = await unsubscribe(request, env, { fetchImpl, accounts });
+  else if (path === '/api/login') response = await login(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/registro') response = await register(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/verificar') response = await verify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/reenviar') response = await resendVerify(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/olvido') response = await forgot(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/restablecer') response = await resetPassword(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/cambiar-uid') response = await changeUid(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
+  else if (path === '/api/baja') response = await unsubscribe(request, env, { fetchImpl, accounts, count });
+  else if (path === '/api/visita') response = await visit(request, { count });
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store, tournamentStore });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
   else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
@@ -949,6 +977,12 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
   else response = me(request, env, { now });
 
+  if (response.status >= 500) {
+    count('errores:api');
+    count(`errores:api:${path.replace('/api/', '')}`);
+    log('error', 'api_error', { ruta: path, estado: response.status });
+  }
+  await track(stats, counts, now);
   for (const [key, value] of Object.entries(cors)) response.headers.set(key, value);
   return response;
 }
