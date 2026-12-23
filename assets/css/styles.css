@@ -15916,3 +15916,76 @@ body[data-page="panel"] .page-head + section {
     navigation: none;
   }
 }
+
+/* Animaciones del área de socios (main.js añade .xz-enter al mostrarse la
+   página; con «reducir movimiento» no se añade). Solo opacidad y transform,
+   que no recolocan la página, y sin dejar estilos al terminar (backwards). */
+@keyframes xz-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes xz-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.xz-enter :where(.dash, .dash > [data-dash-content]) > :is(.page-head, .dash-hero, .dash-sec, .dash-state) {
+  animation: xz-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.xz-enter :where(.dash, .dash > [data-dash-content]) > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.xz-enter :where(.dash, .dash > [data-dash-content]) > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+.xz-enter :where(.dash, .dash > [data-dash-content]) > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+.xz-enter :where(.dash, .dash > [data-dash-content]) > :nth-child(n + 5) {
+  animation-delay: 0.2s;
+}
+/* Las cuatro cifras clave, una detrás de otra */
+.xz-enter .kpis > .kpi {
+  animation: xz-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.xz-enter .kpis > .kpi:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.xz-enter .kpis > .kpi:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.xz-enter .kpis > .kpi:nth-child(4) {
+  animation-delay: 0.18s;
+}
+/* Barras de progreso: se llenan desde la izquierda */
+.xz-enter :is(.progress__bar > i, .tasks__bar i, .mgoal__bar i, .ac__bar i, .track__fill) {
+  transform-origin: left center;
+  animation: xz-grow 1s cubic-bezier(0.22, 1, 0.36, 1) 0.25s backwards;
+}
+
+/* Tarjetas: se elevan un poco al pasar el ratón (solo con ratón) */
+@media (hover: hover) and (pointer: fine) {
+  .kpi,
+  .perk {
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+  .kpi:hover,
+  .perk:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 40px -24px rgba(124, 108, 255, 0.45);
+  }
+  .kpi:hover {
+    border-color: #2c2c36;
+  }
+}
+
+/* Botones: se hunden un poco al pulsar */
+.btn:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 0.08s;
+}

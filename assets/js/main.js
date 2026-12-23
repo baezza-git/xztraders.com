@@ -438,12 +438,38 @@ function el(tag, className, text) {
 const setText = (selector, text) => document.querySelectorAll(selector).forEach((n) => (n.textContent = text));
 // Volumen con «USDT» aparte, más pequeño (en móvil caben las cifras en una línea).
 function setVol(selector, n) {
-  const text = formatVol(n);
-  const num = text.replace(/\s*USDT$/, '');
-  document.querySelectorAll(selector).forEach((node) => {
+  const paint = (node, value) => {
+    const text = formatVol(value);
+    const num = text.replace(/\s*USDT$/, '');
     node.textContent = num;
     if (num !== text) node.append(' ', el('small', 'kpi__unit', 'USDT'));
-  });
+  };
+  document.querySelectorAll(selector).forEach((node) => countUp(node, n, paint));
+}
+
+// Cifras que suben de 0 a su valor la primera vez que se pintan en la página
+// (0,8 s). Las actualizaciones de después ya no se animan.
+const counted = new WeakSet();
+const REDUCE_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function countUp(node, n, paint) {
+  if (counted.has(node) || REDUCE_MOTION || !(n > 0)) {
+    counted.add(node);
+    node.xzCount = null;
+    return paint(node, n);
+  }
+  counted.add(node);
+  const whole = Number.isInteger(n);
+  const t0 = performance.now();
+  const step = (now) => {
+    if (node.xzCount !== step) return; // llegó un valor nuevo
+    const k = Math.min(1, (now - t0) / 800);
+    const v = n * (1 - (1 - k) ** 3);
+    paint(node, k === 1 ? n : whole ? Math.round(v) : v);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  node.xzCount = step;
+  paint(node, 0);
+  requestAnimationFrame(step);
 }
 
 function isSafeUrl(url) {
@@ -2166,7 +2192,7 @@ function renderStats(profile) {
     setText('[data-kpi-total-note]', `Desde ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`);
   }
   const active = upto.filter((x) => x > 0).length;
-  setText('[data-kpi-days]', String(active));
+  document.querySelectorAll('[data-kpi-days]').forEach((node) => countUp(node, active, (x, v) => (x.textContent = String(v))));
   setText('[data-kpi-days-note]', `de ${elapsed} ${elapsed === 1 ? 'día' : 'días'} este mes`);
 
   renderDailyChart(sec.querySelector('[data-stat-chart]'), days, elapsed, v.monthStart);
@@ -4739,6 +4765,16 @@ function initNews() {
 /* Estrategia + Indicador Japonés (/socios/estrategia/): el vídeo de YouTube
    sale del atributo data-strat-video de la página (el ID del vídeo). Vacío,
    se queda el aviso de «Vídeo en preparación». */
+// Animación de entrada de las páginas de socio (styles.css, .xz-enter): las
+// secciones suben un poco al aparecer, una detrás de otra. Si la página se ha
+// preparado por detrás (precarga), espera a que se muestre para animarla.
+function initEnter() {
+  if (!MEMBER_PAGES.includes(PAGE) || REDUCE_MOTION) return;
+  const go = () => document.documentElement.classList.add('xz-enter');
+  if (document.prerendering) document.addEventListener('prerenderingchange', go, { once: true });
+  else go();
+}
+
 // Navegación instantánea: con la sesión abierta, el navegador prepara por
 // detrás la sección a la que vas (al pasar el ratón o tocar el enlace) y
 // descarga ya las demás. Solo Chrome y Edge; el resto lo ignora. La CSP de las
@@ -6914,5 +6950,6 @@ else {
 }
 hideMasterLinks();
 initPrerender();
+initEnter();
 initYear();
 initVipDate();
