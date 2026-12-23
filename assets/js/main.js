@@ -1850,6 +1850,7 @@ function perkRow(b) {
   if (b.unlocked && b.id === 'grupo-vip') row.append(pageButton('Cómo entrar', VIP_PAGE, false));
   else if (b.unlocked && isSafeUrl(b.url)) row.append(linkButton(b.cta && b.cta.length <= 14 && !b.cta.startsWith('Abrir') ? b.cta : 'Abrir', b.url, false));
   else if (b.unlocked && b.demo) row.append(el('small', 'tool-row__lock', 'Demo'));
+  else if (b.unlocked && b.hidden) row.append(el('small', 'tool-row__lock', 'Desbloqueado'));
   else if (b.lbankOnly) row.append(el('small', 'tool-row__lock', 'Solo LBANK'));
   else if (b.needsDeposit) row.append(el('small', 'tool-row__lock', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS}`));
   else if (b.needsTrade) row.append(el('small', 'tool-row__lock', 'Haz 1 operación'));
@@ -2066,7 +2067,9 @@ function renderDashboard(profile) {
   const checked = profile.checkedAt ? new Date(profile.checkedAt) : null;
   setText(
     '[data-checked]',
-    profile.demo
+    profile.master
+      ? 'Cuenta master: todo desbloqueado.'
+      : profile.demo
       ? 'Cuenta de demostración: datos de ejemplo.'
       : checked
       ? `Datos de ${EXCHANGE_NAME} de las ${checked.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · se actualiza cada 15 min.${profile.volume.complete ? '' : ' Cargando tu historial…'}`
@@ -2822,6 +2825,7 @@ function indicatorCard(b) {
   card.append(head, el('h3', '', b.title), el('p', '', b.text));
   if (b.unlocked && isSafeUrl(b.url)) card.append(linkButton(b.cta, b.url, true));
   else if (b.unlocked && b.demo) card.append(el('p', 'perk__lock', 'Cuenta de demostración: sin enlace'));
+  else if (b.unlocked && b.hidden) card.append(el('p', 'perk__lock', 'Acceso activo'));
   else if (b.needsDeposit || b.needsTrade) {
     const lock = el('p', 'perk__lock ind__lock');
     lock.append(
@@ -4542,6 +4546,18 @@ function initNews() {
 /* Estrategia + Indicador Japonés (/socios/estrategia/): el vídeo de YouTube
    sale del atributo data-strat-video de la página (el ID del vídeo). Vacío,
    se queda el aviso de «Vídeo en preparación». */
+// Cuenta master (sesión con master: la del dueño): los enlaces de los
+// indicadores escritos en la página (como «Añadir a TradingView») no se ven,
+// para poder enseñar la pantalla.
+function hideMasterLinks() {
+  if (!session.get() || sessionData()?.master !== true) return;
+  document.querySelectorAll('a[href*="tradingview.com/script"]').forEach((a) => {
+    const tag = el('span', `${a.className} is-hidden-link`, 'Acceso activo');
+    tag.setAttribute('aria-disabled', 'true');
+    a.replaceWith(tag);
+  });
+}
+
 function initStrategy() {
   const box = document.querySelector('[data-strat-video]');
   const id = box?.dataset.stratVideo?.trim();
@@ -6692,5 +6708,6 @@ else {
   if (PAGE === 'ema' && !GATED) initEma();
   if (PAGE === 'ballenas' && !GATED) initWhales();
 }
+hideMasterLinks();
 initYear();
 initVipDate();

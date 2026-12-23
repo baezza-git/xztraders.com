@@ -33,3 +33,8 @@ alter table public.socios enable row level security;
 revoke all on public.socios from anon, authenticated;
 -- Los proyectos nuevos no dan permisos a service_role en las tablas nuevas.
 grant select, insert, update on public.socios to service_role;
+
+-- Cuenta master (la del dueño): todo desbloqueado y sin los enlaces privados,
+-- para enseñar la pantalla. Se marca a mano en Supabase:
+--   update public.socios set master = true where email = '...';
+alter table public.socios add column if not exists master boolean not null default false;

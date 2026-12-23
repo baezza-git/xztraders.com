@@ -271,8 +271,16 @@ function pendingResult(exchange, code, now) {
   return { ok: true, checkedAt: now, stats: { exchange, pending: code, deposit: { ok: false, amount: 0 }, deposited: false } };
 }
 
+// Cuenta master (socios.master, la del dueño): todo desbloqueado sin preguntar
+// al exchange y sin los enlaces privados (buildProfile), para enseñar la
+// pantalla. Sin volumen inventado: las cifras salen a 0.
+function masterResult(now) {
+  return { ok: true, checkedAt: now, stats: { exchange: 'lbank', master: true, deposit: { ok: true, amount: null }, deposited: true, lifetime: 0, month: 0, previousMonth: 0, complete: true } };
+}
+
 // El UID guardado de una cuenta: socio o pendiente (errores del exchange, tal cual).
 async function accountCheck(env, account, ctx) {
+  if (account.master === true) return { uid: account.uid, result: masterResult(ctx.now), refresh: false, demo: false, master: true };
   const check = await checkUid(env, account.exchange, account.uid, ctx, { limits: false });
   if (check.error || check.result.ok) return check;
   return { ...check, result: pendingResult(account.exchange, check.result.code, ctx.now) };
@@ -287,8 +295,8 @@ function uidFormat(env, exchange, raw) {
 }
 
 // Token y panel de una sesión (con la cuenta, si la hay).
-function sessionResponse(env, now, { uid, result, demo, acc }) {
-  const session = { uid, at: result.checkedAt, stats: result.stats, ...(demo ? { demo: true } : {}), ...(acc ? { acc } : {}) };
+function sessionResponse(env, now, { uid, result, demo, acc, master }) {
+  const session = { uid, at: result.checkedAt, stats: result.stats, ...(demo ? { demo: true } : {}), ...(acc ? { acc } : {}), ...(master ? { master: true } : {}) };
   return json({ ok: true, token: createSession(session, env.SESSION_SECRET, now, sessionHours(env)), profile: buildProfile(session, env, now) }, 200);
 }
 
@@ -298,6 +306,10 @@ async function login(request, env, ctx) {
   // Con el UID: la actualización en segundo plano del panel abierto (lleva la
   // sesión), la cuenta demo o, sin el registro activo, el acceso de antes.
   const previous = memberSession(request, env, ctx.now);
+  // Actualización del panel de la cuenta master: igual, sin preguntar al exchange.
+  if (previous?.master && previous.acc && String(payload?.uid ?? '') === previous.uid) {
+    return sessionResponse(env, ctx.now, { uid: previous.uid, result: masterResult(ctx.now), acc: previous.acc, master: true });
+  }
   const exchange = payload?.exchange === 'bingx' ? 'bingx' : 'lbank';
   const onlyRefresh = accountsEnabled(env) && !(exchange === 'lbank' && isDemoUid(payload?.uid));
   const check = await checkUid(env, exchange, payload?.uid, ctx, { previous, onlyRefresh, askPassword: true, password: payload?.password });

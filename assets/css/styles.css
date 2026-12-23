@@ -15789,3 +15789,10 @@ body[data-page="panel"] .page-head + section {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Cuenta master: el botón del indicador, sin enlace */
+.is-hidden-link {
+  pointer-events: none;
+  opacity: 0.6;
+  cursor: default;
+}

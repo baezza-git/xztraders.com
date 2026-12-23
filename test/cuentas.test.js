@@ -128,6 +128,31 @@ describe('/api/registro y /api/verificar', () => {
     assert.equal((await me.json()).ok, true);
   });
 
+  it('cuenta master: todo desbloqueado, sin enlaces y sin preguntar al exchange', async () => {
+    await register({ uid: 'LBA000NADIE' });
+    const [row] = [...accounts.rows.values()];
+    await accounts.update(row.id, { master: true });
+    const before = calls.length;
+    const opened = await call('/api/verificar', { token: tokenFrom(mails[0], 'verificar') });
+    assert.equal(calls.length, before);
+    assert.equal(opened.profile.master, true);
+    assert.equal(opened.profile.pending, undefined);
+    assert.ok(opened.profile.benefits.length > 0);
+    assert.ok(opened.profile.benefits.every((b) => b.unlocked && b.url === null && b.hidden));
+    assert.deepEqual(opened.profile.tasks, []);
+    assert.equal(opened.profile.volume.lifetime, 0); // sin cifras inventadas
+    // La actualización del panel sigue siendo master.
+    const refresh = await call('/api/login', { uid: 'LBA000NADIE' }, { token: opened.token });
+    assert.equal(refresh.profile.master, true);
+    assert.equal(calls.length, before);
+    // Y abre lo que pide el depósito.
+    const sc = await handleApi(new Request('https://xztraders-socios.netlify.app/api/mercado/scalping?moneda=BTC&tf=1', { headers: { Authorization: `Bearer ${refresh.token}` } }), ENV, { now, fetchImpl: async () => Response.json([]) });
+    assert.notEqual((await sc.json()).code, 'no_deposit');
+    // Una cuenta normal no puede hacerse master con el UID.
+    const plain = await call('/api/login', { uid: 'LBA000NADIE' });
+    assert.notEqual(plain.profile?.master, true);
+  });
+
   it('pide un UID con formato válido, un email válido y una contraseña larga', async () => {
     assert.equal((await register({ email: 'mal' })).code, 'email_invalid');
     assert.equal((await register({ password: '123' })).code, 'password_short');

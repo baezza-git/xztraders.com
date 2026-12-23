@@ -298,7 +298,7 @@ function buildTasks({ pending, locked, depositAmount, lifetime, month, previousM
  * dueño de la web): cualquiera que conozca un UID puede verlo.
  * `session.stats` sale de checkMember (ver member.js).
  */
-export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.now()) {
+export function buildProfile({ uid, at, stats, demo = false, master = false }, env, now = Date.now()) {
   const lifetime = Number(stats?.lifetime) || 0;
   const month = Number(stats?.month) || 0;
   const previousMonth = Number(stats?.previousMonth) || 0;
@@ -324,7 +324,8 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
     const indicator = b.category === 'indicador';
     const reached = tierIndex(b.tier) <= index;
     const lbankOnly = bingx && !indicator;
-    const unlocked = reached && !locked && !lbankOnly && (!indicator || traded || demo);
+    // Cuenta master: todo desbloqueado, también lo de los niveles más altos.
+    const unlocked = master || (reached && !locked && !lbankOnly && (!indicator || traded || demo));
     const item = {
       id: b.id,
       category: b.category || 'ventaja',
@@ -334,7 +335,9 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
       unlocked,
     };
     // Socio de BingX: esta ventaja es solo para socios de LBANK.
-    if (lbankOnly) item.lbankOnly = true;
+    if (master) {
+      // Sin enlaces: para enseñar la pantalla sin que se vean.
+    } else if (lbankOnly) item.lbankOnly = true;
     // Lo que falta de volumen acumulado para el nivel que la desbloquea.
     else if (!reached) Object.assign(item, remaining(lifetime, from.min));
     // Tiene el nivel, pero le falta el depósito mínimo.
@@ -342,7 +345,8 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
     // Indicadores: con el depósito, le falta su primera operación de futuros.
     else if (!unlocked && indicator) item.needsTrade = true;
     // Cuenta de demostración (src/demo.js): desbloqueada, pero sin enlaces.
-    if (unlocked && demo) Object.assign(item, { url: null, demo: true });
+    if (master) Object.assign(item, { url: null, hidden: true });
+    else if (unlocked && demo) Object.assign(item, { url: null, demo: true });
     else if (unlocked) {
       // Enlace de Netlify (urlEnv) o, si no hay, el de aquí (url).
       const url = safeUrl(env[b.urlEnv]) || (b.url && safeUrl(b.url));
@@ -358,6 +362,7 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
     uid,
     ...(demo && { demo: true }),
     ...(pending && { pending }),
+    ...(master && { master: true }),
     checkedAt: typeof at === 'number' ? at : null, // última comprobación en LBANK
     since: Number(stats?.since) || null, // registro en LBANK
     deposited: !locked,
@@ -369,7 +374,7 @@ export function buildProfile({ uid, at, stats, demo = false }, env, now = Date.n
     prizes: !bingx,
     // Cashback diario (src/cashback.js): lo paga LBANK, así que solo socios de LBANK.
     cashback: bingx ? { lbankOnly: true } : buildCashback(stats, now),
-    tasks: buildTasks({ pending, locked, depositAmount, lifetime, month, previousMonth, exchange }),
+    tasks: master ? [] : buildTasks({ pending, locked, depositAmount, lifetime, month, previousMonth, exchange }),
     volume: {
       lifetime,
       month,
