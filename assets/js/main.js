@@ -647,58 +647,57 @@ function buildSide(page) {
   return side;
 }
 
-/* Móvil y tableta: abajo, 5 botones grandes (Inicio, Logros, Operar,
-   Gráfico y Menú). «Menú» abre un panel desde abajo con todas las secciones
-   por grupos, como el menú lateral del escritorio, y el UID, el nivel y Salir. */
-const MOBILE_BAR = ['panel', TOURNAMENT_ON ? 'torneos' : 'logros', 'trade', 'tradingview', 'menu'];
-// En el panel, de tres en tres para que se vea ordenado.
-const MOBILE_GROUPS = [
-  ...(TOURNAMENT_ON
-    ? [
-        [MONEY_GROUP, ['torneos', 'beneficios']],
-        ['Tu progreso', ['ranking', 'logros', 'ventajas']],
-      ]
-    : [['Ganar', ['ranking', 'logros', 'beneficios', 'ventajas']]]),
-  ['Trading', ['estrategia', 'tradingview', 'volumen', 'fibonacci', 'indicadores']],
-  ['Mercado', ['noticias', 'calendario', 'liquidaciones', 'ciclo', 'miedo']],
-];
+/* Móvil y tableta: abajo, un dock flotante con lo que más se usa (Inicio,
+   Estrategia, Mercado, Academia y Más). «Mercado» abre un panel con todas
+   las herramientas de mercado, cada una con su descripción; «Más» abre el
+   resto (progreso, comunidad, tu cuenta y Salir). «Operar» va arriba. */
+const MOBILE_BAR = ['panel', 'estrategia', 'mercado', 'academia', 'menu'];
+const MARKET_PAGES = ['tradingview', 'volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo'];
+// Para qué sirve cada una, en pocas palabras (en la lista de «Mercado»).
+const MARKET_HINTS = {
+  tradingview: 'Nuestro indicador en 1 minuto',
+  volumen: 'Dónde está el volumen',
+  fibonacci: 'Retrocesos y zona dorada',
+  liquidaciones: 'Dónde se liquida el mercado',
+  noticias: 'Lo que mueve el mercado',
+  calendario: 'Noticias de EE. UU. de la semana',
+  ciclo: 'En qué fase está Bitcoin',
+  miedo: 'El sentimiento, de 0 a 100',
+};
+const MOBILE_GROUPS = TOURNAMENT_ON
+  ? [
+      [MONEY_GROUP, ['torneos', 'beneficios']],
+      ['Tu progreso', ['ranking', 'logros', 'ventajas', 'indicadores']],
+    ]
+  : [['Tu progreso', ['ranking', 'logros', 'beneficios', 'ventajas', 'indicadores']]];
 
-// En la barra de abajo, el nombre corto si lo hay (Scalping 1min → Scalping).
+// En la barra de abajo, el nombre corto si lo hay (Mi Estrategia → Estrategia).
 function tabLabel(tab, bar = false) {
   return bar && tab.short ? tab.short : tab.label;
 }
 
 function buildMobileBar(page) {
-  const { locked } = depositState();
   const bar = el('nav', 'tabbar mbar');
   bar.setAttribute('aria-label', 'Área de socios');
+  const inMarket = MARKET_PAGES.includes(page);
   const inBar = MOBILE_BAR.includes(page);
   for (const id of MOBILE_BAR) {
     let a;
-    if (id === 'trade') {
-      a = el('a', 'tabbar__link tabbar__link--trade');
-      a.href = LINKS.trade;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      const bubble = el('span', 'mbar__trade');
-      bubble.append(icon('i-arrow-up'));
-      a.append(bubble, el('span', '', 'Operar'));
-    } else if (id === 'menu') {
-      a = el('button', 'tabbar__link mbar__menu');
+    if (id === 'mercado' || id === 'menu') {
+      a = el('button', `tabbar__link mbar__open mbar__open--${id}`);
       a.type = 'button';
-      a.dataset.menuOpen = '';
+      a.dataset.menuOpen = id === 'mercado' ? 'mercado' : 'mas';
       a.setAttribute('aria-haspopup', 'dialog');
       a.setAttribute('aria-expanded', 'false');
-      if (!inBar) a.setAttribute('aria-current', 'page');
-      a.append(icon('i-menu'), el('span', '', 'Menú'));
+      const current = id === 'mercado' ? inMarket : !inBar && !inMarket;
+      if (current) a.setAttribute('aria-current', 'page');
+      a.append(icon(id === 'mercado' ? 'i-analysis' : 'i-menu'), el('span', '', id === 'mercado' ? 'Mercado' : 'Más'));
     } else {
       const tab = MEMBER_TABS.find((t) => t.page === id);
       a = el('a', 'tabbar__link');
       a.href = tab.href;
       if (id === page) a.setAttribute('aria-current', 'page');
       a.append(icon(tab.icon), el('span', '', tabLabel(tab, true)));
-      // Torneo: moneda verde (se gana dinero real).
-      if (id === 'torneos' && moneyVisible()) a.append(el('span', 'mbar__coin', '$'));
       if (pageLocked(id)) {
         const lock = icon('i-lock');
         lock.setAttribute('class', 'tabbar__lock');
@@ -717,12 +716,66 @@ function buildMobileMenu(page) {
   menu.hidden = true;
   const backdrop = el('div', 'mmenu__backdrop');
   backdrop.dataset.menuClose = '';
-  const sheet = el('div', 'mmenu__sheet');
-  sheet.setAttribute('role', 'dialog');
-  sheet.setAttribute('aria-modal', 'true');
-  sheet.setAttribute('aria-label', 'Menú del área de socios');
 
-  // Cabecera: quién eres y cerrar
+  const closeButton = () => {
+    const close = el('button', 'mmenu__icon mmenu__close');
+    close.type = 'button';
+    close.dataset.menuClose = '';
+    close.setAttribute('aria-label', 'Cerrar el menú');
+    close.append(icon('i-close'));
+    return close;
+  };
+  const newSheet = (mode, label) => {
+    const sheet = el('div', `mmenu__sheet mmenu__sheet--${mode}`);
+    sheet.dataset.sheet = mode;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', label);
+    sheet.append(el('span', 'mmenu__grip'));
+    return sheet;
+  };
+  const depositNote = () => {
+    const note = el('a', 'mmenu__deposit');
+    note.href = '/socios/#tareas';
+    note.append(icon('i-lock'), el('span', '', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear todo`));
+    return note;
+  };
+
+  // Panel «Mercado»: lista con icono, nombre y para qué sirve
+  const market = newSheet('mercado', 'Herramientas de mercado');
+  const mhead = el('div', 'mmenu__head mmenu__head--title');
+  const mtitle = el('div', 'mmenu__who');
+  mtitle.append(el('strong', '', 'Mercado'), el('small', '', 'Gráficos y datos para operar'));
+  mhead.append(mtitle, closeButton());
+  market.append(mhead);
+  if (locked) market.append(depositNote());
+  const list = el('div', 'mmenu__list');
+  for (const id of MARKET_PAGES) {
+    const tab = MEMBER_TABS.find((t) => t.page === id);
+    const lock = pageLocked(id);
+    const a = el('a', `mmenu__row${id === page ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
+    a.href = tab.href;
+    if (id === page) a.setAttribute('aria-current', 'page');
+    const ico = el('span', 'mmenu__row-icon');
+    ico.append(icon(tab.icon));
+    const text = el('span', 'mmenu__row-text');
+    text.append(el('strong', '', tab.label), el('small', '', MARKET_HINTS[id] || PAGE_META[id]?.[1] || ''));
+    a.append(ico, text);
+    if (lock) {
+      const l = icon('i-lock');
+      l.setAttribute('class', 'mmenu__row-lock');
+      a.append(l);
+    } else {
+      const go = icon('i-arrow');
+      go.setAttribute('class', 'mmenu__row-go');
+      a.append(go);
+    }
+    list.append(a);
+  }
+  market.append(list);
+
+  // Panel «Más»: tu cuenta arriba, el resto por grupos y abajo Operar y Salir
+  const more = newSheet('mas', 'Más secciones');
   const head = el('div', 'mmenu__head');
   const avatar = el('span', 'side__avatar mmenu__avatar');
   avatar.append(icon('i-user'));
@@ -735,22 +788,11 @@ function buildMobileMenu(page) {
   eye.dataset.uidToggle = '';
   eye.setAttribute('aria-label', 'Mostrar UID');
   eye.append(icon('i-eye'));
-  const close = el('button', 'mmenu__icon mmenu__close');
-  close.type = 'button';
-  close.dataset.menuClose = '';
-  close.setAttribute('aria-label', 'Cerrar el menú');
-  close.append(icon('i-close'));
-  head.append(avatar, who, eye, close);
-  sheet.append(el('span', 'mmenu__grip'), head);
+  head.append(avatar, who, eye, closeButton());
+  more.append(head);
+  if (locked) more.append(depositNote());
 
-  if (locked) {
-    const note = el('a', 'mmenu__deposit');
-    note.href = '/socios/#tareas';
-    note.append(icon('i-lock'), el('span', '', `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} para desbloquear todo`));
-    sheet.append(note);
-  }
-
-  const tile = (href, label, iconId, { current = false, external = false, hot = false, soon = false, lock = false } = {}) => {
+  const tile = (href, label, iconId, { current = false, external = false, soon = false, lock = false } = {}) => {
     const a = el('a', `mmenu__tile${current ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
     a.href = href;
     if (external) {
@@ -759,7 +801,6 @@ function buildMobileMenu(page) {
     }
     if (current) a.setAttribute('aria-current', 'page');
     a.append(icon(iconId), el('span', '', label));
-    if (hot) a.append(el('span', 'mmenu__badge mmenu__badge--hot', 'HOT'));
     if (soon) a.append(el('span', 'mmenu__badge mmenu__badge--hot mmenu__badge--soon', 'PRONTO'));
     if (lock) {
       const l = icon('i-lock');
@@ -777,36 +818,23 @@ function buildMobileMenu(page) {
   };
   for (const [title, pages] of MOBILE_GROUPS) {
     const money = title === MONEY_GROUP;
-    const box = group(
-      money ? '💰 Gana dinero real' : title,
-      pages.map((id) => {
-        const tab = MEMBER_TABS.find((t) => t.page === id);
-        const a = tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, hot: tab.hot, lock: pageLocked(id) });
-        if (money) {
-          a.classList.add('mmenu__tile--money');
-          const sub = el('small', 'mmenu__sub', id === 'torneos' ? 'Premios en USDT' : 'Bonus de LBANK');
-          if (id === 'torneos') sub.dataset.moneyPotWeek = '';
-          a.append(sub);
-        }
-        return a;
-      })
+    more.append(
+      group(
+        money ? '💰 Gana dinero real' : title,
+        pages.map((id) => {
+          const tab = MEMBER_TABS.find((t) => t.page === id);
+          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id) });
+        })
+      )
     );
-    if (money) {
-      box.classList.add('mmenu__group--money');
-      box.querySelector('.mmenu__grid').classList.add('mmenu__grid--money');
-    }
-    sheet.append(box);
   }
-  const academia = MEMBER_TABS.find((t) => t.page === 'academia');
-  sheet.append(
+  more.append(
     group('Comunidad', [
       tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
-      tile(academia.href, academia.label, academia.icon, { current: page === 'academia', lock: pageLocked('academia') }),
       tile('/socios/reto-10k/', 'Reto 10K', 'i-rocket', { current: page === 'reto10k', soon: true }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
     ])
   );
-
   const foot = el('div', 'mmenu__foot');
   const trade = el('a', 'btn mmenu__trade');
   trade.href = LINKS.trade;
@@ -817,21 +845,31 @@ function buildMobileMenu(page) {
   out.type = 'button';
   out.dataset.logout = '';
   foot.append(trade, out);
-  sheet.append(foot);
-  menu.append(backdrop, sheet);
+  more.append(foot);
+  menu.append(backdrop, market, more);
 
   // Abrir y cerrar (fondo, botón, Escape o al elegir una sección)
-  const opener = () => document.querySelector('[data-menu-open]');
-  const setOpen = (open) => {
+  let opener = null;
+  const setOpen = (open, mode = 'mas', from = null) => {
     menu.hidden = !open;
     document.body.classList.toggle('menu-open', open);
-    opener()?.setAttribute('aria-expanded', String(open));
-    if (open) close.focus({ preventScroll: true });
-    else opener()?.focus({ preventScroll: true });
+    document.querySelectorAll('[data-menu-open]').forEach((b) => b.setAttribute('aria-expanded', String(open && b === from)));
+    if (open) {
+      opener = from;
+      menu.dataset.mode = mode;
+      menu.querySelectorAll('[data-sheet]').forEach((s) => (s.hidden = s.dataset.sheet !== mode));
+      menu.querySelector(`[data-sheet="${mode}"] .mmenu__close`)?.focus({ preventScroll: true });
+    } else {
+      opener?.focus({ preventScroll: true });
+    }
   };
   document.addEventListener('click', (event) => {
-    if (event.target.closest('[data-menu-open]')) setOpen(true);
-    else if (event.target.closest('[data-menu-close]') || (event.target.closest('.mmenu__tile') && !menu.hidden)) setOpen(false);
+    const openBtn = event.target.closest('[data-menu-open]');
+    if (openBtn) {
+      const mode = openBtn.dataset.menuOpen || 'mas';
+      if (!menu.hidden && menu.dataset.mode === mode) setOpen(false);
+      else setOpen(true, mode, openBtn);
+    } else if (event.target.closest('[data-menu-close]') || (event.target.closest('.mmenu__tile, .mmenu__row') && !menu.hidden)) setOpen(false);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !menu.hidden) setOpen(false);
@@ -1034,11 +1072,13 @@ function initMemberNav() {
 
   document.querySelector('.nav__inner .brand')?.after(build('tabs'));
   // Escritorio: "Operar en LBANK" siempre a mano, arriba a la derecha.
-  const trade = el('a', 'btn btn--sm dash-nav__trade', TRADE_LABEL);
+  // Móvil y tableta: el mismo botón, más corto («Operar»).
+  const trade = el('a', 'btn btn--sm dash-nav__trade');
   trade.href = LINKS.trade;
   trade.target = '_blank';
   trade.rel = 'noopener';
-  trade.append(icon('i-arrow-up'));
+  trade.setAttribute('aria-label', TRADE_LABEL);
+  trade.append(el('span', 'dash-nav__trade-long', TRADE_LABEL), el('span', 'dash-nav__trade-short', 'Operar'), icon('i-arrow-up'));
   document.querySelector('.dash-nav')?.prepend(trade);
   // Marca de agua para los streams: «xztraders.com» al lado del logo de
   // arriba (móvil y tableta; en escritorio va en el menú lateral).

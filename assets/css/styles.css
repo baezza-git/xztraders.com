@@ -15682,3 +15682,193 @@ body[data-page="panel"] .page-head + section {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Móvil: barra de abajo nueva (dock flotante) con Inicio, Estrategia,
+   Mercado, Academia y Más; «Operar» arriba a la derecha; «Mercado» abre una
+   lista con todas las herramientas y para qué sirve cada una.
+   ========================================================================== */
+.dash-nav__trade-short {
+  display: none;
+}
+
+@media (max-width: 1020px) {
+  /* Arriba: «Operar» dorado en lugar del UID (el UID está en «Más») */
+  body.has-tabbar .dash-nav__uid {
+    display: none;
+  }
+
+  body.has-tabbar .dash-nav__trade {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgba(245, 210, 122, 0.55);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(240, 185, 58, 0.22), rgba(240, 185, 58, 0.1));
+    box-shadow: 0 6px 18px -8px rgba(240, 185, 58, 0.7);
+    color: #f5d27a;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  body.has-tabbar .dash-nav__trade-long {
+    display: none;
+  }
+
+  body.has-tabbar .dash-nav__trade-short {
+    display: inline;
+  }
+
+  body.has-tabbar .dash-nav__trade svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* Dock flotante */
+  .tabbar.mbar {
+    inset: auto max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    background: rgba(14, 14, 19, 0.88);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .tabbar.mbar .tabbar__link {
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 7px 2px 6px;
+    border-radius: 18px;
+    font-size: 11px;
+    font-weight: 550;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .tabbar.mbar .tabbar__link svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tabbar.mbar .tabbar__link[aria-current="page"] {
+    color: #fff;
+    background: linear-gradient(180deg, rgba(139, 123, 255, 0.3), rgba(139, 123, 255, 0.12));
+    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.38);
+  }
+
+  .tabbar.mbar .tabbar__link[aria-current="page"] svg {
+    color: var(--violet-hi);
+  }
+
+  .tabbar.mbar .tabbar__link[aria-expanded="true"] {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .tabbar.mbar .tabbar__lock {
+    top: 6px;
+    right: calc(50% - 20px);
+  }
+
+  .has-tabbar .footer {
+    padding-bottom: 112px;
+  }
+
+  /* Paneles */
+  .mmenu__sheet[hidden] {
+    display: none;
+  }
+
+  .mmenu__head--title strong {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .mmenu__head--title small {
+    color: var(--text-3);
+    font-size: 13px;
+  }
+
+  .mmenu__list {
+    display: grid;
+    gap: 6px;
+  }
+
+  .mmenu__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: #111117;
+    color: var(--text);
+  }
+
+  .mmenu__row:active {
+    background: #17171f;
+  }
+
+  .mmenu__row.is-current {
+    border-color: rgba(167, 139, 250, 0.45);
+    background: rgba(139, 123, 255, 0.12);
+  }
+
+  .mmenu__row.is-locked {
+    opacity: 0.6;
+  }
+
+  .mmenu__row-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: #1a1a22;
+    color: var(--violet-hi);
+  }
+
+  .mmenu__row-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mmenu__row-text {
+    display: grid;
+    flex: 1;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .mmenu__row-text strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .mmenu__row-text small {
+    overflow: hidden;
+    color: var(--text-3);
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mmenu__row-go,
+  .mmenu__row-lock {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--text-3);
+  }
+}
