@@ -1801,7 +1801,6 @@ function renderDashboard(profile) {
   document.querySelectorAll('[data-needs-deposit]').forEach((n) => (n.hidden = noDeposit || profile.prizes === false));
 
   renderCelebration(profile);
-  renderCashbackCard(profile);
 
   // Tus herramientas: lo que ya tiene (o tendría con el depósito o su primera
   // operación). Los indicadores bloqueados van juntos en una sola fila.
@@ -2400,37 +2399,6 @@ function setCb(selector, n, sign = '') {
 }
 
 // Inicio: la tarjeta del cashback (lo cobrado hoy, lo que se cobra mañana y el mes).
-function renderCashbackCard(profile) {
-  const sec = document.querySelector('[data-cb-sec]');
-  const cb = profile.cashback;
-  if (!sec) return;
-  sec.hidden = !cb || cb.lbankOnly;
-  if (sec.hidden) return;
-  const now = Date.now();
-  const paidToday = cb.last && madridDate(cb.last.paidAt) === madridDate(now);
-  if (paidToday) {
-    setText('[data-cbc-label]', `Cashback cobrado ${cbWhen(cb.last.paidAt, now)}`);
-    setText('[data-cbc-amount]', `+${formatCb(cb.last.cashback)}`);
-  } else if (cb.pending) {
-    setText('[data-cbc-label]', `Cashback que cobras ${cbWhen(cb.pending.paidAt, now)}`);
-    setText('[data-cbc-amount]', `+${formatCb(cb.pending.cashback)}`);
-  } else {
-    setText('[data-cbc-label]', 'Tu cashback diario');
-    setText('[data-cbc-amount]', formatCb(cb.last?.cashback || 0));
-  }
-  setText(
-    '[data-cbc-note]',
-    paidToday && cb.pending
-      ? `Y ${cbWhen(cb.pending.paidAt, now)}, +${formatCb(cb.pending.cashback)} más.`
-      : paidToday
-      ? 'Ya en tu cuenta de LBANK, automático.'
-      : cb.pending
-      ? 'Se ingresa solo en tu cuenta de LBANK.'
-      : `Opera hoy y lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}, automático en tu cuenta de LBANK.`
-  );
-  setText('[data-cbc-month]', formatCb(cb.month));
-}
-
 // Página /cashback/: último pago, próximo, mes, total, día a día y calculadora.
 function renderCashbackPage(profile) {
   renderUid();
