@@ -7,7 +7,7 @@
 
 import { cashbackStats } from './cashback.js';
 import { DEFAULT_BASE_URL, LBankError, lbankGet } from './lbank.js';
-import { summarize, syncHistory, weekStart } from './history.js';
+import { dayStart, summarize, syncHistory, weekStart } from './history.js';
 import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
 import { retoWeek } from './reto.js';
 
@@ -17,6 +17,9 @@ const USER_INFO_PATH = '/affiliate-api/v2/invite/user/info';
 const TRADE_PATH = '/affiliate-api/v2/trade/user';
 const NET_DEPOSIT_PATH = '/affiliate-api/v2/money/net/deposit/total';
 const MONEY_DETAIL_PATH = '/affiliate-api/v2/money/detail/list';
+const FILLS_PATH = '/affiliate-api/v2/future/tradePageNew';
+const FUTURES_TOTAL_PATH = '/affiliate-api/v2/future/tradeTotalNew';
+const TODAY_PAGES = 3; // hasta 300 operaciones de hoy; con más, el resumen por horas
 
 /*
  * /trade/user devuelve un registro por día: { statsDate, tradeAmt, feeAmt }.
@@ -124,6 +127,46 @@ async function depositStatus({ id, uid, info, options, store, now }) {
   }
 }
 
+/*
+ * El día en curso. /trade/user nunca lo trae (solo hasta ayer, según el
+ * documento de afiliados de LBANK V2.9): se suma con las operaciones de
+ * futuros de hoy (/future/tradePageNew), que salen en 1 o 2 minutos (medido el
+ * 23-12-2026). Con más de TODAY_PAGES páginas, se usa también el resumen por
+ * horas cerradas (/future/tradeTotalNew) y vale el mayor. Si LBANK falla, el
+ * panel sigue con el historial: devuelve null.
+ */
+export async function todayFutures({ id, now, options }) {
+  const scope = { ...id, userType: 'SELF', startTime: dayStart(now), endTime: now };
+  try {
+    let volume = 0;
+    let fee = 0;
+    let more = false;
+    for (let pageNo = 1; pageNo <= TODAY_PAGES; pageNo += 1) {
+      const page = await lbankGet(FILLS_PATH, { ...scope, pageSize: 100, pageNo }, options);
+      const list = Array.isArray(page?.resultList) ? page.resultList : [];
+      for (const fill of list) {
+        volume += Math.abs(Number(fill?.turnover)) || 0;
+        if (!fill?.feecurrency || /^USD[TC]$/i.test(fill.feecurrency)) fee += Math.abs(Number(fill?.fee)) || 0;
+      }
+      more = Boolean(page?.hasNext) && list.length > 0;
+      if (!more) break;
+    }
+    if (more) {
+      const total = await lbankGet(FUTURES_TOTAL_PATH, scope, options);
+      const hourly = Number(total?.turnover) || 0;
+      if (hourly > volume) {
+        fee = Number(total?.fee) || (volume > 0 ? fee * (hourly / volume) : 0);
+        volume = hourly;
+      }
+    }
+    return { date: scope.startTime, volume, fee };
+  } catch (err) {
+    if (!(err instanceof LBankError)) throw err;
+    console.warn(`Volumen de hoy sin comprobar: ${err.message}`);
+    return null;
+  }
+}
+
 /**
  * Devuelve { ok: true, stats } o { ok: false, code } con code:
  * not_registered | not_direct.
@@ -168,6 +211,15 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
     for (const [date, amount] of Object.entries(history.days)) days[date] = (days[date] || 0) + amount;
     for (const [date, fee] of Object.entries(history.fees)) fees[date] = (fees[date] || 0) + fee;
     complete &&= history.complete;
+  }
+
+  // Hoy, si se cuenta futuros (tipo 1; el 3 es lo mismo).
+  if (config.tradeTypes.some((t) => t === '1' || t === '3')) {
+    const today = await todayFutures({ id: info.openId ? { openId: info.openId } : id, now, options });
+    if (today && today.volume > (days[today.date] || 0)) {
+      days[today.date] = today.volume;
+      if (today.fee > 0) fees[today.date] = today.fee;
+    }
   }
 
   const totals = summarize(days, now);

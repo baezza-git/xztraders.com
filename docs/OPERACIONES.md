@@ -26,7 +26,7 @@ Las horas de Netlify van en UTC. En Madrid son +1 h en invierno y +2 h en verano
 | 18:07 | **Revisión de socios** (2.ª pasada) | Los mismos | Solo revisa las cuentas que no dio tiempo a ver en la primera |
 | Siempre | **Contadores** | `src/estadisticas.js` | Cada visita, registro, entrada, email y error suma en la tabla `estadisticas` |
 
-Fuera de horario, todo lo demás pasa cuando alguien usa la web: entrar, registrarse, el panel que se actualiza cada 15 minutos (3 minutos si el UID está pendiente), etc.
+Fuera de horario, todo lo demás pasa cuando alguien usa la web: entrar, registrarse, el panel que se actualiza cada 5 minutos (3 minutos si el UID está pendiente), etc.
 
 ### Revisión de socios y emails automáticos
 

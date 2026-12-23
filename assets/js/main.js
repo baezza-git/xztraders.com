@@ -2665,7 +2665,7 @@ function renderDashboard(profile) {
       : profile.demo
       ? 'Cuenta de demostración: datos de ejemplo.'
       : checked
-      ? `Datos de ${EXCHANGE_NAME} de las ${checked.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · se actualiza cada 15 min.${profile.volume.complete ? '' : ' Cargando tu historial…'}`
+      ? `Datos de ${EXCHANGE_NAME} de las ${checked.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · se actualiza cada 5 min.${profile.volume.complete ? '' : ' Cargando tu historial…'}`
       : ''
   );
 
@@ -3204,11 +3204,11 @@ function initHeatmap() {
 }
 
 // Datos de LBANK al día sin botón: con la página abierta, el volumen se vuelve a
-// pedir en segundo plano cada 15 minutos (la API guarda cada resultado 10 min)
+// pedir en segundo plano cada 5 minutos (la API guarda cada resultado 4 min)
 // y, si la pestaña está oculta, al volver a ella. Si el historial aún se está
 // cargando, al minuto. Si una consulta falla, no se repite antes de 5 min,
 // porque cada una cuenta en los límites de /api/login.
-const REFRESH_MS = 15 * 60_000;
+const REFRESH_MS = 5 * 60_000;
 const REFRESH_RETRY_MS = 5 * 60_000;
 const REFRESH_KEY = 'xz_refreshed';
 let refreshTimer = null;

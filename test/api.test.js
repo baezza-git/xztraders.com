@@ -50,6 +50,15 @@ function fakeLBank(users, calls = []) {
       // Por defecto, 500 USDT depositados (0 si se indica deposit: false).
       const total = user?.totalDeposit ?? (user?.deposit === false ? 0 : 500);
       data = { totalDeposit: String(total), totalWithdraw: '0', netDeposit: String(total) };
+    } else if (u.pathname.endsWith('/future/tradePageNew')) {
+      // Operaciones de hoy (user.fills); user.failFills: LBANK falla.
+      if (user?.failFills) return Response.json({ result: 'false', msg: 'System error', error_code: 10000 });
+      const size = Number(params.pageSize) || 20;
+      const all = user?.fills ?? [];
+      const from = (Number(params.pageNo) - 1) * size;
+      data = { hasNext: from + size < all.length, resultList: all.slice(from, from + size) };
+    } else if (u.pathname.endsWith('/future/tradeTotalNew')) {
+      data = { turnover: String(user?.hourly ?? 0), fee: '0' };
     } else if (u.pathname.endsWith('/trade/user')) {
       const start = Number(params.startTime);
       const end = Number(params.endTime);
@@ -394,9 +403,29 @@ describe('/api', () => {
       [
         ['info', undefined, undefined],
         ['user', '1', String(day(2026, 9, 10))],
+        ['tradePageNew', undefined, String(dayStart(NOW))],
         ['total', undefined, undefined],
       ]
     );
+  });
+
+  it('suma el volumen de hoy con las operaciones sueltas (trade/user solo llega hasta ayer)', async () => {
+    const today = dayStart(NOW);
+    const fills = [{ turnover: 300.5, fee: '0.18', feecurrency: 'USDT' }, { turnover: 199.5, fee: '0.12', feecurrency: 'USDT' }];
+    const u = { LBA0TODAY: { since: day(2026, 9, 10), futures: { [day(2026, 10, 3)]: 12_000 }, fills } };
+    const { body } = await login('LBA0TODAY', u);
+    assert.equal(body.profile.volume.month, 12_500);
+    assert.equal(body.profile.volume.monthDays[Math.round((today - OCT_1) / DAY_MS)], 500);
+    // Muchas operaciones (más de 3 páginas): vale el resumen por horas si es mayor.
+    resetState();
+    const many = Array.from({ length: 350 }, () => ({ turnover: 10, fee: '0.006', feecurrency: 'USDT' }));
+    const big = await login('LBA0MANY', { LBA0MANY: { since: day(2026, 9, 10), fills: many, hourly: 9_000 } });
+    assert.equal(big.body.profile.volume.month, 9_000);
+    // Si LBANK falla en las operaciones, entra igual con el historial.
+    resetState();
+    const failed = await login('LBA0FAIL', { LBA0FAIL: { since: day(2026, 9, 10), futures: { [day(2026, 10, 3)]: 12_000 }, failFills: true } });
+    assert.equal(failed.body.ok, true);
+    assert.equal(failed.body.profile.volume.month, 12_000);
   });
 
   it('un registrado sin depósito es XZ SOCIO con todo bloqueado y sin enlaces', async () => {
@@ -524,7 +553,7 @@ describe('/api', () => {
     calls.length = 0;
     const { body } = await login('LBA000BRONZE', users, { store, calls, now: NOW + 3_600_000 });
     assert.equal(body.profile.volume.lifetime, 112_000);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3); // registro, volumen y operaciones de hoy
     assert.equal(Number(calls[1].params.startTime), dayStart(NOW) - DAY_MS);
   });
 
@@ -659,7 +688,7 @@ describe('/api', () => {
     const calls = [];
     await login('LBA000BRONZE', users, { calls, ip: '2.2.2.2' });
     await login('LBA000BRONZE', users, { calls, ip: '2.2.2.2' });
-    assert.equal(calls.length, 3); // registro, volumen y depósito, solo la primera vez
+    assert.equal(calls.length, 4); // registro, volumen, hoy y depósito, solo la primera vez
   });
 });
 

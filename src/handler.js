@@ -41,7 +41,7 @@ import { log } from './log.js';
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
 // Con el historial a medio cargar (primera entrada), poco tiempo: la web lo
 // vuelve a pedir al minuto para completarlo.
-const CACHE_OK_MS = 10 * 60_000;
+const CACHE_OK_MS = 4 * 60_000; // el panel pide cada 5 min; LBANK da las operaciones de hoy en 1–2 min
 const CACHE_FAIL_MS = 30_000;
 const CACHE_PARTIAL_MS = 30_000;
 
