@@ -15563,3 +15563,115 @@ body[data-page="panel"] .page-head + section {
   height: 20px;
   color: #4fe3a6;
 }
+
+/* Cashback: cómo ver el pago en la app de LBANK (pasos + ejemplo del historial) */
+.cb-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.cb-steps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cb-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cb-steps span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(79, 227, 166, 0.4);
+  border-radius: 50%;
+  background: rgba(79, 227, 166, 0.1);
+  color: #4fe3a6;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cb-steps p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.cb-steps strong {
+  color: var(--text);
+}
+
+.cb-receipt {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #111114;
+}
+
+.cb-receipt__title {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cb-receipt__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(79, 227, 166, 0.35);
+  border-radius: 10px;
+  background: rgba(79, 227, 166, 0.05);
+}
+
+.cb-receipt__row p {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.cb-receipt__row strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.cb-receipt__type {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cb-receipt__row b {
+  flex: none;
+  color: #4fe3a6;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.cb-receipt figcaption {
+  margin-top: 10px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .cb-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
