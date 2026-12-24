@@ -102,6 +102,7 @@ Una fila por día de Madrid y clave. Solo números.
 | --- | --- |
 | `visitas:paginas`, `visitas:publicas`, `visitas:socios` | Cada página vista (de la web pública o del área de socios) |
 | `visitas:entradas` | Página vista llegando desde fuera de la web (≈ visitas) |
+| `embudo:bienvenida`, `embudo:exchange`, `embudo:enlace`, `embudo:ya-tengo`, `embudo:uid`, `embudo:datos`, `embudo:enviado` | Registro guiado `/empezar/`: personas que llegan a cada paso (una vez por visita; `POST /api/visita { f }`). Sale en el informe diario |
 | `pagina:/ruta/` | Vistas de cada página |
 | `registros`, `verificaciones`, `entradas:cuenta` | Registro, email confirmado, entrada con email y contraseña |
 | `emails:verificacion`, `emails:reset` | Emails de confirmar email y de cambiar la contraseña |

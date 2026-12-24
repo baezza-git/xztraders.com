@@ -21,6 +21,15 @@ const STAGES = [
   ['inactivo', 'Inactivo (30+ días sin operar)'],
   [null, 'Aún sin revisar'],
 ];
+const FUNNEL = [
+  ['bienvenida', 'Abrieron «Entrar gratis»'],
+  ['exchange', 'Empezaron (elegir exchange)'],
+  ['enlace', 'Abrieron el enlace del exchange'],
+  ['ya-tengo', 'Ya tenían cuenta (sin abrir el enlace)'],
+  ['uid', 'Llegaron al UID'],
+  ['datos', 'Pusieron un UID válido'],
+  ['enviado', 'Crearon su cuenta (email enviado)'],
+];
 const STAGE_NAME = Object.fromEntries(STAGES.map(([k, v]) => [k ?? 'null', v]));
 const EMAIL_NAME = {
   'uid-1': 'UID · 1 (falta un paso)',
@@ -121,6 +130,8 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [] }) 
       semana: { paginas: weekTotals('visitas:paginas'), entradas: weekTotals('visitas:entradas'), registros: weekTotals('registros'), emails: week.reduce((a, d) => a + sum(d, 'emails:auto:') + (d['emails:verificacion'] || 0) + (d['emails:reset'] || 0), 0) },
     },
     job: { revisadas: s['correos:revisadas'] || 0, pasadas: s['correos:pasadas'] || 0 },
+    // Registro guiado (/empezar/): cuántos llegaron a cada paso ayer.
+    funnel: FUNNEL.map(([k, name]) => [name, s[`embudo:${k}`] || 0]),
     counts: { registros: s.registros || 0, verificaciones: s.verificaciones || 0, entradas: s['entradas:cuenta'] || 0 },
   };
 }
@@ -203,6 +214,9 @@ ${table(
   ['Email', 'Enviados'],
   [['Confirmar email', fmt(r.emails.verificacion)], ['Cambiar contraseña', fmt(r.emails.reset)], ...r.emails.auto.map(([k, n]) => [EMAIL_NAME[k] || k, fmt(n)])],
 )}
+${h2('Registro guiado ayer (/empezar/)')}
+${table(['Paso', 'Personas'], r.funnel.map(([name, n]) => [name, fmt(n)]))}
+<tr><td style="padding:8px 28px 0;font-size:12px;color:#686874">Cada paso cuenta una vez por visita. Lo normal es que baje en cada paso: donde más baje es lo que hay que mejorar.</td></tr>
 ${h2('Visitas ayer')}
 ${kpis([
   ['Visitas', fmt(r.visits.entradas), 'llegadas desde fuera'],
@@ -220,6 +234,7 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     `Han depositado: ${r.deposited} (+${r.newDeposits.length}) · han operado: ${r.traded} (+${r.firstTrades.length}) · inactivos: ${r.byStage.inactivo}`,
     `Fases: ${STAGES.map(([k, n]) => `${n}: ${r.byStage[k ?? 'null']}`).join(' · ')}`,
     `Emails: ${r.emails.total} (verificación ${r.emails.verificacion}, contraseña ${r.emails.reset}, automáticos ${r.emails.auto.map(([k, n]) => `${k}: ${n}`).join(', ') || '0'}) · bajas: ${r.bajas}`,
+    `Registro guiado: ${r.funnel.map(([name, n]) => `${name}: ${n}`).join(' · ')}`,
     `Cashback: ${r.cashback.pendientes} pendientes (${r.cashback.ayer} nuevas ayer) · ${r.cashback.aprobados} aprobados · ${r.cashback.rechazados} rechazados`,
     `Visitas: ${r.visits.entradas} · páginas vistas: ${r.visits.paginas} (web ${r.visits.publicas}, socios ${r.visits.socios})`,
   ];

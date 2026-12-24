@@ -43,9 +43,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="assets/css/styles.min.css?v=20261224d" />
+    <link rel="stylesheet" href="assets/css/styles.min.css?v=20261224e" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="assets/js/main.min.js?v=20261224d" defer></script>
+    <script src="assets/js/main.min.js?v=20261224e" defer></script>
     <script type="module" src="assets/js/beams.js"></script>
   </head>
 
@@ -113,7 +113,7 @@
         <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></symbol>
     </svg>
 
-    <!-- NAV: a la izquierda, la marca; a la derecha, «Acceso socios» (abre el acceso con el UID) y «Entrar gratis» (a los pasos para registrarse en LBANK o BingX) -->
+    <!-- NAV: a la izquierda, la marca; a la derecha, «Acceso socios» (entrar con email) y «Entrar gratis» (al registro guiado /empezar/) -->
     <header class="nav" id="nav">
       <div class="container nav__inner">
         <a class="brand" href="#top" aria-label="XZ TRADERS, inicio">
@@ -132,7 +132,7 @@
             <svg aria-hidden="true"><use href="#i-user" /></svg>
             <span data-nav-label><span class="nav__lbl-long">Acceso socios</span><span class="nav__lbl-short">Acceder</span></span>
           </a>
-          <a class="btn btn--sm nav__join" href="#empezar" data-public-only>Entrar gratis</a>
+          <a class="btn btn--sm nav__join" href="/empezar/" data-public-only>Entrar gratis</a>
         </div>
       </div>
     </header>
@@ -160,7 +160,7 @@
             <p class="hero__sub">Guiado, con método y en serio.</p>
             <p class="hero__lead">El <strong>scalping japonés</strong> te marca dónde entrar, dónde cobrar y dónde cortar. Tú ejecutas, con <strong>+500 traders</strong> a tu lado.</p>
             <div class="hero__ctas">
-              <a class="btn btn--lg" href="#empezar">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+              <a class="btn btn--lg" href="/empezar/">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
               <a class="btn btn--ghost btn--lg" href="#estrategia">Ver cómo funciona</a>
             </div>
             <p class="hero__trust"><span><svg aria-hidden="true"><use href="#i-check" /></svg> Sin cuotas</span><span><svg aria-hidden="true"><use href="#i-check" /></svg> Tu dinero, siempre tuyo</span><span><svg aria-hidden="true"><use href="#i-check" /></svg> Acceso en minutos</span></p>
@@ -276,7 +276,7 @@
             <li><svg aria-hidden="true"><use href="#i-sparkles" /></svg>Volume Profile</li>
           </ul>
           <div class="lp-cta reveal">
-            <a class="btn btn--lg" href="#empezar">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            <a class="btn btn--lg" href="/empezar/">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
           </div>
         </div>
       </section>
@@ -326,7 +326,7 @@
                 <p><span>Cashback al día</span><strong data-cb-day>≈ +3,12 USDT</strong></p>
                 <p><span>Al mes (30 días)</span><strong data-cb-30>≈ +93,60 USDT</strong></p>
               </div>
-              <a class="btn btn--block" href="#empezar">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+              <a class="btn btn--block" href="/empezar/">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
             </div>
           </div>
           <p class="cb-fine">Se solicita en el área de socios y lo aprobamos a mano. Cashback sobre el volumen de futuros de tu cuenta de LBANK registrada con el enlace de XZ TRADERS. Cada operación cuenta al abrir y al cerrar. Aproximado, con la comisión de taker (0,06 %): con órdenes límite, bonos o cupones pagas menos comisión y el cashback es menor. Es un descuento, no una ganancia: operar con apalancamiento tiene riesgo.</p>
@@ -361,7 +361,7 @@
                 <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Nunca aprendes solo.</strong> Dudas en el grupo VIP, con +500 traders.</span></li>
               </ul>
               <p class="lp-acad__free"><strong>0&nbsp;€</strong><span>Sin cursos de pago. Regístrate con nuestro enlace en LBANK o BingX y deposita 100&nbsp;USDT o USDC, que siguen siendo tuyos.</span></p>
-              <a class="btn btn--lg" href="#empezar">Entrar gratis a la academia <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+              <a class="btn btn--lg" href="/empezar/">Entrar gratis a la academia <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
             </div>
           </div>
         </div>
@@ -372,17 +372,17 @@
         <div class="container">
           <header class="lp-head reveal">
             <p class="eyebrow">Empieza hoy</p>
-            <h2 class="title title--xl">Dentro en <span class="shine">3 pasos.</span></h2>
-            <p class="lead">Sin cuotas ni suscripciones. Solo una cuenta en el exchange, creada con nuestro enlace.</p>
+            <h2 class="title title--xl">Dentro en <span class="shine">2 minutos.</span></h2>
+            <p class="lead">Sin cuotas ni suscripciones. Te guiamos paso a paso.</p>
           </header>
           <ol class="lp-flow reveal">
-            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-user" /></svg><b>1</b></span><strong>Regístrate con nuestro enlace</strong><small>En LBANK o en BingX</small></li>
-            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-card" /></svg><b>2</b></span><strong>Deposita 100&nbsp;USDT o USDC</strong><small>En tu cuenta del exchange, LBANK o BingX. Siguen siendo tuyos</small></li>
-            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-check" /></svg><b>3</b></span><strong>Crea tu cuenta de socio</strong><small>Con tu UID y tu email: la estrategia y todo lo demás, desbloqueado</small></li>
+            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-user" /></svg><b>1</b></span><strong>Abre tu cuenta con nuestro enlace</strong><small>En LBANK o en BingX, en 1 minuto</small></li>
+            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-check" /></svg><b>2</b></span><strong>Crea tu acceso de socio</strong><small>Con tu UID y tu email</small></li>
+            <li><span class="lp-flow__icon" aria-hidden="true"><svg><use href="#i-card" /></svg><b>3</b></span><strong>Deposita 100&nbsp;USDT o USDC</strong><small>Siguen siendo tuyos. Y todo se desbloquea</small></li>
           </ol>
           <div class="lp-cta lp-cta--ex reveal">
-            <a class="btn btn--lg" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Registrarme en LBANK <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
-            <a class="btn btn--lg" href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+            <a class="btn btn--lg" href="/empezar/?ex=lbank">Empezar con LBANK <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            <a class="btn btn--lg" href="/empezar/?ex=bingx">Empezar con BingX <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
           </div>
         </div>
       </section>
@@ -405,12 +405,12 @@
               <p>No. La academia empieza desde cero y en el grupo puedes preguntar lo que necesites. Empieza con poco capital mientras aprendes.</p>
             </details>
             <details>
-              <summary>¿Cómo funcionará el cashback?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>Llega muy pronto. Cada operación de futuros que hagas en LBANK te devolverá cashback según su volumen. Te saldrá más barato operar, y en tu panel verás cuánto llevas hoy, este mes y en total.</p>
+              <summary>¿Cómo funciona el cashback?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Cada operación de futuros que hagas en LBANK te devuelve el 10&nbsp;% de su comisión. Lo solicitas una vez en tu área de socios y en tu panel ves cuánto llevas hoy, este mes y en total.</p>
             </details>
             <details>
-              <summary>¿Cuándo cobraré el cashback?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>Cuando esté activo, cada día a las 4:00 (hora de España), automático, en tu cuenta de LBANK. No tendrás que pedir nada: regístrate en LBANK con nuestro enlace y opera como siempre.</p>
+              <summary>¿Cuándo cobro el cashback?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Cada día a las 4:00 (hora de España), automático, en tu cuenta de LBANK. Solo tienes que solicitarlo una vez en tu área de socios.</p>
             </details>
             <details>
               <summary>¿Cuánto cuesta?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
@@ -430,7 +430,7 @@
             </details>
             <details>
               <summary>¿Cómo entro al área de socios?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>La primera vez, crea tu cuenta en Acceso socios con tu UID, tu email y una contraseña, y confirma el email que te llega. Después entras con tu email y tu contraseña. El UID de LBANK está en tu perfil y empieza por LBA; el de BingX son solo números.</p>
+              <p>La primera vez, pulsa <a class="link" href="/empezar/">Entrar gratis</a> y sigue los pasos: tu cuenta en el exchange, tu UID y tu acceso de socio. O crea tu cuenta en Acceso socios con tu UID, tu email y una contraseña, y confirma el email que te llega. Después entras con tu email y tu contraseña. El UID de LBANK está en tu perfil y empieza por LBA; el de BingX son solo números.</p>
             </details>
             <details>
               <summary>¿Los 100&nbsp;USDT se pagan?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
@@ -458,10 +458,9 @@
         <div class="container">
           <header class="lp-head reveal">
             <h2 class="title title--xl">Deja de improvisar. <span class="shine">Opera con un plan.</span></h2>
-            <p class="lead lp-final__lead">Tu próxima operación puede tener entrada, take profit y stop loss antes de abrirla. Regístrate con nuestro enlace, deposita 100&nbsp;USDT o USDC en tu cuenta de LBANK o BingX (siguen siendo tuyos) y entra con tu UID.</p>
+            <p class="lead lp-final__lead">Tu próxima operación puede tener entrada, take profit y stop loss antes de abrirla. Entra gratis: te guiamos paso a paso y en 2 minutos estás dentro.</p>
             <div class="hero__ctas">
-              <a class="btn btn--lg" href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Registrarme en LBANK <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
-              <a class="btn btn--lg" href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+              <a class="btn btn--lg" href="/empezar/">Entrar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
             </div>
             <p class="lp-note"><a class="link" href="/acceso/">Ya soy socio: entrar</a></p>
           </header>
@@ -481,8 +480,8 @@
             <p class="footer__tag">Comunidad profesional de trading. Scalping japonés, indicadores y academia.</p>
           </div>
           <nav class="footer__links" aria-label="Enlaces">
-            <a href="https://www.lbank.com/ref/XZTRADERS" data-link="lbank">Registrarme en LBANK</a>
-            <a href="https://bingxdao.com/partner/baezza/" data-link="bingx">Registrarme en BingX</a>
+            <a href="/empezar/?ex=lbank">Registrarme en LBANK</a>
+            <a href="/empezar/?ex=bingx">Registrarme en BingX</a>
             <a href="/acceso/">Acceso socios</a>
             <a href="#academia">Academia</a>
             <a href="#cashback">Cashback (próximamente)</a>
@@ -504,9 +503,9 @@
       <p class="wordmark" aria-hidden="true">XZ TRADERS</p>
     </footer>
 
-    <!-- CTA fija en móvil: a los 3 pasos para entrar (con sesión, al área de socios) -->
+    <!-- CTA fija en móvil: al registro guiado /empezar/ (con sesión, al área de socios) -->
     <div class="mobile-cta" id="mobile-cta">
-      <a class="btn btn--block" href="#empezar">
+      <a class="btn btn--block" href="/empezar/">
         <span data-cta-label>Entrar gratis</span> <svg aria-hidden="true"><use href="#i-arrow" /></svg>
       </a>
     </div>

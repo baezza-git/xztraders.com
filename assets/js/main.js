@@ -140,6 +140,10 @@ function cachedProfile() {
 function saveSession(token, profile) {
   session.set(token);
   if (profile) dataCache.set('me', { token, profile });
+  // Ya es socio: el registro guiado (/empezar/) no hace falta recordarlo.
+  try {
+    localStorage.removeItem('xz_alta');
+  } catch {}
 }
 
 // GET a la API de socios con copia de unos minutos (solo respuestas ok).
@@ -7706,6 +7710,282 @@ function initScrollHints() {
   });
 }
 
+/* ==========================================================================
+   Registro guiado (/empezar/): bienvenida con lo que consigue, exchange (con
+   el enlace de XZ TRADERS), UID, cuenta (email y contraseña) y email enviado.
+   Guarda el paso, el exchange, el UID y el email (nunca la contraseña) 7 días
+   en este navegador: si se va a crear la cuenta del exchange y vuelve, sigue
+   donde lo dejó. Cada paso se cuenta una vez por visita (embudo:*, /api/visita).
+   ========================================================================== */
+const SIGNUP_KEY = 'xz_alta';
+const SIGNUP_DAYS = 7;
+const SIGNUP_UID = { lbank: /^(LBA[0-9A-Z]{3,16}|\d{5,20})$/, bingx: /^\d{5,20}$/ };
+// Bandeja de entrada según el dominio del email (botón «Abrir Gmail»).
+const INBOXES = [
+  [/^(gmail|googlemail)\.com$/, 'Abrir Gmail', 'https://mail.google.com/mail/u/0/#search/xztraders'],
+  [/^(outlook|hotmail|live|msn)\.[a-z.]+$/, 'Abrir Outlook', 'https://outlook.live.com/mail/0/'],
+  [/^yahoo\.[a-z.]+$/, 'Abrir Yahoo Mail', 'https://mail.yahoo.com/'],
+  [/^(icloud|me|mac)\.com$/, 'Abrir iCloud Mail', 'https://www.icloud.com/mail/'],
+  [/^proton(mail)?\.(me|com)$/, 'Abrir Proton Mail', 'https://mail.proton.me/'],
+];
+
+function trackFunnel(step) {
+  try {
+    const key = `xz_embudo_${step}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    navigator.sendBeacon(API.visita, JSON.stringify({ p: '/empezar/', f: step }));
+  } catch {}
+}
+
+function initSignup() {
+  const card = document.querySelector('.su-card');
+  if (!card) return;
+  const steps = [...card.querySelectorAll('[data-su-step]')];
+  const result = document.getElementById('su-result');
+  const back = card.querySelector('[data-su-back]');
+  const count = card.querySelector('[data-su-count]');
+  const progress = card.querySelector('[data-su-progress]');
+  const uidForm = card.querySelector('[data-su-step="2"]');
+  const accForm = card.querySelector('[data-su-step="3"]');
+  const uidInput = uidForm.elements.uid;
+  const uidHint = card.querySelector('[data-su-uidhint]');
+  const STEP_NAMES = ['bienvenida', 'exchange', 'uid', 'datos', 'enviado'];
+
+  let state = { step: 0, ex: 'lbank', uid: '', email: '' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SIGNUP_KEY));
+    if (saved && Date.now() - saved.at < SIGNUP_DAYS * 86_400_000) state = { ...state, ...saved };
+  } catch {}
+  const wanted = new URLSearchParams(location.search).get('ex');
+  if (wanted === 'lbank' || wanted === 'bingx') state.ex = wanted;
+  const save = () => {
+    try {
+      localStorage.setItem(SIGNUP_KEY, JSON.stringify({ step: state.step, ex: state.ex, uid: state.uid, email: state.email, joined: state.joined, at: Date.now() }));
+    } catch {}
+  };
+  const exName = () => (state.ex === 'bingx' ? 'BingX' : 'LBANK');
+
+  // Exchange: textos, enlace de registro y formato del UID.
+  const setExchange = (ex) => {
+    state.ex = ex === 'bingx' ? 'bingx' : 'lbank';
+    const bingx = state.ex === 'bingx';
+    card.querySelectorAll('[data-su-ex]').forEach((b) => {
+      const on = b.dataset.suEx === state.ex;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    document.querySelectorAll('[data-su-exname]').forEach((n) => (n.textContent = exName()));
+    const join = card.querySelector('[data-su-join]');
+    join.href = bingx ? LINKS.bingx : LINKS.lbank;
+    setText('[data-su-join-label]', `Crear cuenta en ${exName()}`);
+    setText('[data-su-uidlabel]', `Tu UID de ${exName()}`);
+    setText('[data-su-uidfmt]', bingx ? '(solo números)' : '(empieza por LBA)');
+    uidInput.placeholder = bingx ? '1234567890' : 'LBA3232332';
+    card.querySelectorAll('[data-su-lbank]').forEach((n) => (n.hidden = bingx));
+    validateUid(false);
+    save();
+  };
+
+  const clearResult = () => result.replaceChildren();
+  const fail = (code) => {
+    result.replaceChildren(loginErrorBox(code, state.ex, { support: !['email_invalid', 'password_short', 'password_long', 'invalid_uid', 'email_taken', 'rate_limited'].includes(code) }));
+    if (code === 'email_taken') {
+      const go = linkButton('Entrar con mi email', '/acceso/', true);
+      result.querySelector('.notice > div')?.append(go);
+    }
+    result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+
+  // Paso visible, barra de progreso y botón atrás. El paso 0 no cuenta.
+  const show = (n, { push = true, focus = true } = {}) => {
+    state.step = Math.max(0, Math.min(4, n));
+    steps.forEach((s) => {
+      const on = Number(s.dataset.suStep) === state.step;
+      s.hidden = !on;
+      if (on && !REDUCE_MOTION) {
+        s.classList.remove('is-in');
+        void s.offsetWidth;
+        s.classList.add('is-in');
+      }
+    });
+    card.dataset.step = String(state.step);
+    const inFlow = state.step > 0;
+    back.hidden = !inFlow || state.step === 4;
+    count.hidden = !inFlow;
+    progress.hidden = !inFlow;
+    count.textContent = `Paso ${state.step} de 4`;
+    progress.querySelectorAll('li').forEach((li, i) => {
+      li.classList.toggle('is-done', i + 1 < state.step || state.step === 4);
+      li.classList.toggle('is-on', i + 1 === state.step);
+    });
+    clearResult();
+    // El aviso de error, encima del botón del paso.
+    const submit = steps[state.step].querySelector('button[type="submit"]');
+    if (submit) submit.before(result);
+    else steps[state.step].after(result);
+    if (state.step === 4) renderSent();
+    save();
+    trackFunnel(STEP_NAMES[state.step]);
+    if (push) history.pushState({ su: state.step }, '', location.pathname + location.search);
+    if (focus) {
+      window.scrollTo({ top: 0, behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
+      steps[state.step].querySelector('.su-title')?.focus({ preventScroll: true });
+    }
+  };
+  window.addEventListener('popstate', (e) => {
+    const n = Number(e.state?.su);
+    show(Number.isFinite(n) ? n : 0, { push: false });
+  });
+
+  card.querySelectorAll('[data-su-next]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (state.step === 1 && !state.joined) trackFunnel('ya-tengo');
+      show(state.step + 1);
+    })
+  );
+  back.addEventListener('click', () => (history.state?.su > 0 ? history.back() : show(state.step - 1)));
+  card.querySelector('.su-ex').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-su-ex]');
+    if (b) setExchange(b.dataset.suEx);
+  });
+  // Al abrir el enlace del exchange, «Ya tengo mi cuenta» pasa a ser el botón principal.
+  card.querySelector('[data-su-join]').addEventListener('click', () => {
+    state.joined = true;
+    card.classList.add('is-joined');
+    trackFunnel('enlace');
+    save();
+  });
+
+  // UID: limpio (sin espacios, en mayúsculas) y comprobado mientras escribe.
+  function validateUid(strict) {
+    const uid = uidInput.value.replace(/\s+/g, '').toUpperCase();
+    if (uidInput.value !== uid) uidInput.value = uid;
+    const ok = SIGNUP_UID[state.ex].test(uid);
+    uidHint.classList.toggle('is-ok', ok);
+    uidHint.textContent = ok
+      ? '✓ Formato correcto'
+      : strict
+        ? uid
+          ? state.ex === 'bingx'
+            ? 'El UID de BingX son solo números.'
+            : 'El UID de LBANK empieza por LBA, p. ej. LBA3232332.'
+          : 'Pega aquí tu UID para seguir.'
+        : '';
+    uidHint.classList.toggle('is-bad', !ok && strict);
+    return ok ? uid : null;
+  }
+  uidInput.addEventListener('input', () => validateUid(false));
+  uidInput.addEventListener('blur', () => uidInput.value && validateUid(true));
+  const paste = card.querySelector('[data-su-paste]');
+  if (navigator.clipboard?.readText) {
+    paste.hidden = false;
+    paste.addEventListener('click', async () => {
+      try {
+        uidInput.value = (await navigator.clipboard.readText()).slice(0, 40);
+        validateUid(true);
+      } catch {
+        uidInput.focus();
+      }
+    });
+  }
+  uidForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const uid = validateUid(true);
+    // El aviso va debajo del campo (validateUid), sin repetirlo en un recuadro.
+    if (!uid) return uidInput.focus();
+    state.uid = uid;
+    show(3);
+    if (!accForm.elements.email.value) accForm.elements.email.focus({ preventScroll: true });
+  });
+
+  // Contraseña: ver u ocultar y la pista de 8 caracteres.
+  const pw = accForm.elements.password;
+  const pwHint = card.querySelector('[data-su-pwhint]');
+  pw.addEventListener('input', () => {
+    const ok = pw.value.length >= 8;
+    pwHint.classList.toggle('is-ok', ok);
+    pwHint.textContent = ok ? '✓ Contraseña válida' : `Mínimo 8 caracteres${pw.value ? ` (llevas ${pw.value.length})` : ''}`;
+  });
+  card.querySelector('[data-su-eye]').addEventListener('click', (e) => {
+    const b = e.currentTarget;
+    const showing = pw.type === 'text';
+    pw.type = showing ? 'password' : 'text';
+    b.setAttribute('aria-pressed', String(!showing));
+    b.setAttribute('aria-label', showing ? 'Mostrar contraseña' : 'Ocultar contraseña');
+    b.querySelector('use')?.setAttribute('href', showing ? '#i-eye' : '#i-eye-off');
+  });
+
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  accForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = accForm.elements.email.value.trim().toLowerCase();
+    accForm.elements.email.value = email;
+    if (!EMAIL.test(email)) return fail('email_invalid'), accForm.elements.email.focus();
+    if (pw.value.length < 8) return fail('password_short'), pw.focus();
+    if (!SIGNUP_UID[state.ex].test(state.uid)) return show(2);
+    const submit = accForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    accForm.classList.add('is-loading');
+    clearResult();
+    const data = await accountPost(API.registro, { email, password: pw.value, uid: state.uid, exchange: state.ex });
+    submit.disabled = false;
+    accForm.classList.remove('is-loading');
+    if (!data.ok) {
+      if (data.code === 'invalid_uid') {
+        show(2);
+        return fail('invalid_uid');
+      }
+      return fail(data.code);
+    }
+    state.email = email;
+    pw.value = '';
+    show(4);
+  });
+
+  // Email enviado: botón a su bandeja, reenviar (una vez por minuto) y cambiar el email.
+  function renderSent() {
+    setText('[data-su-email]', state.email || 'tu email');
+    const domain = (state.email.split('@')[1] || '').toLowerCase();
+    const inbox = INBOXES.find(([re]) => re.test(domain));
+    const a = card.querySelector('[data-su-inbox]');
+    a.hidden = !inbox;
+    if (inbox) {
+      a.href = inbox[2];
+      setText('[data-su-inbox-label]', inbox[1]);
+    }
+    card.querySelectorAll('[data-su-lbank]').forEach((n) => (n.hidden = state.ex === 'bingx'));
+  }
+  const resend = card.querySelector('[data-su-resend]');
+  resend.addEventListener('click', async () => {
+    if (!state.email) return show(3);
+    resend.disabled = true;
+    const data = await accountPost(API.reenviar, { email: state.email });
+    if (!data.ok) {
+      resend.disabled = false;
+      return fail(data.code);
+    }
+    resend.textContent = 'Enviado ✓';
+    setTimeout(() => {
+      resend.disabled = false;
+      resend.textContent = 'Reenviar';
+    }, 60_000);
+  });
+  card.querySelector('[data-su-edit]').addEventListener('click', () => {
+    accForm.elements.email.value = state.email;
+    show(3);
+  });
+
+  // Arranque: el exchange guardado (o el del enlace ?ex=) y el paso donde lo dejó.
+  uidInput.value = state.uid || '';
+  accForm.elements.email.value = state.email || '';
+  if (state.joined) card.classList.add('is-joined');
+  setExchange(state.ex);
+  const start = wanted && state.step === 0 ? 1 : state.step === 3 && !state.uid ? 2 : state.step;
+  history.replaceState({ su: start }, '', location.pathname + location.search);
+  show(start, { push: false, focus: false });
+}
+
 if (PAGE === 'inicio' && location.hash === '#entrar') window.location.replace('/acceso/');
 initScrollHints();
 
@@ -7719,6 +7999,7 @@ else if (PAGE === 'cashback' && !GATED) initCashbackPage();
 else {
   initSessionNav();
   initLogin();
+  if (PAGE === 'empezar') initSignup();
   if (PAGE === 'inicio') {
     initHelpChat();
     initCashbackCalc();

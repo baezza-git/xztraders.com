@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es" class="no-js">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Seguridad: solo se cargan recursos de este mismo dominio (ver README) -->
+    <!-- Con la sesión abierta, lleva al panel antes de pintar nada -->
+    <script src="/assets/js/session-redirect.js"></script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CLjJbbnO/7hJ0pf2nbtT8/rXA+VrFtyqzruFkGOxZ20='; style-src 'self' 'sha256-27SLwcnOOeBnxt2+FEVfE3JV7ZuXmNnakmoEEdbksvI='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <!-- Fondo negro desde el primer instante, antes de que carguen fuentes y estilos -->
+    <style>html,body{background:#000;color:#fafafa}.sprite{position:absolute;width:0;height:0;overflow:hidden}</style>
+    <title>Entra gratis · XZ TRADERS</title>
+    <meta name="description" content="Entra gratis en XZ TRADERS en 4 pasos: la estrategia Scalping Japonés, la academia, 8 indicadores y cashback diario. Sin cuotas." />
+    <meta name="theme-color" content="#000000" />
+    <link rel="canonical" href="https://xztraders.com/empezar/" />
+
+    <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="XZ TRADERS" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+
+    <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224e" />
+    <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
+    <script src="/assets/js/main.min.js?v=20261224e" defer></script>
+  </head>
+
+  <body data-page="empezar" class="access-page su-page">
+    <svg class="sprite" width="0" height="0" aria-hidden="true">
+      <defs>
+        <linearGradient id="mark-grad" gradientUnits="userSpaceOnUse" x1="0" y1="184" x2="0" y2="482">
+          <stop offset="0" stop-color="#ffffff" />
+          <stop offset="1" stop-color="#b8b8b8" />
+        </linearGradient>
+        <!-- Metal de cada nivel (medallas: .medal--<nivel> en styles.css) -->
+        <linearGradient id="metal-socio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4e0ff" /><stop offset=".45" stop-color="#8b7bff" /><stop offset="1" stop-color="#3d327f" /></linearGradient>
+        <linearGradient id="metal-bronce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9b0" /><stop offset=".45" stop-color="#c47a3d" /><stop offset="1" stop-color="#6b3812" /></linearGradient>
+        <linearGradient id="metal-plata" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".45" stop-color="#b9bdc8" /><stop offset="1" stop-color="#5e626e" /></linearGradient>
+        <linearGradient id="metal-oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4" /><stop offset=".45" stop-color="#f0b93a" /><stop offset="1" stop-color="#8a5a0c" /></linearGradient>
+        <linearGradient id="metal-esmeralda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcffe9" /><stop offset=".4" stop-color="#3fd08a" /><stop offset=".75" stop-color="#138a55" /><stop offset="1" stop-color="#064229" /></linearGradient>
+        <linearGradient id="metal-platino" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".35" stop-color="#d9d8ff" /><stop offset=".7" stop-color="#9d8fff" /><stop offset="1" stop-color="#4a3fa8" /></linearGradient>
+        <linearGradient id="metal-diamante" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2fdff" /><stop offset=".4" stop-color="#8fe3f5" /><stop offset=".75" stop-color="#3fa7c9" /><stop offset="1" stop-color="#1b5670" /></linearGradient>
+        <linearGradient id="metal-elite" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6" /><stop offset=".3" stop-color="#e8c66a" /><stop offset=".65" stop-color="#3a3a46" /><stop offset="1" stop-color="#0d0d12" /></linearGradient>
+        <linearGradient id="metal-maestro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe0e5" /><stop offset=".4" stop-color="#e8506a" /><stop offset=".75" stop-color="#a11d3a" /><stop offset="1" stop-color="#4f0a1a" /></linearGradient>
+        <linearGradient id="metal-leyenda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset=".3" stop-color="#9ff3ff" /><stop offset=".55" stop-color="#c9a0ff" /><stop offset=".8" stop-color="#ff9ad5" /><stop offset="1" stop-color="#5b3cc4" /></linearGradient>
+      </defs>
+      <symbol id="logo-mark" viewBox="36 184 590 298">
+        <path fill="url(#mark-grad)" d="M37 186H139L332 377.3C242.8 343.9 151.9 376.5 71.2 417L168.4 319.5ZM271 250L333.5 188H447.4L328 306.5ZM481.5 221.5V323H623.3C536.7 351.7 445.5 392.8 406.8 481V296Z" />
+      </symbol>
+      <!-- El mismo logo sin color propio: toma el "fill" de quien lo usa (tarjeta VIP) -->
+      <symbol id="logo-shape" viewBox="36 184 590 298">
+        <path d="M37 186H139L332 377.3C242.8 343.9 151.9 376.5 71.2 417L168.4 319.5ZM271 250L333.5 188H447.4L328 306.5ZM481.5 221.5V323H623.3C536.7 351.7 445.5 392.8 406.8 481V296Z" />
+      </symbol>
+      <!-- Medalla de nivel: el metal y la cinta salen de .medal--<nivel> (styles.css) -->
+      <symbol id="medal" viewBox="0 0 64 74">
+        <path class="medal__ribbon" d="M19 44 10 72l9-5 7 6 6-21Z" />
+        <path class="medal__ribbon" d="M45 44l9 28-9-5-7 6-6-21Z" />
+        <circle class="medal__metal" cx="32" cy="29" r="27" />
+        <circle cx="32" cy="29" r="21.5" fill="#0c0c11" />
+        <circle class="medal__ring" cx="32" cy="29" r="19" />
+        <use class="medal__metal" href="#logo-shape" x="16" y="17" width="32" height="24" />
+        <ellipse cx="22" cy="14" rx="9" ry="4" fill="#fff" opacity=".28" transform="rotate(-30 22 14)" />
+      </symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></g></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0Z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></g></symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v9H5v-9" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></g></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" /></g></symbol>
+        <symbol id="i-arrow-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9" /></symbol>
+        <symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></g></symbol>
+        <symbol id="i-indicator" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v4M9 15v4M15 3v4M15 13v6" /><rect x="7" y="9" width="4" height="6" rx="1" /><rect x="13" y="7" width="4" height="6" rx="1" /></g></symbol>
+        <symbol id="i-analysis" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="m7 15 4-4 3 3 5-6" /></g></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" /></symbol>
+        <symbol id="i-sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="M19 15v4M17 17h4" /></g></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></g></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></g></symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></g></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></g></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></g></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></g></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></g></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></g></symbol>
+        <symbol id="i-tv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="m6 13 3.5-3.5 2.5 2.5 5-5" /></g></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" /></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18" /></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" /><path d="M10 20a2 2 0 0 0 4 0" /></g></symbol>
+        <symbol id="i-academy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 12 4l10 5-10 5Z" /><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6" /></g></symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" /></g></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></symbol>
+        <symbol id="i-cashback" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4" /><path d="M3 4v4h4" /><path d="M14.6 9.6c-.4-.8-1.3-1.3-2.6-1.3-1.4 0-2.5.7-2.5 1.8 0 2.6 5 1.4 5 4 0 1.1-1.1 1.8-2.5 1.8-1.3 0-2.2-.5-2.6-1.3M12 7v1.3M12 15.9V17" /></g></symbol>
+        <symbol id="i-whale" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0 3.3 3.6 6 8 6 3.8 0 6.6-2 7.6-4.6.4-1 1-1.4 2-1.4h.4c0-3-2.2-5-5-5-3 0-4 2-7 2-2.6 0-4.4-1-6-2 0 1.6 0 3.3 0 5Z" /><path d="M16.5 4.5c.5-1 1.5-1.5 2.5-1.5M16.5 4.5c-.3-1-1.1-1.6-2-1.8M16.5 4.5V8" /><circle cx="8" cy="14" r=".6" fill="currentColor" /></g></symbol>
+        <symbol id="i-rocket" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5c2.8-1.2 5.3-1 5.5-.8.2.2.4 2.7-.8 5.5L13 15.5 8.5 11Z" /><path d="M8.5 11 5 10.5 7.5 8h4M13 15.5l.5 3.5 2.5-2.5v-4" /><path d="M6 15.5c-1.5.5-2 2.5-2 4.5 2 0 4-.5 4.5-2" /><circle cx="15.5" cy="8.5" r="1.3" /></g></symbol>
+        <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="0.8" fill="currentColor" /></g></symbol>
+        <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></g></symbol>
+        <symbol id="i-paste" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="4" rx="1.2" /><path d="M7 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1" /></g></symbol>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+    </svg>
+
+    <!-- Fondo: estrellas, brillo violeta y un globo de puntos abajo a la derecha -->
+    <div class="access-bg" aria-hidden="true">
+      <span class="access-bg__stars"></span>
+      <span class="access-bg__glow"></span>
+      <span class="access-bg__globe"></span>
+    </div>
+
+    <!-- Registro guiado (main.js, initSignup): bienvenida, exchange, UID, cuenta y email. Sin datos guardados salvo el exchange, el UID y el email (localStorage, 7 días). -->
+    <main class="access-main su-main">
+      <div class="su">
+        <section class="su-card" aria-labelledby="su-title-0">
+          <header class="su-top">
+            <button type="button" class="su-back" data-su-back hidden aria-label="Paso anterior"><svg aria-hidden="true"><use href="#i-back" /></svg></button>
+            <a class="su-brand" href="/" aria-label="XZ TRADERS, ir a la portada">
+              <svg class="brand__mark" aria-hidden="true"><use href="#logo-mark" /></svg>
+              <span>XZ TRADERS</span>
+            </a>
+            <span class="su-count" data-su-count hidden></span>
+          </header>
+          <ol class="su-progress" data-su-progress hidden aria-hidden="true">
+            <li><span></span>Exchange</li>
+            <li><span></span>UID</li>
+            <li><span></span>Cuenta</li>
+            <li><span></span>Email</li>
+          </ol>
+
+          <!-- 0 · Bienvenida: lo que consigue -->
+          <div class="su-step" data-su-step="0">
+            <p class="su-eyebrow"><span class="live-dot" aria-hidden="true"></span>Gratis · en 2 minutos</p>
+            <h1 class="su-title" id="su-title-0" tabindex="-1">Opera con un plan. <span class="shine">Gratis.</span></h1>
+            <p class="su-lead">Sin cuotas ni suscripciones. Esto es lo que te llevas:</p>
+            <ul class="su-gains su-gains--card">
+              <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-target" /></svg></span><span><strong>Estrategia Scalping Japonés</strong><small>Entrada, take profit y stop loss</small></span></li>
+              <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-indicator" /></svg></span><span><strong>8 indicadores XZ</strong><small>En TradingView</small></span></li>
+              <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-academy" /></svg></span><span><strong>Academia y grupo VIP</strong><small>Desde cero, con señales</small></span></li>
+              <li><span class="su-gains__ico su-gains__ico--money"><svg aria-hidden="true"><use href="#i-cashback" /></svg></span><span><strong>Cashback cada día</strong><small>El 10 % de tus comisiones en LBANK</small></span></li>
+            </ul>
+            <p class="su-need"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Solo necesitas una cuenta en <strong>LBANK o BingX</strong> con nuestro enlace y <strong>100 USDT</strong> de depósito, que siguen siendo tuyos.</span></p>
+            <button type="button" class="btn btn--lg btn--block su-cta" data-su-next>Empezar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <p class="su-fine">¿Ya eres socio? <a class="link" href="/acceso/">Entrar</a></p>
+          </div>
+
+          <!-- 1 · Cuenta en el exchange con el enlace -->
+          <div class="su-step" data-su-step="1" hidden>
+            <h2 class="su-title" tabindex="-1">Abre tu cuenta con nuestro enlace</h2>
+            <p class="su-lead">Es lo que te hace socio. Elige tu exchange:</p>
+            <div class="su-ex" role="radiogroup" aria-label="Exchange">
+              <button type="button" role="radio" aria-checked="true" class="is-on" data-su-ex="lbank">
+                <span class="su-ex__tag">Recomendado</span>
+                <strong>LBANK</strong>
+                <small>+ cashback diario</small>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-su-ex="bingx">
+                <strong>BingX</strong>
+                <small>Estrategia e indicadores</small>
+              </button>
+            </div>
+            <a class="btn btn--lg btn--block su-cta su-join" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-su-join><span data-su-join-label>Crear cuenta en LBANK</span> <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+            <ul class="su-tips">
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg>Con tu email o tu móvil, en 1 minuto.</li>
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg>Vuelve a esta pestaña: seguimos donde lo dejaste.</li>
+            </ul>
+            <details class="su-faq">
+              <summary><span>¿Ya tienes cuenta en <span data-su-exname>LBANK</span>?</span><svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p>Solo vale si la creaste con nuestro enlace. Si no, crea una nueva con otro email: tarda un minuto.</p>
+            </details>
+            <button type="button" class="btn btn--ghost btn--lg btn--block su-done" data-su-next>Ya tengo mi cuenta <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+          </div>
+
+          <!-- 2 · UID -->
+          <form class="su-step" data-su-step="2" hidden novalidate>
+            <h2 class="su-title" tabindex="-1">Copia tu UID</h2>
+            <p class="su-lead">Tu número de cuenta en <span data-su-exname>LBANK</span>. Con él vemos que vienes con nuestro enlace.</p>
+            <ol class="su-how">
+              <li><b>1</b><span>Abre la app de <strong data-su-exname>LBANK</strong></span></li>
+              <li><b>2</b><span>Toca tu <strong>perfil</strong>, arriba a la izquierda</span></li>
+              <li><b>3</b><span>Copia el <strong>UID</strong> <span data-su-uidfmt>(empieza por LBA)</span></span></li>
+            </ol>
+            <div class="acc-field">
+              <label class="access-form__label" for="su-uid" data-su-uidlabel>Tu UID de LBANK</label>
+              <div class="su-uid">
+                <input class="access-form__input" id="su-uid" name="uid" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="LBA3232332" required />
+                <button type="button" class="su-paste" data-su-paste hidden><svg aria-hidden="true"><use href="#i-paste" /></svg>Pegar</button>
+              </div>
+              <p class="su-hint" data-su-uidhint aria-live="polite"></p>
+            </div>
+            <button class="btn btn--lg btn--block su-cta" type="submit">Continuar <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+          </form>
+
+          <!-- 3 · Cuenta de socio -->
+          <form class="su-step" data-su-step="3" hidden novalidate>
+            <h2 class="su-title" tabindex="-1">Crea tu acceso de socio</h2>
+            <p class="su-lead">Con tu email y una contraseña entras a tu panel desde cualquier sitio.</p>
+            <div class="acc-field">
+              <label class="access-form__label" for="su-email">Email</label>
+              <input class="access-form__input access-form__input--text" id="su-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
+            </div>
+            <div class="acc-field">
+              <label class="access-form__label" for="su-password">Contraseña</label>
+              <div class="acc-pw">
+                <input class="access-form__input access-form__input--text" id="su-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Mínimo 8 caracteres" required />
+                <button type="button" class="acc-pw__eye" data-su-eye aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true"><use href="#i-eye" /></svg></button>
+              </div>
+              <p class="su-hint" data-su-pwhint>Mínimo 8 caracteres</p>
+            </div>
+            <button class="btn btn--lg btn--block su-cta login__submit" type="submit"><span class="login__spinner" aria-hidden="true"></span><span>Crear mi cuenta gratis</span> <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <p class="su-fine">Te mandamos un email para activarla · <a class="link" href="/privacidad/">Privacidad</a></p>
+          </form>
+
+          <!-- 4 · Email enviado y lo que viene -->
+          <div class="su-step" data-su-step="4" hidden>
+            <span class="su-mail" aria-hidden="true"><svg><use href="#i-mail" /></svg></span>
+            <h2 class="su-title" tabindex="-1">Revisa tu email</h2>
+            <p class="su-lead">Te hemos mandado un enlace a <strong data-su-email>tu email</strong>. Ábrelo y entras a tu panel.</p>
+            <a class="btn btn--lg btn--block su-cta" href="#" target="_blank" rel="noopener" data-su-inbox hidden><span data-su-inbox-label>Abrir mi correo</span> <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
+            <p class="su-fine su-fine--row">¿No llega? Mira en Spam · <button type="button" class="su-link" data-su-resend>Reenviar</button> · <button type="button" class="su-link" data-su-edit>Cambiar email</button></p>
+            <div class="su-after">
+              <p class="su-after__title">Y en tu panel, en 2 pasos:</p>
+              <ol>
+                <li><b>1</b><span><strong>Deposita 100 USDT o USDC</strong><small>Siguen siendo tuyos. Se abre la estrategia, la academia, el grupo VIP y las herramientas.</small></span></li>
+                <li><b>2</b><span><strong>Haz tu primera operación de futuros</strong><small>Y se activan los 8 indicadores XZ.</small></span></li>
+                <li data-su-lbank><b>+</b><span><strong>Solicita tu cashback</strong><small>El 10 % de tus comisiones, cada día.</small></span></li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="login__result su-result" id="su-result" role="status" aria-live="polite"></div>
+          <p class="su-help">¿Dudas? <a class="link" href="https://t.me/baezza" data-link="contact" target="_blank" rel="noopener">Habla con Soporte</a></p>
+        </section>
+
+        <!-- Escritorio: lo que consigue, siempre a la vista -->
+        <aside class="su-side" aria-label="Lo que consigues gratis">
+          <p class="su-side__kicker">Todo esto, gratis</p>
+          <ol class="su-unlock">
+            <li>
+              <p class="su-unlock__when"><span>1</span>Al depositar 100 USDT</p>
+              <ul>
+                <li><svg aria-hidden="true"><use href="#i-target" /></svg>Estrategia Scalping Japonés</li>
+                <li><svg aria-hidden="true"><use href="#i-academy" /></svg>Academia desde cero</li>
+                <li><svg aria-hidden="true"><use href="#i-chat" /></svg>Grupo VIP con señales</li>
+                <li><svg aria-hidden="true"><use href="#i-whale" /></svg>Ballenas, liquidaciones, noticias y más</li>
+              </ul>
+            </li>
+            <li>
+              <p class="su-unlock__when"><span>2</span>Con tu primera operación</p>
+              <ul>
+                <li><svg aria-hidden="true"><use href="#i-indicator" /></svg>8 indicadores XZ en TradingView</li>
+              </ul>
+            </li>
+            <li class="su-unlock--money">
+              <p class="su-unlock__when"><span>+</span>En LBANK</p>
+              <ul>
+                <li><svg aria-hidden="true"><use href="#i-cashback" /></svg>10 % de tus comisiones, cada día</li>
+              </ul>
+            </li>
+          </ol>
+          <p class="su-side__fine">Sin cuotas. Los 100 USDT siguen en tu cuenta. El trading tiene riesgo.</p>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

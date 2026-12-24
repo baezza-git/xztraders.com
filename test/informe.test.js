@@ -90,6 +90,15 @@ describe('visitas', () => {
     await post({ p: '/' }, 'Googlebot/2.1');
     await post({ p: '/<x>' });
     assert.deepEqual(await stats.day(madridDay(NOW)), { 'visitas:paginas': 2, 'visitas:publicas': 1, 'visitas:entradas': 1, 'pagina:/': 1, 'visitas:socios': 1, 'pagina:/socios/': 1 });
+    // Pasos del registro guiado: solo su contador (y nada con pasos raros).
+    await post({ p: '/empezar/', f: 'uid' });
+    await post({ p: '/empezar/', f: 'hack' });
+    const day = await stats.day(madridDay(NOW));
+    assert.equal(day['embudo:uid'], 1);
+    assert.equal(day['embudo:hack'], undefined);
+    assert.equal(day['visitas:paginas'], 3); // el paso raro cuenta como visita normal de /empezar/
+    const r = buildReport({ accounts: [], stats: day, now: NOW + 86_400_000 });
+    assert.deepEqual(r.funnel.find(([n]) => n === 'Llegaron al UID'), ['Llegaron al UID', 1]);
   });
 
   it('los errores del servidor también se cuentan', async () => {

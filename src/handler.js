@@ -323,11 +323,20 @@ async function unsubscribe(request, env, ctx) {
   return json({ ok: true, optout }, 200);
 }
 
-// POST /api/visita { p: ruta, e: true si llega de fuera }: cuenta la visita
+// Registro guiado (main.js, initSignup): bienvenida → exchange → enlace del
+// exchange (o «ya tengo») → UID → datos → email enviado.
+export const FUNNEL_STEPS = ['bienvenida', 'exchange', 'enlace', 'ya-tengo', 'uid', 'datos', 'enviado'];
+
+// POST /api/visita { p: ruta, e: true si llega de fuera } o { f: paso del registro }: cuenta la visita
 // (sin cookies, sin IP: solo la página y el día). La manda main.js.
 async function visit(request, { count }) {
   if (isBot(request.headers.get('User-Agent'))) return new Response(null, { status: 204 });
   const body = await readBody(request);
+  // Pasos del registro guiado (/empezar/): solo el contador del paso.
+  if (FUNNEL_STEPS.includes(body?.f)) {
+    count(`embudo:${body.f}`);
+    return new Response(null, { status: 204 });
+  }
   const p = visitPath(body?.p);
   if (!p) return new Response(null, { status: 204 });
   count('visitas:paginas');
