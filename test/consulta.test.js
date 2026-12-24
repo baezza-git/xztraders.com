@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { handleApi, resetState } from '../src/handler.js';
+import { createSession } from '../src/session.js';
 import { lookupFrom } from '../src/consulta.js';
 import { DAY_MS, dayStart } from '../src/history.js';
 
 // Consultar un UID desde la administración (src/consulta.js, GET /api/admin/uid).
-const ENV = { LBANK_API_KEY: 'k', LBANK_API_SECRET: 's', SESSION_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://xztraders.com', TORNEO_ADMIN_KEY: 'clave-admin-larga' };
+const ENV = { LBANK_API_KEY: 'k', LBANK_API_SECRET: 's', SESSION_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://xztraders.com' };
+const ADMIN_TOKEN = createSession({ adm: 1, acc: 'acc-1' }, `${ENV.SESSION_SECRET}:admin`, Date.UTC(2026, 11, 24), 24 * 365);
 const NOW = Date.UTC(2026, 11, 24, 10);
 const H8 = 8 * 3_600_000;
 const day = (y, m, d) => Date.UTC(y, m - 1, d) - H8;
@@ -31,8 +33,8 @@ const fake = async (url) => {
   }
   return Response.json({ result: 'true', error_code: 0, data, ts: 1 });
 };
-const api = (q, key = ENV.TORNEO_ADMIN_KEY) =>
-  handleApi(new Request(`https://xztraders-socios.netlify.app/api/admin/uid?${q}`, { headers: { Origin: 'https://xztraders.com', 'X-Admin-Key': key } }), ENV, { fetchImpl: fake, now: NOW, sleep: async () => {} }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+const api = (q, key = ADMIN_TOKEN) =>
+  handleApi(new Request(`https://xztraders-socios.netlify.app/api/admin/uid?${q}`, { headers: { Origin: 'https://xztraders.com', Authorization: `Bearer ${key}` } }), ENV, { fetchImpl: fake, now: NOW, sleep: async () => {} }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
 
 beforeEach(() => {
   resetState();

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handleApi, resetState } from '../src/handler.js';
+import { createSession } from '../src/session.js';
 import { KEYS, readAdmin, runJob, weeklyPayouts } from '../src/torneo/job.js';
 
 const H8 = 8 * 3_600_000;
@@ -67,9 +68,9 @@ describe('pagos de cada semana', () => {
 
     // Marcar pagado desde /admin/ (POST con la clave).
     resetState();
-    const ADMIN = { SESSION_SECRET: 'x'.repeat(40), TORNEO_ADMIN_KEY: 'clave-admin-de-prueba' };
-    const post = (body, key = ADMIN.TORNEO_ADMIN_KEY) =>
-      handleApi(new Request('https://xztraders-socios.netlify.app/api/admin/torneo', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), ADMIN, { tournamentStore: store, ip: '1.2.3.4' });
+    const ADMIN = { SESSION_SECRET: 'x'.repeat(40) };
+    const post = (body, key = createSession({ adm: 1, acc: 'acc-1' }, `${ADMIN.SESSION_SECRET}:admin`, Date.now())) =>
+      handleApi(new Request('https://xztraders-socios.netlify.app/api/admin/torneo', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), ADMIN, { tournamentStore: store, ip: '1.2.3.4' });
     assert.equal((await post({ action: 'paid', clave: 'torneo:2026-S49:LBA0000003', pagado: true })).status, 200);
     assert.equal((await post({ action: 'paid', clave: 'nada<script>', pagado: true })).status, 400);
     assert.equal((await post({ action: 'paid', clave: 'torneo:2026-S49:LBA0000003', pagado: true }, 'mala')).status, 401);

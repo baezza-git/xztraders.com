@@ -10,9 +10,10 @@
      GET  /api/torneo  → clasificación del torneo semanal, solo con sesión (src/torneo/)
      GET  /api/cashback      → estado de la solicitud de cashback (src/solicitudes.js)
      POST /api/cashback      → solicitar el cashback (queda «pendiente»)
-     GET  /api/admin/cashback → solicitudes de cashback (X-Admin-Key = TORNEO_ADMIN_KEY)
+     POST /api/admin/login { email, password } → sesión de administración (solo la cuenta master)
+     GET  /api/admin/cashback → solicitudes de cashback (sesión de administración)
      POST /api/admin/cashback { id, estado } → aprobar, rechazar o volver a pendiente
-     GET  /api/admin/torneo  → administración del torneo (X-Admin-Key = TORNEO_ADMIN_KEY)
+     GET  /api/admin/torneo  → administración del torneo (sesión de administración)
      POST /api/admin/torneo  { action: 'update' | 'close', force } → lanza la actualización
    ========================================================================== */
 
@@ -146,7 +147,7 @@ function corsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -901,23 +902,52 @@ async function tournament(request, env, { now, tournamentStore }) {
   return json({ ok: true, torneo: tournamentCache.data }, 200);
 }
 
-// Administración del torneo: clave en TORNEO_ADMIN_KEY (12 caracteres o más).
-// Tras 5 claves mal en 15 minutos desde una IP, se bloquea un rato.
+// Administración: se entra con el email y la contraseña de la cuenta master
+// (la del dueño, marcada en Supabase). POST /api/admin/login da una sesión de
+// administración de 8 horas, firmada aparte (SESSION_SECRET + ':admin'), así
+// que una sesión de socio no vale aquí. Tras 5 intentos mal en 15 minutos
+// desde una IP, se bloquea un rato.
 const digest = (value) => createHash('sha256').update(String(value)).digest();
+export const ADMIN_SESSION_HOURS = 8;
+const adminSecret = (env) => `${env.SESSION_SECRET}:admin`;
 
-function adminKeyOk(request, env) {
-  const expected = String(env.TORNEO_ADMIN_KEY || '');
-  const given = request.headers.get('X-Admin-Key') || '';
-  return expected.length >= 12 && given.length <= 256 && timingSafeEqual(digest(given), digest(expected));
+function adminOk(request, env, now) {
+  if (!hasSecret(env)) return false;
+  const session = readRawSession(readBearer(request), adminSecret(env), now);
+  return Boolean(session?.adm && session.acc);
+}
+
+// Lo común a las rutas de administración: configurado, sin bloqueo y con sesión.
+async function adminGate(request, env, { now, ip, limitStore }) {
+  if (!hasSecret(env)) return json({ ok: false, code: 'admin_not_configured' }, 503);
+  if (await adminLocked({ ip, secret: env.SESSION_SECRET, now, store: limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
+  if (!adminOk(request, env, now)) return json({ ok: false, code: 'no_session' }, 401);
+  return null;
+}
+
+// POST /api/admin/login { email, password } → { token } solo para la cuenta
+// master verificada. Cualquier otro caso responde igual (bad_credentials).
+function adminLogin(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    if (!hasSecret(env)) return json({ ok: false, code: 'admin_not_configured' }, 503);
+    if (await adminLocked({ ip: c.ip, secret: env.SESSION_SECRET, now: c.now, store: c.limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
+    const body = await readBody(request);
+    const email = normalizeEmail(body?.email);
+    const account = email ? await c.accounts.byEmail(email) : null;
+    const good = account ? await checkPassword(body?.password, account.pass_hash) : await dummyCheck(body?.password);
+    if (!account || !good || !account.verified || !account.master) {
+      await adminFailure({ ip: c.ip, secret: env.SESSION_SECRET, now: c.now, store: c.limitStore });
+      log('warn', 'admin_login_fallido', {});
+      return json({ ok: false, code: 'bad_credentials' }, 401);
+    }
+    log('info', 'admin_login', {});
+    return json({ ok: true, token: createSession({ adm: 1, acc: account.id }, adminSecret(env), c.now, ADMIN_SESSION_HOURS) }, 200);
+  });
 }
 
 async function admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob }) {
-  if (String(env.TORNEO_ADMIN_KEY || '').length < 12) return json({ ok: false, code: 'admin_not_configured' }, 503);
-  if (await adminLocked({ ip, secret: env.SESSION_SECRET, now, store: limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
-  if (!adminKeyOk(request, env)) {
-    await adminFailure({ ip, secret: env.SESSION_SECRET, now, store: limitStore });
-    return json({ ok: false, code: 'bad_key' }, 401);
-  }
+  const denied = await adminGate(request, env, { now, ip, limitStore });
+  if (denied) return denied;
   if (request.method === 'GET') return json({ ok: true, ...(await readAdmin(tournamentStore)) }, 200);
 
   let body = null;
@@ -981,14 +1011,10 @@ async function cashbackRequest(request, env, ctx) {
   });
 }
 
-// Administración de las solicitudes: la misma clave y los mismos bloqueos que el torneo.
+// Administración de las solicitudes: la misma sesión y los mismos bloqueos que el torneo.
 async function cashbackAdmin(request, env, ctx) {
-  if (String(env.TORNEO_ADMIN_KEY || '').length < 12) return json({ ok: false, code: 'admin_not_configured' }, 503);
-  if (await adminLocked({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
-  if (!adminKeyOk(request, env)) {
-    await adminFailure({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore });
-    return json({ ok: false, code: 'bad_key' }, 401);
-  }
+  const denied = await adminGate(request, env, ctx);
+  if (denied) return denied;
   return withAccounts(env, ctx, async (c) => {
     if (request.method === 'GET') {
       const list = (await c.accounts.cashbackList()).filter((a) => !a.master && a.exchange === 'lbank');
@@ -1017,12 +1043,8 @@ async function cashbackAdmin(request, env, ctx) {
 // GET /api/admin/uid?uid=LBA…&desde=AAAA-MM-DD (con la clave de admin):
 // volumen, comisión, lo pagado y el 10 % de un UID de LBANK (src/consulta.js).
 async function uidAdmin(request, env, ctx) {
-  if (String(env.TORNEO_ADMIN_KEY || '').length < 12) return json({ ok: false, code: 'admin_not_configured' }, 503);
-  if (await adminLocked({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
-  if (!adminKeyOk(request, env)) {
-    await adminFailure({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore });
-    return json({ ok: false, code: 'bad_key' }, 401);
-  }
+  const denied = await adminGate(request, env, ctx);
+  if (denied) return denied;
   const config = readConfig(env);
   if (!config.apiKey || !config.secretKey) return json({ ok: false, code: 'unavailable' }, 503);
   if (await checkLbankBudget({ now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' });
@@ -1062,7 +1084,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -1093,6 +1115,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
   else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore });
+  else if (path === '/api/admin/login') response = await adminLogin(request, env, { now, ip, limitStore, accounts, count });
   else response = me(request, env, { now });
 
   if (response.status >= 500) {

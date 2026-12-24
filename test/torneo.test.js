@@ -283,14 +283,15 @@ describe('torneo: API', () => {
   const req = (path, { method = 'GET', token, key, body } = {}) => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (key) headers['X-Admin-Key'] = key;
+    if (key) headers.Authorization = `Bearer ${key}`;
     return new Request(`https://xztraders-socios.netlify.app${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   };
   const call = async (r, env = ENV, opts = {}) => {
     const res = await handleApi(r, env, { now: Date.UTC(2026, 9, 28), ...opts });
     return { status: res.status, body: await res.json() };
   };
-  const ADMIN = { ...ENV, TORNEO_ADMIN_KEY: 'clave-de-prueba-larga' };
+  const ADMIN = ENV;
+  const ADMIN_TOKEN = createSession({ adm: 1, acc: 'acc-1' }, `${ENV.SESSION_SECRET}:admin`, Date.UTC(2026, 9, 28), 8);
 
   it('/api/torneo solo con sesión', async () => {
     assert.equal((await call(req('/api/torneo'))).body.code, 'no_session');
@@ -302,12 +303,15 @@ describe('torneo: API', () => {
     assert.equal(body.torneo.config.volumen_minimo_premio, 100_000);
   });
 
-  it('administración: sin clave configurada, con clave mala (y bloqueo) y con la buena', async () => {
-    assert.equal((await call(req('/api/admin/torneo', { key: 'x' }))).body.code, 'admin_not_configured');
-    const limitStore = memoryStore();
-    for (let i = 0; i < 5; i++) assert.equal((await call(req('/api/admin/torneo', { key: 'mala' }), ADMIN, { limitStore, ip: '9.9.9.9' })).status, 401);
-    assert.equal((await call(req('/api/admin/torneo', { key: ADMIN.TORNEO_ADMIN_KEY }), ADMIN, { limitStore, ip: '9.9.9.9' })).status, 429);
-    const ok = await call(req('/api/admin/torneo', { key: ADMIN.TORNEO_ADMIN_KEY }), ADMIN, { limitStore, ip: '1.1.1.1', tournamentStore: memoryStore() });
+  it('administración: sin secreto, sin sesión, con sesión de socio y con la de administración', async () => {
+    assert.equal((await call(req('/api/admin/torneo', { key: 'x' }), { ...ENV, SESSION_SECRET: '' })).body.code, 'admin_not_configured');
+    assert.equal((await call(req('/api/admin/torneo', { key: 'mala' }))).body.code, 'no_session');
+    // Una sesión de socio (aunque sea master) no vale: se firma aparte.
+    const member = createSession({ uid: 'LBA1', acc: 'acc-1', master: true, adm: 1, stats: {} }, ENV.SESSION_SECRET, Date.UTC(2026, 9, 28));
+    assert.equal((await call(req('/api/admin/torneo', { key: member }))).status, 401);
+    // Caducada (8 horas).
+    assert.equal((await call(req('/api/admin/torneo', { key: ADMIN_TOKEN }), ADMIN, { now: Date.UTC(2026, 9, 28, 9) })).status, 401);
+    const ok = await call(req('/api/admin/torneo', { key: ADMIN_TOKEN }), ADMIN, { ip: '1.1.1.1', tournamentStore: memoryStore() });
     assert.equal(ok.body.ok, true);
     const s43 = ok.body.weeks.find((w) => w.id === '2026-S43');
     assert.equal(s43.ganadores.length, 5);
@@ -317,9 +321,9 @@ describe('torneo: API', () => {
   it('administración: los botones lanzan la actualización', async () => {
     const started = [];
     const triggerJob = async (a) => started.push(a);
-    const r = await call(req('/api/admin/torneo', { method: 'POST', key: ADMIN.TORNEO_ADMIN_KEY, body: { action: 'close', force: true } }), ADMIN, { triggerJob });
+    const r = await call(req('/api/admin/torneo', { method: 'POST', key: ADMIN_TOKEN, body: { action: 'close', force: true } }), ADMIN, { triggerJob });
     assert.equal(r.status, 202);
     assert.deepEqual(started, [{ action: 'close', force: true }]);
-    assert.equal((await call(req('/api/admin/torneo', { method: 'POST', key: ADMIN.TORNEO_ADMIN_KEY, body: { action: 'borrar' } }), ADMIN, { triggerJob })).status, 400);
+    assert.equal((await call(req('/api/admin/torneo', { method: 'POST', key: ADMIN_TOKEN, body: { action: 'borrar' } }), ADMIN, { triggerJob })).status, 400);
   });
 });

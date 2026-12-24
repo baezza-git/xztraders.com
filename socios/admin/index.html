@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <!-- Administración del torneo: solo con la clave de TORNEO_ADMIN_KEY (assets/js/admin.js). Sin scripts ni estilos en línea. -->
+    <!-- Administración: solo con la cuenta master (email y contraseña, assets/js/admin.js). Sin scripts ni estilos en línea. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-D1Z5qFxS66gJYewollNz6gBRL76wfcY+b8wYcQ2Q1gg='; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://xztraders-socios.netlify.app; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex, nofollow" />
@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224k" />
-    <script src="/assets/js/admin.js?v=20261224k" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224l" />
+    <script src="/assets/js/admin.js?v=20261224l" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -26,16 +26,18 @@
         </div>
       </section>
 
-      <!-- Acceso con la clave -->
+      <!-- Acceso con el email y la contraseña de la cuenta master -->
       <section class="dash-sec" data-adm-login>
         <div class="container">
           <form class="login adm-login" data-adm-form novalidate>
-            <label class="login__label" for="adm-key">Clave de administración</label>
+            <label class="login__label" for="adm-email">Email</label>
+            <input class="login__input login__input--password" id="adm-email" name="email" type="email" autocomplete="username" inputmode="email" required />
+            <label class="login__label" for="adm-pass">Contraseña</label>
             <div class="login__row">
-              <input class="login__input adm-key" id="adm-key" name="key" type="password" autocomplete="current-password" required />
+              <input class="login__input adm-key" id="adm-pass" name="password" type="password" autocomplete="current-password" required />
               <button class="btn login__submit" type="submit"><span class="login__spinner" aria-hidden="true"></span><span>Entrar</span></button>
             </div>
-            <p class="login__hint">Es la variable <code>TORNEO_ADMIN_KEY</code> de Netlify. Se guarda solo en esta pestaña.</p>
+            <p class="login__hint">Solo entra la cuenta del dueño. La sesión dura 8 horas y se guarda solo en esta pestaña.</p>
           </form>
           <p class="adm-msg" data-adm-error hidden></p>
         </div>

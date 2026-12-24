@@ -3,12 +3,17 @@
    rechazar), estado de las actualizaciones del torneo, botones
    para actualizar o cerrar, ganadores con UID completos para pagar e imágenes
    para redes (historia y post) dibujadas en un canvas, como las que generaba
-   torneos-lbank. La clave (TORNEO_ADMIN_KEY) se guarda solo en esta pestaña.
+   torneos-lbank. Se entra con el email y la contraseña de la cuenta master
+   (POST /api/admin/login); la sesión (8 horas) se guarda solo en esta pestaña.
    ========================================================================== */
 
 (() => {
   const API = 'https://xztraders-socios.netlify.app/api/admin/torneo';
-  const KEY = 'xz_admin_key';
+  const LOGIN_API = 'https://xztraders-socios.netlify.app/api/admin/login';
+  const KEY = 'xz_admin_sesion';
+  try {
+    sessionStorage.removeItem('xz_admin_key'); // la clave de antes ya no vale
+  } catch {}
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -54,7 +59,7 @@
   async function api(method = 'GET', body) {
     const res = await fetch(API, {
       method,
-      headers: { 'X-Admin-Key': store.get(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: `Bearer ${store.get()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const json = await res.json().catch(() => ({}));
@@ -62,15 +67,17 @@
   }
 
   const ERRORS = {
-    bad_key: 'Clave incorrecta.',
+    bad_credentials: 'Email o contraseña incorrectos.',
+    no_session: 'La sesión ha caducado. Vuelve a entrar.',
     rate_limited: 'Demasiados intentos. Espera 15 minutos.',
-    admin_not_configured: 'Falta la variable TORNEO_ADMIN_KEY en Netlify (12 caracteres o más) y volver a desplegar.',
+    admin_not_configured: 'Falta SESSION_SECRET en Netlify.',
+    unavailable: 'El servidor no responde. Inténtalo en un minuto.',
   };
 
   async function load() {
     const { json } = await api().catch(() => ({ json: { code: 'unavailable' } }));
     if (!json.ok) {
-      if (json.code === 'bad_key') store.set('');
+      if (json.code === 'no_session') store.set('');
       showLogin(ERRORS[json.code] || 'No se ha podido cargar. Inténtalo de nuevo.');
       return false;
     }
@@ -100,6 +107,15 @@
   }
   // Los enlaces internos (#pagos-volumen…) también cambian de sección.
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+  // Sesión caducada (8 horas) a mitad de uso: otra vez al acceso.
+  function expired(json) {
+    if (json?.code !== 'no_session') return false;
+    store.set('');
+    clearInterval(poll);
+    showLogin(ERRORS.no_session);
+    return true;
+  }
 
   function showLogin(message) {
     $('[data-adm-login]').hidden = false;
@@ -695,13 +711,14 @@
   const usdt = (n) => `${nf2.format(n || 0)} USDT`;
 
   async function cbApi(method = 'GET', body) {
-    const res = await fetch(CB_API, { method, headers: { 'X-Admin-Key': store.get(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(CB_API, { method, headers: { Authorization: `Bearer ${store.get()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return res.json().catch(() => ({}));
   }
 
   async function loadCashback() {
     const msg = $('[data-adm-cb-msg]');
     const json = await cbApi().catch(() => ({}));
+    if (expired(json)) return;
     if (!json.ok) {
       msg.hidden = false;
       msg.textContent = ERRORS[json.code] || 'No se han podido cargar las solicitudes de cashback.';
@@ -808,10 +825,11 @@
     msg.textContent = 'Preguntando a LBANK…';
     out.replaceChildren();
     const q = new URLSearchParams({ uid, desde: uidForm.elements.desde.value });
-    const json = await fetch(`${UID_API}?${q}`, { headers: { 'X-Admin-Key': store.get() } })
+    const json = await fetch(`${UID_API}?${q}`, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((r) => r.json())
       .catch(() => ({}));
     button.disabled = false;
+    if (expired(json)) return;
     if (!json.ok) {
       msg.textContent = UID_ERRORS[json.code] || ERRORS[json.code] || 'No se ha podido consultar. Inténtalo de nuevo.';
       return;
@@ -908,9 +926,18 @@
   $('[data-adm-form]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    store.set(form.elements.key.value.trim());
+    const email = form.elements.email.value.trim();
+    const password = form.elements.password.value;
+    if (!email || !password) return showLogin('Escribe tu email y tu contraseña.');
     form.classList.add('is-loading');
-    await load();
+    const json = await fetch(LOGIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })
+      .then((r) => r.json())
+      .catch(() => ({ code: 'unavailable' }));
+    if (json.ok && json.token) {
+      store.set(json.token);
+      form.elements.password.value = '';
+      await load();
+    } else showLogin(ERRORS[json.code] || 'No se ha podido entrar. Inténtalo de nuevo.');
     form.classList.remove('is-loading');
   });
   document.querySelectorAll('[data-adm-run]').forEach((b) => b.addEventListener('click', () => run(b.dataset.admRun)));

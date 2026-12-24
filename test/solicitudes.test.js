@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { beforeEach, describe, it } from 'node:test';
 import { handleApi, resetState } from '../src/handler.js';
+import { createSession } from '../src/session.js';
 import { DAY_MS, dayStart } from '../src/history.js';
 import { memoryAccounts } from '../src/cuentas.js';
 import { cashbackFrom, cashbackSnapshot, cashbackSummary, cashbackWorkbook } from '../src/solicitudes.js';
@@ -16,9 +17,9 @@ const ENV = {
   SUPABASE_URL: 'https://demo.supabase.co',
   SUPABASE_SERVICE_KEY: 'service',
   RESEND_API_KEY: 're_test',
-  TORNEO_ADMIN_KEY: 'clave-admin-larga',
 };
 const NOW = Date.UTC(2026, 11, 24, 10); // 24 dic, 11:00 en España
+const ADMIN_TOKEN = createSession({ adm: 1, acc: 'acc-1' }, `${ENV.SESSION_SECRET}:admin`, NOW, 24 * 365);
 const H8 = 8 * 3_600_000;
 const day = (y, m, d) => Date.UTC(y, m - 1, d) - H8;
 const USERS = {
@@ -53,7 +54,7 @@ const api = (path, { method = 'GET', body, token, adminKey } = {}) =>
   handleApi(
     new Request(`https://xztraders-socios.netlify.app${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', Origin: 'https://xztraders.com', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(adminKey ? { 'X-Admin-Key': adminKey } : {}) },
+      headers: { 'Content-Type': 'application/json', Origin: 'https://xztraders.com', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(adminKey ? { Authorization: `Bearer ${adminKey}` } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     }),
     ENV,
@@ -99,7 +100,7 @@ describe('solicitudes de cashback', () => {
     const { id, token } = await member('LBA000SOCIO', 'socio@ejemplo.com');
     await api('/api/cashback', { method: 'POST', token });
     assert.equal((await api('/api/admin/cashback', { adminKey: 'mala-clave-larga' })).status, 401);
-    const list = await api('/api/admin/cashback', { adminKey: ENV.TORNEO_ADMIN_KEY });
+    const list = await api('/api/admin/cashback', { adminKey: ADMIN_TOKEN });
     assert.equal(list.solicitudes.length, 1);
     assert.equal(list.solicitudes[0].email, 'socio@ejemplo.com');
     assert.equal(list.solicitudes[0].uid, 'LBA000SOCIO');
@@ -107,7 +108,7 @@ describe('solicitudes de cashback', () => {
     assert.ok(!JSON.stringify(list).includes('pass_hash'));
 
     now = NOW + 3_600_000;
-    const ok = await api('/api/admin/cashback', { method: 'POST', adminKey: ENV.TORNEO_ADMIN_KEY, body: { id, estado: 'aprobado' } });
+    const ok = await api('/api/admin/cashback', { method: 'POST', adminKey: ADMIN_TOKEN, body: { id, estado: 'aprobado' } });
     assert.equal(ok.ok, true, JSON.stringify(ok));
     assert.equal(ok.solicitud.estado, 'aprobado');
     // 24 dic 11:00 en España = día de LBANK del 24 (empezó el 23 a las 17:00): cuenta desde el 25.
@@ -115,17 +116,17 @@ describe('solicitudes de cashback', () => {
     assert.equal(cashbackFrom(now), day(2026, 12, 25));
     // Aprobar otra vez no mueve el inicio.
     now += 3 * 3_600_000; // (la sesión dura unas horas)
-    assert.equal((await api('/api/admin/cashback', { method: 'POST', adminKey: ENV.TORNEO_ADMIN_KEY, body: { id, estado: 'aprobado' } })).solicitud.desde, day(2026, 12, 25));
+    assert.equal((await api('/api/admin/cashback', { method: 'POST', adminKey: ADMIN_TOKEN, body: { id, estado: 'aprobado' } })).solicitud.desde, day(2026, 12, 25));
     // El socio lo ve.
     assert.equal((await api('/api/cashback', { token })).cashback.estado, 'aprobado');
     // Estados raros, no.
-    assert.equal((await api('/api/admin/cashback', { method: 'POST', adminKey: ENV.TORNEO_ADMIN_KEY, body: { id, estado: 'pagado' } })).status, 400);
+    assert.equal((await api('/api/admin/cashback', { method: 'POST', adminKey: ADMIN_TOKEN, body: { id, estado: 'pagado' } })).status, 400);
   });
 
   it('rechazado: puede volver a pedirlo y vuelve a pendiente', async () => {
     const { id, token } = await member('LBA000SOCIO', 'socio@ejemplo.com');
     await api('/api/cashback', { method: 'POST', token });
-    await api('/api/admin/cashback', { method: 'POST', adminKey: ENV.TORNEO_ADMIN_KEY, body: { id, estado: 'rechazado' } });
+    await api('/api/admin/cashback', { method: 'POST', adminKey: ADMIN_TOKEN, body: { id, estado: 'rechazado' } });
     assert.equal((await api('/api/cashback', { token })).cashback.estado, 'rechazado');
     now += 3_600_000;
     const again = await api('/api/cashback', { method: 'POST', token });
@@ -187,3 +188,32 @@ function unzip(buf) {
   }
   return out;
 }
+
+describe('administración: entrar con email y contraseña', () => {
+  beforeEach(() => resetState());
+  it('solo la cuenta master verificada; lo demás, bad_credentials y cuenta para el bloqueo', async () => {
+    const { hashPassword } = await import('../src/cuentas.js');
+    const accs = memoryAccounts();
+    const pass_hash = await hashPassword('clave-del-dueno-1');
+    const owner = await accs.insert({ email: 'dueno@example.com', pass_hash, exchange: 'lbank', uid: 'LBA000DUENO' });
+    await accs.update(owner.id, { verified: true, master: true });
+    const socio = await accs.insert({ email: 'socio@example.com', pass_hash, exchange: 'lbank', uid: 'LBA000SOCIO' });
+    await accs.update(socio.id, { verified: true });
+    const store = new Map();
+    const limitStore = { get: async (k) => store.get(k) ?? null, set: async (k, v) => void store.set(k, v) };
+    const login = (body, ip = '5.5.5.5') =>
+      handleApi(new Request('https://xztraders-socios.netlify.app/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://xztraders.com' }, body: JSON.stringify(body) }), ENV, { now: NOW, accounts: accs, ip, limitStore }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+    const list = (token) => handleApi(new Request('https://xztraders-socios.netlify.app/api/admin/cashback', { headers: { Origin: 'https://xztraders.com', Authorization: `Bearer ${token}` } }), ENV, { now: NOW, accounts: accs, ip: '5.5.5.5', limitStore }).then((r) => r.status);
+
+    // Un socio normal con su contraseña buena no entra.
+    assert.equal((await login({ email: 'socio@example.com', password: 'clave-del-dueno-1' })).code, 'bad_credentials');
+    assert.equal((await login({ email: 'dueno@example.com', password: 'mala' })).code, 'bad_credentials');
+    assert.equal((await login({ email: 'nadie@example.com', password: 'x' })).code, 'bad_credentials');
+    const ok = await login({ email: ' Dueno@Example.com ', password: 'clave-del-dueno-1' });
+    assert.equal(ok.status, 200);
+    assert.equal(await list(ok.token), 200);
+    // 5 fallos desde una IP: bloqueada, también con la contraseña buena.
+    for (let i = 0; i < 5; i++) await login({ email: 'dueno@example.com', password: 'mala' }, '6.6.6.6');
+    assert.equal((await login({ email: 'dueno@example.com', password: 'clave-del-dueno-1' }, '6.6.6.6')).status, 429);
+  });
+});
