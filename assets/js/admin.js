@@ -350,6 +350,7 @@
       renderStats(json.estadisticas);
     }
     stTimer = setTimeout(loadStats, ST_EVERY_MS);
+    loadExchange();
   }
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && loadStats());
 
@@ -362,7 +363,7 @@
     const grid = el('div', 'adm-st__kpis');
     for (const [label, value, note, tone] of items) {
       const k = el('div', `adm-st__kpi${tone ? ` is-${tone}` : ''}`);
-      k.append(el('span', 'adm-st__label', label), el('strong', 'adm-st__value', nf.format(value || 0)));
+      k.append(el('span', 'adm-st__label', label), el('strong', 'adm-st__value', typeof value === 'string' ? value : nf.format(value || 0)));
       if (note) k.append(el('small', 'adm-st__note', note));
       grid.append(k);
     }
@@ -477,6 +478,116 @@
     }
     if (e.emails.auto.length) out.push(card(`Emails automáticos · ${label.toLowerCase()}`, bars(e.emails.auto)));
     $('[data-adm-st]').replaceChildren(...out);
+  }
+
+  // ---------- El exchange (GET /api/admin/exchange): registros, volumen y tu comisión ----------
+
+  const EX_API = `${BASE}/exchange`;
+  let exBusy = false;
+  let exShown = false;
+  const usd = (n) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 }).format(n || 0)} $`;
+  const shortUsd = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1 })} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : nf.format(Math.round(n)));
+
+  async function loadExchange() {
+    if (exBusy || !statsVisible()) return;
+    exBusy = true;
+    if (!exShown) $('[data-adm-ex]').replaceChildren(card('Tu equipo en LBANK', el('p', 'adm-st__empty', 'Pidiendo los datos a LBANK…')));
+    const json = await fetch(EX_API, { headers: { Authorization: `Bearer ${store.get()}` } })
+      .then((res) => res.json())
+      .catch(() => ({ code: 'unavailable' }));
+    exBusy = false;
+    if (expired(json)) return;
+    if (!json.ok) {
+      if (!exShown) $('[data-adm-ex]').replaceChildren(card('Tu equipo en LBANK', el('p', 'adm-st__empty', 'LBANK no ha respondido. Se reintenta solo.')));
+      return;
+    }
+    exShown = true;
+    renderExchange(json.exchange);
+  }
+
+  // Barras: volumen del equipo cada día; encima, tu comisión de ese día.
+  function exChart(dias, withCommission) {
+    const box = el('div', 'adm-st__chart');
+    const max = Math.max(...dias.map((d) => d.vol), 1);
+    dias.forEach((d, i) => {
+      const col = el('div', 'adm-st__col');
+      const today = i === dias.length - 1;
+      col.title = `${shortDay(d.dia)}${today ? ' (hoy, por horas cerradas)' : ''}: ${usd(d.vol)} de volumen${withCommission && d.comision != null ? ` · tu comisión ${usd(d.comision)}` : ''}`;
+      const bar = el('span', 'adm-st__colbar');
+      bar.style.setProperty('--h', `${Math.max(2, (d.vol / max) * 100)}%`);
+      // Arriba: tu comisión de ese día (en verde) o, sin comisión, el volumen.
+      const top = withCommission
+        ? el('small', 'adm-st__colnum adm-st__colnum--up', d.comision ? `+${nf.format(d.comision >= 10 ? Math.round(d.comision) : d.comision)}` : '')
+        : el('small', 'adm-st__colnum', shortUsd(d.vol));
+      col.append(top, bar, el('span', 'adm-st__coldate', today ? 'hoy' : shortDay(d.dia).replace('.', '')));
+      box.append(col);
+    });
+    return box;
+  }
+
+  function renderExchange(x) {
+    const out = [];
+    const lb = x.lbank;
+    if (lb?.configurado) {
+      const eq = lb.equipo;
+      const dias = lb.dias || [];
+      const hoy = dias.at(-1);
+      const ayer = dias.at(-2);
+      const items = [];
+      if (eq) {
+        items.push(
+          ['Registros hoy', eq.hoy, `ayer ${nf.format(eq.ayer)}`, eq.hoy ? 'up' : ''],
+          ['Registros en 7 días', eq.nuevos7],
+          ['Registros en 30 días', eq.nuevos30],
+          ['Equipo total', eq.total, `${nf.format(eq.directos)} directos · ${nf.format(eq.conDeposito)} con depósito`],
+        );
+      }
+      if (lb.hoyOk && hoy) items.push(['Volumen hoy', usd(hoy.vol), `de tu equipo, por horas cerradas${hoy.tuVol ? ` · tú: ${usd(hoy.tuVol)}` : ''}`]);
+      if (lb.volumenOk && ayer) items.push(['Volumen ayer', usd(ayer.vol), `comisiones de trading: ${usd(ayer.fee)}`]);
+      if (lb.comision) {
+        items.push(
+          ['Tu comisión ayer', usd(lb.comision.ayer), 'lo que te pagó LBANK', lb.comision.ayer ? 'up' : ''],
+          ['Tu comisión en 7 días', usd(lb.comision.d7)],
+          ['Tu comisión en 30 días', usd(lb.comision.d30)],
+        );
+      }
+      if (lb.pendiente != null) items.push(['Comisión por cobrar', usd(lb.pendiente), 'LBANK la paga al día siguiente']);
+      const parts = [items.length ? kpis(items) : el('p', 'adm-st__empty', 'LBANK no ha dado datos todavía.')];
+      if (dias.length && (lb.volumenOk || lb.hoyOk)) {
+        parts.push(exChart(dias, Boolean(lb.comision)), el('p', 'adm-st__legend', `Barras: volumen de futuros de tu equipo cada día (sin el tuyo; pasa el ratón para ver la cifra). En verde: tu comisión de ese día, en $. Días de LBANK (hora de China: empiezan a las ${new Date(`${x.dia}T00:00:00+08:00`).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })} en España).`));
+      }
+      if (lb.errores?.length) parts.push(el('p', 'adm-st__empty', `No han llegado: ${lb.errores.map((e) => e.split(':')[0]).join(', ')}. Se reintenta solo.`));
+      out.push(card(`Tu equipo en LBANK · ${hour(x.actualizado).slice(0, 5)}`, ...parts));
+      if (lb.registrosHoy) {
+        const list = lb.registrosHoy;
+        out.push(
+          card(
+            `Registros en LBANK hoy (${eq?.hoy ?? list.length})`,
+            list.length
+              ? table(['Hora', 'UID', 'Invitado', 'KYC', 'Depósito', 'En la web'], list.map((m) => [m.at ? hour(m.at).slice(0, 5) : '—', m.uid, m.directo ? 'Directo' : 'Indirecto', m.kyc ? 'Sí' : 'No', m.deposito ? 'Sí' : 'No', m.web ? 'Sí' : 'No']))
+              : el('p', 'adm-st__empty', 'Nadie se ha registrado hoy con tu enlace todavía.'),
+          ),
+        );
+      }
+    }
+    const bx = x.bingx;
+    if (bx?.configurado) {
+      const dias = bx.dias || [];
+      const parts = [];
+      if (dias.length) {
+        parts.push(
+          kpis([
+            ['Volumen hoy', usd(dias.at(-1).vol), 'de tus invitados'],
+            ['Volumen ayer', usd(dias.at(-2)?.vol || 0)],
+            ['Invitados que operan', bx.operan, 'en 14 días'],
+          ]),
+          exChart(dias, false),
+        );
+      }
+      if (bx.errores?.length) parts.push(el('p', 'adm-st__empty', 'BingX no ha respondido. Se reintenta solo.'));
+      out.push(card('Tu equipo en BingX', ...parts));
+    }
+    $('[data-adm-ex]').replaceChildren(...out);
   }
 
   document.querySelectorAll('[data-adm-st-day]').forEach((b) =>

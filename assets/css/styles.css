@@ -17095,3 +17095,19 @@ body[data-page="panel"] .page-head + section {
     font-size: 10px;
   }
 }
+
+.adm-st--ex:empty {
+  display: none;
+}
+
+.adm-st__colnum--up {
+  color: var(--up);
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .adm-st__colnum--up {
+    visibility: visible;
+    font-size: 9px;
+  }
+}

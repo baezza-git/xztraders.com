@@ -1,0 +1,269 @@
+/* ==========================================================================
+   Datos de afiliado en directo para el panel de admin
+   (GET /api/admin/exchange, sección Estadísticas).
+
+   LBANK (documento de afiliados V2.9), con la clave de afiliado del dueño:
+   - /userInfo/apiKeyToUid: el UID del dueño de la clave (se guarda 24 h).
+   - /invite/user/team/list (sin fechas, por páginas de 100): todo el equipo.
+     createTime es la fecha de registro de la cuenta en LBANK → registros de
+     hoy, 7 y 30 días (en hora de España, como el resto del panel). También
+     directInvitation, kycStatus, deposit y transaction.
+   - /trade/user/team y /trade/user (futuros, tradeType 1): volumen y
+     comisiones de trading del equipo por día, hasta ayer (T-1). El de equipo
+     incluye al dueño, así que se le resta lo suyo.
+   - /future/tradeTotalNew (userType ALL y SELF): lo mismo de hoy, por horas
+     cerradas (no es al segundo).
+   - /commission/stats/symbol/list (tradeType 10: spot y futuros): la comisión
+     que ha cobrado el dueño cada día, en USDT, hasta ayer.
+   - /commission/unsettled (futuros): la comisión que LBANK aún no ha pagado
+     (registros de los 2 últimos días; paga al día siguiente).
+   BingX: /reward/commissionDataList sin UID → volumen de futuros de todos los
+   invitados por día.
+
+   Los días del exchange son los de LBANK y BingX (hora de China, UTC+8).
+   Solo lee. Cada parte que falla va a `errores` y no tumba las demás.
+   Todo se guarda 3 minutos (y el equipo 10) para no gastar el límite de
+   LBANK, que comparte con las entradas de los socios.
+   ========================================================================== */
+
+import { lbankGet } from './lbank.js';
+import { parseUid, readConfig } from './member.js';
+import { bingxConfig, bingxGet, hasBingx } from './bingx.js';
+import { DAY_MS, LBANK_OFFSET_MS, dayStart } from './history.js';
+import { madridDay } from './estadisticas.js';
+
+export const EX_DAYS = 14;
+export const EX_CACHE_MS = 3 * 60_000;
+const TEAM_CACHE_MS = 10 * 60_000;
+const OWNER_CACHE_MS = 24 * 3_600_000;
+const TEAM_PAGES = 30; // hasta 3.000 personas
+const LIST_MAX = 50;
+const PACE_MS = 250;
+const BUDGET_MS = 8_000; // la función de Netlify corta a los 10 s
+
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const money = (n) => Math.round(n * 100) / 100;
+const errText = (err) => String(err?.message || err).slice(0, 160);
+const STABLE = /^(usdt|usdc)$/i;
+
+// Fecha (AAAA-MM-DD) del día de LBANK que contiene `ms`.
+export const exchangeDay = (ms) => new Date(dayStart(ms) + LBANK_OFFSET_MS).toISOString().slice(0, 10);
+
+const state = { owner: null, ownerAt: 0, team: null, teamAt: 0, result: null, at: 0, pending: null };
+export function resetAfiliados() {
+  Object.assign(state, { owner: null, ownerAt: 0, team: null, teamAt: 0, result: null, at: 0, pending: null });
+}
+
+const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function exchangeStats({ env, accounts, fetchImpl = fetch, now = Date.now(), sleep = realSleep, clock = Date.now, fresh = false }) {
+  if (!fresh && state.result && now - state.at < EX_CACHE_MS) return state.result;
+  if (state.pending) return state.pending;
+  state.pending = (async () => {
+    const all = accounts ? await accounts.all().catch(() => []) : [];
+    const deadline = clock() + BUDGET_MS;
+    const [lbank, bingx] = await Promise.all([lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }), bingxPart({ env, fetchImpl, now, sleep, clock, deadline })]);
+    const result = { actualizado: now, dia: exchangeDay(now), lbank, bingx };
+    state.result = result;
+    state.at = now;
+    return result;
+  })();
+  try {
+    return await state.pending;
+  } finally {
+    state.pending = null;
+  }
+}
+
+// Últimos EX_DAYS días de LBANK, del más antiguo a hoy.
+function lastDays(now) {
+  const today = dayStart(now);
+  return Array.from({ length: EX_DAYS }, (_, i) => exchangeDay(today - (EX_DAYS - 1 - i) * DAY_MS));
+}
+
+async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
+  const cfg = readConfig(env);
+  if (!cfg.apiKey || !cfg.secretKey) return { configurado: false };
+  const out = { configurado: true, errores: [] };
+  const get = async (path, params) => {
+    if (clock() > deadline) throw new Error('sin tiempo (se reintenta en la siguiente actualización)');
+    await sleep(PACE_MS);
+    return lbankGet(path, params, { apiKey: cfg.apiKey, secretKey: cfg.secretKey, baseUrl: cfg.baseUrl, fetchImpl, timeoutMs: 6_000 });
+  };
+  const part = async (name, fn) => {
+    try {
+      await fn();
+    } catch (err) {
+      out.errores.push(`${name}: ${errText(err)}`);
+    }
+  };
+
+  let owner = state.owner && now - state.ownerAt < OWNER_CACHE_MS ? state.owner : null;
+  if (!owner) {
+    try {
+      owner = parseUid((await get('/affiliate-api/v2/userInfo/apiKeyToUid', { apiKey: cfg.apiKey }))?.openId);
+    } catch (err) {
+      out.errores.push(`dueño de la clave: ${errText(err)}`);
+      return out;
+    }
+    if (!owner) {
+      out.errores.push('dueño de la clave: LBANK no lo dice');
+      return out;
+    }
+    state.owner = owner;
+    state.ownerAt = now;
+  }
+  const ownerId = String(owner.openId || owner.numOpenId);
+  const days = lastDays(now);
+  const from = dayStart(now) - (EX_DAYS - 1) * DAY_MS;
+
+  // Equipo y registros.
+  await part('equipo', async () => {
+    let members = state.team && now - state.teamAt < TEAM_CACHE_MS ? state.team : null;
+    let more = false;
+    if (!members) {
+      members = [];
+      for (let p = 0; p < TEAM_PAGES; p++) {
+        const page = await get('/affiliate-api/v2/invite/user/team/list', { start: p * 100, pageSize: 100 });
+        const list = Array.isArray(page) ? page : [];
+        members.push(...list);
+        more = list.length === 100 && p === TEAM_PAGES - 1;
+        if (list.length < 100) break;
+      }
+      state.team = members;
+      state.teamAt = now;
+    }
+    const uidOf = (m) => String(m?.openId || m?.numOpenId || '').toUpperCase();
+    const team = members.filter((m) => uidOf(m) && uidOf(m) !== ownerId.toUpperCase());
+    const web = new Set(all.filter((a) => a.exchange === 'lbank' && a.uid).map((a) => String(a.uid).toUpperCase()));
+    const today = madridDay(now);
+    const ago = (d) => now - d * DAY_MS;
+    const at = (m) => num(m?.createTime);
+    const perDay = {};
+    for (const m of team) if (at(m)) perDay[madridDay(at(m))] = (perDay[madridDay(at(m))] || 0) + 1;
+    const madridDays = Array.from({ length: EX_DAYS }, (_, i) => madridDay(now - (EX_DAYS - 1 - i) * DAY_MS));
+    const person = (m) => ({
+      uid: uidOf(m),
+      at: at(m) || null,
+      directo: Boolean(m.directInvitation),
+      kyc: Number(m.kycStatus) === 1,
+      deposito: Boolean(m.deposit),
+      opero: Boolean(m.transaction),
+      web: web.has(uidOf(m)),
+    });
+    const newest = (list) => list.sort((a, b) => at(b) - at(a)).slice(0, LIST_MAX).map(person);
+    out.equipo = {
+      total: team.length,
+      directos: team.filter((m) => m.directInvitation).length,
+      kyc: team.filter((m) => Number(m.kycStatus) === 1).length,
+      conDeposito: team.filter((m) => m.deposit).length,
+      operaron: team.filter((m) => m.transaction).length,
+      enLaWeb: team.filter((m) => web.has(uidOf(m))).length,
+      hoy: perDay[today] || 0,
+      ayer: perDay[madridDay(now - DAY_MS)] || 0,
+      nuevos7: team.filter((m) => at(m) >= ago(7)).length,
+      nuevos30: team.filter((m) => at(m) >= ago(30)).length,
+      incompleto: more,
+    };
+    out.registros = madridDays.map((dia) => ({ dia, n: perDay[dia] || 0 }));
+    out.registrosHoy = newest(team.filter((m) => at(m) && madridDay(at(m)) === today));
+    out.registrosAyer = newest(team.filter((m) => at(m) && madridDay(at(m)) === madridDay(now - DAY_MS)));
+  });
+
+  // Volumen y comisiones de trading por día (hasta ayer), sin el dueño.
+  const series = Object.fromEntries(days.map((d) => [d, { dia: d, vol: 0, fee: 0, tuVol: 0, comision: null }]));
+  await part('volumen', async () => {
+    const team = await get('/affiliate-api/v2/trade/user/team', { ...owner, tradeType: '1', startTime: from, endTime: now });
+    const self = await get('/affiliate-api/v2/trade/user', { ...owner, tradeType: '1', startTime: from, endTime: now });
+    for (const r of Array.isArray(team) ? team : []) {
+      const d = series[exchangeDay(num(r.statsDate))];
+      if (d) {
+        d.vol += num(r.tradeAmt);
+        d.fee += num(r.feeAmt);
+      }
+    }
+    for (const r of Array.isArray(self) ? self : []) {
+      const d = series[exchangeDay(num(r.statsDate))];
+      if (d) {
+        d.tuVol += num(r.tradeAmt);
+        d.vol -= num(r.tradeAmt);
+        d.fee -= num(r.feeAmt);
+      }
+    }
+    out.volumenOk = true;
+  });
+
+  // Hoy (horas cerradas).
+  await part('hoy', async () => {
+    const range = { startTime: dayStart(now), endTime: now };
+    const teamAll = await get('/affiliate-api/v2/future/tradeTotalNew', { ...owner, userType: 'ALL', ...range });
+    const self = await get('/affiliate-api/v2/future/tradeTotalNew', { ...owner, userType: 'SELF', ...range });
+    const d = series[exchangeDay(now)];
+    d.vol = Math.max(0, num(teamAll?.turnover) - num(self?.turnover));
+    d.fee = Math.max(0, num(teamAll?.fee) - num(self?.fee));
+    d.tuVol = num(self?.turnover);
+    out.hoyOk = true;
+  });
+
+  // Tu comisión cobrada por día (hasta ayer), 30 días.
+  await part('comisión', async () => {
+    const start = dayStart(now) - 30 * DAY_MS;
+    const list = await get('/affiliate-api/v2/commission/stats/symbol/list', { ...owner, tradeType: '10', startTime: start, endTime: now, start: 0, pageSize: 100 });
+    const perDay = {};
+    for (const r of Array.isArray(list) ? list : []) {
+      let usdt = num(r.usdtAmount);
+      if (!usdt && STABLE.test(String(r.coinSymbol || ''))) usdt = num(r.amount);
+      const dia = exchangeDay(num(r.statsDate));
+      perDay[dia] = (perDay[dia] || 0) + usdt;
+    }
+    for (const [dia, v] of Object.entries(perDay)) if (series[dia]) series[dia].comision = money(v);
+    const sumFrom = (d) => money(Object.entries(perDay).filter(([dia]) => dia >= exchangeDay(dayStart(now) - d * DAY_MS)).reduce((s, [, v]) => s + v, 0));
+    out.comision = { ayer: money(perDay[exchangeDay(dayStart(now) - DAY_MS)] || 0), d7: sumFrom(7), d30: sumFrom(30) };
+  });
+
+  // Comisión aún sin pagar (futuros).
+  await part('pendiente', async () => {
+    let total = 0;
+    for (let p = 0; p < 5; p++) {
+      const page = await get('/affiliate-api/v2/commission/unsettled', { tradeType: '1', start: p * 100, pageSize: 100 });
+      const list = Array.isArray(page) ? page : [];
+      for (const r of list) if (STABLE.test(String(r.coin || 'usdt'))) total += num(r.returnCommission);
+      if (list.length < 100) break;
+    }
+    out.pendiente = money(total);
+  });
+
+  out.dias = Object.values(series).map((d) => ({ ...d, vol: money(Math.max(0, d.vol)), fee: money(Math.max(0, d.fee)), tuVol: money(d.tuVol) }));
+  return out;
+}
+
+async function bingxPart({ env, fetchImpl, now, sleep, clock, deadline }) {
+  if (!hasBingx(env)) return { configurado: false };
+  const out = { configurado: true, errores: [] };
+  try {
+    const opts = bingxConfig(env);
+    const vol = Object.fromEntries(lastDays(now).map((d) => [d, 0]));
+    const active = new Set();
+    for (let page = 1; page <= 10; page++) {
+      if (clock() > deadline) throw new Error('sin tiempo');
+      await sleep(PACE_MS);
+      const data = await bingxGet('/openApi/agent/v1/reward/commissionDataList', { startTime: dayStart(now) - (EX_DAYS - 1) * DAY_MS, endTime: now, pageIndex: page, pageSize: 100 }, { ...opts, fetchImpl, now: clock() });
+      const list = Array.isArray(data?.list) ? data.list : [];
+      for (const r of list) {
+        const dia = exchangeDay(num(r.commissionTime));
+        const v = num(r.swapTradingVolume);
+        if (dia in vol) vol[dia] += v;
+        if (v > 0 && r.uid != null) active.add(String(r.uid));
+      }
+      if (list.length < 100) break;
+    }
+    out.dias = Object.entries(vol).map(([dia, v]) => ({ dia, vol: money(v) }));
+    out.operan = active.size;
+  } catch (err) {
+    out.errores.push(`volumen: ${errText(err)}`);
+  }
+  return out;
+}
