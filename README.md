@@ -62,7 +62,7 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 **EMA 200** (`/socios/ema/`, `initEma` en `main.js`, solo con depósito). Velas de OKX (`vpFetch`, ~1.200 al cargar para que la EMA coincida con la de TradingView; después solo las últimas, cada 30 s) y la EMA de 200 cierres en dorado (`emaOf`: arranca con la media simple, como TradingView). Al lado: tendencia (precio por encima o por debajo), distancia, pendiente de las últimas 10 velas y último cruce. Las 36 monedas, de 1m a 1D, con pantalla completa.
 
-**Torneo, ranking, reto «7 días» y premio por operar del mes**: quitados del todo (diciembre de 2026), en la web, el servidor y la administración. `/socios/torneos/`, `/socios/ranking/` y `/socios/premios/` llevan al Inicio. Los datos viejos siguen en el store de Blobs `socios-torneo`, sin uso.
+**Torneo, ranking, reto «7 días» y premio por operar del mes**: quitados del todo (diciembre de 2026), en la web, el servidor y la administración. `/socios/torneos/`, `/socios/ranking/` y `/socios/premios/` llevan al Inicio. Sus datos (store de Blobs `socios-torneo`) se borraron el 24-12-2026.
 
 **Logros**: retirados. La página `/socios/logros/` lleva al Inicio de socios y no sale en el menú; `src/logros.js` y `GET /api/logros` siguen en el servidor, sin uso, con los logros ya guardados.
 
