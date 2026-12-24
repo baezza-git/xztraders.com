@@ -164,3 +164,6 @@ Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depó
 - `exchange = 'meta'`: un resumen de cada pasada (y sus errores).
 
 Los socios van anónimos (`u`, huella del UID con `SESSION_SECRET`). Solo lee. Se para sola el 28-12-2026 (`FRESCURA_HASTA` en `src/frescura.js`). Después: borrar `src/frescura.js`, `test/frescura.test.js`, los dos `netlify/functions/frescura-*.mjs` y la tabla (`drop table public.frescura;`).
+
+- **Registro guiado** (`/empezar/`, `initSignup` en main.js): todos los «Entrar gratis» de la portada llevan aquí. Pasos: lo que consigue → exchange (abre el enlace de XZ TRADERS en otra pestaña) → UID → email y contraseña (`POST /api/registro`) → «Revisa tu email». Guarda en el navegador (`xz_alta`, 7 días) el paso, el exchange, el UID y el email, nunca la contraseña. `?ex=lbank|bingx` elige el exchange.
+- **Consultar UID** (administración, `GET /api/admin/uid?uid=&desde=AAAA-MM-DD` con la clave de admin, `src/consulta.js`): para cualquier invitado de LBANK, aunque no esté en la web. Futuros día a día desde la fecha (90 días como mucho): volumen y comisión (`/trade/user`), lo pagado de verdad (`payFee` de `/future/tradeTotalNew`), la diferencia y el 10 % de la comisión. No guarda nada.
