@@ -81,8 +81,25 @@
     renderPayments();
     renderSelect();
     loadCashback();
+    showTab(location.hash.slice(1), false);
     return true;
   }
+
+  // ---------- Menú a la izquierda: una sección cada vez ----------
+
+  const panes = () => [...document.querySelectorAll('.adm-panes > section.dash-sec[id]')];
+  function showTab(id, scroll = true) {
+    const all = panes();
+    const pane = all.find((p) => p.id === id) || all[0];
+    all.forEach((p) => (p.hidden = p !== pane));
+    document.querySelectorAll('[data-adm-tab]').forEach((a) => {
+      if (a.getAttribute('href') === `#${pane.id}`) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    if (scroll) document.querySelector('.adm-layout')?.scrollIntoView({ block: 'start' });
+  }
+  // Los enlaces internos (#pagos-volumen…) también cambian de sección.
+  window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
   function showLogin(message) {
     $('[data-adm-login]').hidden = false;
@@ -700,6 +717,9 @@
     const pending = cbList.filter((s) => s.estado === 'pendiente').length;
     const chip = $('[data-adm-cb-chip]');
     chip.textContent = pending ? `${pending} por aprobar` : 'Nada por aprobar';
+    const badge = $('[data-adm-side-cb]');
+    badge.hidden = !pending;
+    badge.textContent = String(pending);
     chip.className = `chip${pending ? ' chip--error' : ' chip--ok'}`;
     // Pendientes: las más antiguas primero.
     const list = cbList.filter((s) => !filter || s.estado === filter).sort((a, b) => (filter === 'pendiente' ? a.solicitado - b.solicitado : b.solicitado - a.solicitado));
@@ -797,70 +817,44 @@
       return;
     }
     msg.hidden = true;
-    const box = uidResult(json);
-    out.replaceChildren(box);
-    if (json.invited) {
-      button.disabled = true;
-      await probeMoves(box, uid, uidForm.elements.desde.value);
-      button.disabled = false;
-    }
+    out.replaceChildren(uidResult(json));
   });
 
-  // Movimientos de su cuenta (/money/detail/list): LBANK pide el tipo y solo
-  // conocemos IN_DEPOSIT, así que se prueban los más probables de 3 en 3
-  // (src/consulta.js, MOVE_TYPES). Columnas: las que traiga LBANK.
-  const MOVE_TYPES = ['IN_DEPOSIT', 'IN_REBATE', 'IN_COMMISSION', 'IN_FEE_REBATE', 'IN_REWARD', 'IN_BONUS', 'IN_ACTIVITY', 'IN_AIRDROP', 'IN_TRANSFER', 'IN_INTERNAL_TRANSFER', 'IN_OTHER', 'IN_SYSTEM', 'IN_RETURN', 'IN_RED_PACKET', 'OUT_WITHDRAW', 'OUT_TRANSFER'];
-  function movesTable(list) {
-    const keys = [...new Set(list.flatMap((x) => Object.keys(x)))];
-    const cell = (k, v) => (v === undefined ? '' : typeof v === 'number' && v > 1e12 && v < 3e12 && /time|date|at$/i.test(k) ? when(v) : String(v));
-    const table = el('table', 'adm-uid__days adm-uid__moves-t');
-    const head = el('tr');
-    keys.forEach((k) => head.append(el('th', '', k)));
-    const thead = el('thead');
-    thead.append(head);
-    const tbody = el('tbody');
-    list.forEach((x) => {
-      const row = el('tr');
-      keys.forEach((k) => row.append(el('td', '', cell(k, x[k]))));
-      tbody.append(row);
-    });
-    table.append(thead, tbody);
-    const scroll = el('div', 'adm-uid__scroll');
-    scroll.append(table);
-    return scroll;
+  // Tablas anchas: en el móvil se deslizan de lado en vez de ensanchar la página.
+  function scrollable(table) {
+    const w = el('div', 'adm-uid__scroll');
+    w.append(table);
+    return w;
   }
-  async function probeMoves(box, uid, desde) {
+
+  // Depósitos de su cuenta (lo único de sus movimientos que da LBANK).
+  function depositsBlock(list) {
     const wrap = el('div', 'adm-uid__moves');
-    const status = el('p', 'adm-uid__raw', 'Probando tipos de movimiento con LBANK…');
-    const list = el('div', 'adm-uid__types');
-    wrap.append(el('h3', 'adm-uid__h', 'Movimientos de su cuenta (lo que entra y sale)'), status, list);
-    // Encima de la tabla de días, para verlo sin bajar.
-    const days = box.querySelector(':scope > .adm-uid__days');
-    if (days) days.before(wrap);
-    else box.append(wrap);
-    let found = 0;
-    for (let i = 0; i < MOVE_TYPES.length; i += 3) {
-      const tipos = MOVE_TYPES.slice(i, i + 3);
-      status.textContent = `Probando tipos con LBANK… ${i} de ${MOVE_TYPES.length}`;
-      const q = new URLSearchParams({ uid, desde, tipos: tipos.join(',') });
-      const json = await fetch(`${UID_API}?${q}`, { headers: { 'X-Admin-Key': store.get() } })
-        .then((r) => r.json())
-        .catch(() => ({}));
-      if (!json.ok) {
-        tipos.forEach((t) => list.append(el('p', 'adm-uid__type is-off', `${t}: sin respuesta (${UID_ERRORS[json.code] || json.code || 'error'})`)));
-        continue;
-      }
-      for (const t of json.tipos) {
-        if (!t.ok) {
-          list.append(el('p', 'adm-uid__type is-off', `${t.tipo}: no vale (${t.error})`));
-          continue;
-        }
-        found += t.list.length;
-        list.append(el('p', `adm-uid__type${t.list.length ? ' is-on' : ''}`, `${t.tipo}: ✓ vale · ${t.list.length} movimiento(s)`));
-        if (t.list.length) list.append(movesTable(t.list));
-      }
+    wrap.append(el('h3', 'adm-uid__h', 'Depósitos'));
+    if (!list) {
+      wrap.append(el('p', 'adm-uid__raw', 'LBANK no ha respondido con los depósitos. Prueba otra vez en un minuto.'));
+      return wrap;
     }
-    status.textContent = `Probados ${MOVE_TYPES.length} tipos. ${found ? `${found} movimiento(s) en total.` : 'Ningún movimiento.'}`;
+    if (!list.length) {
+      wrap.append(el('p', 'adm-uid__raw', 'Ningún depósito en esas fechas.'));
+      return wrap;
+    }
+    const done = list.filter((d) => /complet/i.test(d.status));
+    const byAsset = {};
+    done.forEach((d) => (byAsset[d.asset] = (byAsset[d.asset] || 0) + d.amount));
+    const table = el('table', 'adm-uid__days adm-uid__deps');
+    const tr = (cells, tag = 'td') => {
+      const row = el('tr');
+      cells.forEach((c) => row.append(el(tag, '', c)));
+      return row;
+    };
+    const thead = el('thead');
+    thead.append(tr(['Fecha', 'Cantidad', 'Tipo', 'Estado'], 'th'));
+    const tbody = el('tbody');
+    list.forEach((d) => tbody.append(tr([d.time ? when(d.time) : '—', `${nf4.format(d.amount)} ${d.asset}`, d.kind || '—', d.status || '—'])));
+    table.append(thead, tbody);
+    wrap.append(scrollable(table), el('p', 'adm-uid__raw', `Total depositado (completados): ${Object.entries(byAsset).map(([a, n]) => `${nf4.format(n)} ${a}`).join(' · ') || '0'}`));
+    return wrap;
   }
 
   function uidResult(r) {
@@ -888,6 +882,8 @@
     // Lo que trae LBANK tal cual, por si el descuento viene en otro campo.
     const extra = Object.entries(r.lbank || {});
     if (extra.length) box.append(el('p', 'adm-uid__raw', `LBANK (resumen tal cual): ${extra.map(([k, v]) => `${k} ${nf4.format(v)}`).join(' · ')}`));
+    box.append(depositsBlock(r.deposits));
+    box.append(el('h3', 'adm-uid__h', 'Futuros día a día'));
     if (!r.days.length) {
       box.append(el('p', 'adm-uid__raw', 'Sin operaciones de futuros en esas fechas.'));
       return box;
@@ -903,7 +899,7 @@
     const tbody = el('tbody');
     r.days.forEach((d) => tbody.append(tr([day(Date.parse(`${d.date}T12:00:00+08:00`)), usdt(d.volume), usdt4(d.fee), usdt4(d.fee * 0.1)])));
     table.append(thead, tbody);
-    box.append(table);
+    box.append(scrollable(table));
     return box;
   }
 

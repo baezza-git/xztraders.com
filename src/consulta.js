@@ -15,50 +15,27 @@ const FUTURES_TOTAL_PATH = '/affiliate-api/v2/future/tradeTotalNew';
 const MONEY_DETAIL_PATH = '/affiliate-api/v2/money/detail/list';
 const MOVES_MAX = 100;
 
-// Movimientos de dinero de su cuenta (/money/detail/list). LBANK pide el
-// tipo (subInOutType) y solo está documentado IN_DEPOSIT: la administración
-// prueba estos, de MOVES_BATCH en MOVES_BATCH, para ver si los reembolsos
-// salen por algún lado. Solo campos sencillos (texto corto o número).
-export const MOVE_TYPES = ['IN_DEPOSIT', 'IN_REBATE', 'IN_COMMISSION', 'IN_FEE_REBATE', 'IN_REWARD', 'IN_BONUS', 'IN_ACTIVITY', 'IN_AIRDROP', 'IN_TRANSFER', 'IN_INTERNAL_TRANSFER', 'IN_OTHER', 'IN_SYSTEM', 'IN_RETURN', 'IN_RED_PACKET', 'OUT_WITHDRAW', 'OUT_TRANSFER'];
-export const MOVES_BATCH = 3;
-const MOVES_GAP_MS = 2_200; // LBANK: 5 llamadas cada 10 s
-function plainRecord(r) {
-  return Object.fromEntries(
-    Object.entries(r && typeof r === 'object' ? r : {})
-      .filter(([, v]) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 80) || typeof v === 'boolean')
-      .slice(0, 20)
-  );
-}
-
-/**
- * Prueba hasta MOVES_BATCH tipos: { ok: true, tipos: [{ tipo, ok, list }
- * o { tipo, ok: false, error }] } o { ok: false, code }.
- */
-export async function lookupMoves({ uid: raw, desde, tipos, now, config, fetchImpl = fetch, sleep = (t) => new Promise((r) => setTimeout(r, t)) }) {
-  const id = parseUid(raw);
-  if (!id) return { ok: false, code: 'invalid_uid' };
-  const from = lookupFrom(desde, now);
-  if (from === null) return { ok: false, code: 'bad_date' };
-  const list = String(tipos || '')
-    .split(',')
-    .map((t) => t.trim().toUpperCase())
-    .filter((t) => /^[A-Z][A-Z_]{1,39}$/.test(t))
-    .slice(0, MOVES_BATCH);
-  if (!list.length) return { ok: false, code: 'bad_type' };
-  const options = { apiKey: config.apiKey, secretKey: config.secretKey, baseUrl: config.baseUrl, fetchImpl };
-  const out = [];
-  for (const [i, tipo] of list.entries()) {
-    if (i) await sleep(MOVES_GAP_MS);
-    try {
-      const data = await lbankGet(MONEY_DETAIL_PATH, { ...id, userType: 'SELF', subInOutType: tipo, startTime: from, endTime: now, start: 0, pageSize: MOVES_MAX }, options);
-      const rows = Array.isArray(data) ? data : Array.isArray(data?.resultList) ? data.resultList : Array.isArray(data?.list) ? data.list : [];
-      out.push({ tipo, ok: true, list: rows.slice(0, MOVES_MAX).map(plainRecord) });
-    } catch (err) {
-      if (!(err instanceof LBankError)) throw err;
-      out.push({ tipo, ok: false, error: String(err.message).slice(0, 160) });
-    }
+// Depósitos de su cuenta (/money/detail/list con subInOutType IN_DEPOSIT, el
+// único tipo que acepta LBANK: probados reembolso, comisión, bono, etc., y
+// responde «The parameter is invalid»). Los reembolsos no se ven por la API.
+async function deposits(ask, from, now, options) {
+  try {
+    const data = await lbankGet(MONEY_DETAIL_PATH, { ...ask, userType: 'SELF', subInOutType: 'IN_DEPOSIT', startTime: from, endTime: now, start: 0, pageSize: MOVES_MAX }, options);
+    const rows = Array.isArray(data) ? data : Array.isArray(data?.resultList) ? data.resultList : [];
+    return rows
+      .map((d) => ({
+        time: Number(d?.createTime) || Number(d?.updateTime) || null,
+        amount: round(d?.assetNum, 4),
+        asset: String(d?.assetCode || 'USDT').slice(0, 12),
+        kind: String(d?.subInOutType || '').slice(0, 40),
+        status: String(d?.status || '').slice(0, 30),
+      }))
+      .sort((a, b) => (b.time || 0) - (a.time || 0));
+  } catch (err) {
+    if (!(err instanceof LBankError)) throw err;
+    console.warn(`Depósitos sin consultar: ${err.message}`);
+    return null;
   }
-  return { ok: true, tipos: out };
 }
 
 export const LOOKUP_MAX_DAYS = 90; // lo que LBANK deja pedir de una vez
@@ -79,7 +56,8 @@ const dateOf = (t) => new Date(t + LBANK_OFFSET_MS).toISOString().slice(0, 10);
 
 /**
  * { ok: true, uid, invited, direct, desde, days: [{ date, volume, fee }],
- *   total: { volume, fee, paid, discount, share }, lbank: { …campos numéricos } }
+ *   total: { volume, fee, paid, discount, share }, lbank: { …campos numéricos },
+ *   deposits: [{ time, amount, asset, kind, status }] o null si LBANK falló }
  * o { ok: false, code: 'invalid_uid' | 'bad_date' }. Los errores de LBANK se lanzan.
  */
 export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetch }) {
@@ -93,7 +71,7 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
   const invited = info?.inviteResult === true;
   const uid = info?.openId || id.openId || id.numOpenId;
   const base = { ok: true, uid, invited, direct: info?.directInvitation === true, desde: dateOf(from) };
-  if (!invited) return { ...base, days: [], total: null, lbank: {} };
+  if (!invited) return { ...base, days: [], total: null, lbank: {}, deposits: [] };
   const ask = info.openId ? { openId: info.openId } : id;
   const list = await lbankGet(TRADE_PATH, { ...ask, tradeType: '1', startTime: from, endTime: now }, options);
   const days = (Array.isArray(list) ? list : [])
@@ -104,6 +82,7 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
   const sum = await lbankGet(FUTURES_TOTAL_PATH, { ...ask, userType: 'SELF', startTime: from, endTime: now }, options);
   // Todo lo numérico que devuelve LBANK, por si trae el descuento aparte.
   const lbank = Object.fromEntries(Object.entries(sum && typeof sum === 'object' ? sum : {}).filter(([, v]) => v !== '' && v !== null && Number.isFinite(Number(v))).map(([k, v]) => [k, Number(v)]));
+  const deps = await deposits(ask, from, now, options);
   const dayFee = days.reduce((a, d) => a + d.fee, 0);
   const fee = Number.isFinite(lbank.fee) ? lbank.fee : dayFee;
   const paid = Number.isFinite(lbank.payFee) ? lbank.payFee : null;
@@ -118,5 +97,6 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
       share: round(fee * LOOKUP_SHARE, 4),
     },
     lbank,
+    deposits: deps,
   };
 }

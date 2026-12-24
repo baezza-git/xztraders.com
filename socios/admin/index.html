@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224j" />
-    <script src="/assets/js/admin.js?v=20261224j" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224k" />
+    <script src="/assets/js/admin.js?v=20261224k" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -42,20 +42,23 @@
       </section>
 
       <div data-adm-content hidden>
-        <!-- Secciones: arriba lo que falta por pagar; luego un apartado por tipo de pago -->
-        <nav class="adm-nav" aria-label="Secciones de la administración">
-          <div class="container">
-            <a href="#cashback">Cashback</a>
-            <a href="#uid">Consultar UID</a>
-            <a href="#pendiente">Pendiente</a>
-            <a href="#pagos-volumen">Volumen</a>
-            <a href="#pagos-torneo">Torneo</a>
-            <a href="#pagos-racha">Racha 7 días</a>
-            <a href="#estado">Estado</a>
-            <a href="#imagenes">Imágenes</a>
-          </div>
-        </nav>
-
+        <!-- Menú a la izquierda: se ve una sección cada vez (admin.js, showTab; la elegida va en la dirección, #cashback…) -->
+        <div class="adm-layout">
+          <nav class="adm-side" aria-label="Secciones de la administración">
+            <p class="adm-side__group">Socios</p>
+            <a href="#cashback" data-adm-tab>Cashback <span class="adm-side__badge" data-adm-side-cb hidden></span></a>
+            <a href="#uid" data-adm-tab>Consultar UID</a>
+            <p class="adm-side__group">Pagos</p>
+            <a href="#pendiente" data-adm-tab>Pendiente de pagar</a>
+            <a href="#pagos-volumen" data-adm-tab>Volumen</a>
+            <a href="#pagos-torneo" data-adm-tab>Torneo</a>
+            <a href="#pagos-racha" data-adm-tab>Racha 7 días</a>
+            <p class="adm-side__group">Sistema</p>
+            <a href="#estado" data-adm-tab>Estado</a>
+            <a href="#imagenes" data-adm-tab>Imágenes para redes</a>
+            <button class="adm-side__out" type="button" data-adm-logout>Salir de la administración</button>
+          </nav>
+          <div class="adm-panes">
         <!-- Solicitudes de cashback (src/solicitudes.js) -->
         <section class="dash-sec" id="cashback">
           <div class="container">
@@ -190,8 +193,7 @@
           </div>
         </section>
 
-        <div class="container">
-          <p class="dash-more"><button class="link adm-logout" type="button" data-adm-logout>Salir de la administración</button></p>
+          </div>
         </div>
       </div>
     </main>

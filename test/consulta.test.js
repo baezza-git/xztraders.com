@@ -27,7 +27,7 @@ const fake = async (url) => {
   else if (u.pathname.endsWith('/tradeTotalNew')) data = { turnover: '30000', fee: '18', payFee: '16.2', remark: 'x' };
   else if (u.pathname.endsWith('/money/detail/list')) {
     if (!['IN_DEPOSIT', 'IN_REBATE'].includes(p.subInOutType)) return Response.json({ result: 'false', error_code: 10001, msg: '无效的参数', ts: 1 });
-    data = p.subInOutType === 'IN_REBATE' ? [{ subInOutType: 'IN_REBATE', assetCode: 'USDT', assetNum: '1.8', status: 'completed', createTime: day(2026, 12, 11), extra: { a: 1 } }] : [];
+    data = p.subInOutType === 'IN_DEPOSIT' && p.startTime < day(2026, 12, 1) ? [{ subInOutType: 'On-chain Deposit', assetCode: 'USDT', assetNum: '154', status: 'Completed', createTime: day(2026, 12, 1) + 3600e3 }] : [];
   }
   return Response.json({ result: 'true', error_code: 0, data, ts: 1 });
 };
@@ -51,6 +51,9 @@ describe('consultar UID (administración)', () => {
     ]);
     assert.deepEqual(r.total, { volume: 30000, fee: 18, paid: 16.2, discount: 1.8, share: 1.8 });
     assert.deepEqual(r.lbank, { turnover: 30000, fee: 18, payFee: 16.2 });
+    // Depósitos: solo IN_DEPOSIT (el único tipo que acepta LBANK).
+    assert.deepEqual(r.deposits, []);
+    assert.equal(calls.find(([n]) => n === 'list')[1].subInOutType, 'IN_DEPOSIT');
     // Desde el inicio del día de LBANK de esa fecha y solo futuros.
     const trade = calls.find(([n]) => n === 'user')[1];
     assert.equal(Number(trade.startTime), day(2026, 12, 10));
@@ -68,17 +71,9 @@ describe('consultar UID (administración)', () => {
     assert.equal((await api('uid=LBA6I92849&desde=2026-12-10', 'otra-clave-larga')).status, 401);
   });
 
-  it('movimientos de su cuenta: prueba los tipos (3 como mucho) y dice cuáles valen', async () => {
-    const r = await api('uid=LBA6I92849&desde=2026-12-10&tipos=in_deposit,IN_REBATE,IN_NOPE,IN_OTHER');
-    assert.equal(r.ok, true);
-    assert.deepEqual(r.tipos, [
-      { tipo: 'IN_DEPOSIT', ok: true, list: [] },
-      { tipo: 'IN_REBATE', ok: true, list: [{ subInOutType: 'IN_REBATE', assetCode: 'USDT', assetNum: '1.8', status: 'completed', createTime: day(2026, 12, 11) }] },
-      { tipo: 'IN_NOPE', ok: false, error: '无效的参数' },
-    ]);
-    assert.equal(calls.length, 3); // solo /money/detail/list, sin user/info
-    assert.equal(Number(calls[0][1].startTime), day(2026, 12, 10));
-    assert.equal((await api('uid=LBA6I92849&desde=2026-12-10&tipos=1;drop')).code, 'bad_type');
+  it('depósitos desde la fecha', async () => {
+    const r = await api('uid=LBA6I92849&desde=2026-11-20');
+    assert.deepEqual(r.deposits, [{ time: day(2026, 12, 1) + 3600e3, amount: 154, asset: 'USDT', kind: 'On-chain Deposit', status: 'Completed' }]);
   });
 
   it('más de 90 días atrás se queda en 90', () => {
