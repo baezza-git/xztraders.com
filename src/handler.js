@@ -11,6 +11,7 @@
      POST /api/cashback      → solicitar el cashback (queda «pendiente»)
      GET  /api/perfil  → alias, email, foto… de la cuenta (src/perfil.js)
      POST /api/perfil  { accion: 'alias' | 'foto' | 'clave', … } → cambia el perfil
+     GET  /api/admin/estadisticas?dia=hoy|ayer → estadísticas en directo (src/informe.js, liveStats)
      POST /api/admin/login { email, password } → sesión de administración (solo la cuenta master)
      GET  /api/admin/cashback → solicitudes de cashback (sesión de administración)
      POST /api/admin/cashback { id, estado } → aprobar, rechazar o volver a pendiente
@@ -37,6 +38,7 @@ import { unsubOk } from './correos.js';
 import { isBot, track, visitPath } from './estadisticas.js';
 import { log } from './log.js';
 import { lookupUid } from './consulta.js';
+import { liveStats } from './informe.js';
 import { PROFILE_BODY_MAX, cleanAlias, parsePhoto, passwordChangedEmail, photoKey, profileOf } from './perfil.js';
 import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
@@ -64,6 +66,7 @@ export function resetState() {
   clearTranslations();
   cycleCache = null;
   whalesCache = null;
+  liveCache.clear();
 }
 
 async function cachedResult(uid, now, store) {
@@ -953,6 +956,25 @@ async function cashbackAdmin(request, env, ctx) {
   });
 }
 
+// GET /api/admin/estadisticas?dia=hoy|ayer (sesión de administración): lo
+// del informe diario, en directo. 20 segundos de caché por día pedido, para
+// que el panel abierto (se actualiza solo) no cargue Supabase.
+const LIVE_CACHE_MS = 20_000;
+const liveCache = new Map(); // when → { at, data }
+
+async function statsAdmin(request, env, ctx) {
+  const denied = await adminGate(request, env, ctx);
+  if (denied) return denied;
+  const when = new URL(request.url).searchParams.get('dia') === 'ayer' ? 'ayer' : 'hoy';
+  const hit = liveCache.get(when);
+  if (hit && ctx.now - hit.at < LIVE_CACHE_MS) return json({ ok: true, estadisticas: hit.data }, 200);
+  return withAccounts(env, ctx, async (c) => {
+    const data = await liveStats({ accounts: c.accounts, stats: ctx.stats, now: c.now, when });
+    liveCache.set(when, { at: c.now, data });
+    return json({ ok: true, estadisticas: data }, 200);
+  });
+}
+
 // GET /api/admin/uid?uid=LBA…&desde=AAAA-MM-DD (con la clave de admin):
 // volumen, comisión, lo pagado y el 10 % de un UID de LBANK (src/consulta.js).
 async function uidAdmin(request, env, ctx) {
@@ -997,7 +1019,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/perfil': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/perfil': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -1025,6 +1047,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
   else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore });
+  else if (path === '/api/admin/estadisticas') response = await statsAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats });
   else if (path === '/api/admin/login') response = await adminLogin(request, env, { now, ip, limitStore, accounts, count });
   else response = me(request, env, { now });
 

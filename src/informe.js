@@ -82,9 +82,16 @@ export function uidState(account, live) {
   return account.mail_stage === 'deposito' ? 'ok' : 'deposito';
 }
 
-// Junta los datos del informe (sin HTML: así se puede probar).
-export function buildReport({ accounts, stats, week = [], now, cashback = [], uidChecks = {} }) {
-  const { day, inDay } = reportDay(now);
+// El día de Madrid de `now` (hoy, hasta ahora): para las estadísticas en directo.
+export function todayRange(now) {
+  const day = madridDay(now);
+  return { day, inDay: (v) => Boolean(v) && madridDay(Date.parse(v)) === day };
+}
+
+// Junta los datos del informe (sin HTML: así se puede probar). `range`: el
+// día que se cuenta (por defecto, ayer; las estadísticas en directo, hoy).
+export function buildReport({ accounts, stats, week = [], now, cashback = [], uidChecks = {}, range = null }) {
+  const { day, inDay } = range || reportDay(now);
   const members = accounts.filter((a) => a.verified && !a.master);
   const s = stats || {};
   const byStage = Object.fromEntries(STAGES.map(([k]) => [k ?? 'null', 0]));
@@ -320,4 +327,68 @@ export async function sendReport({ env, accounts, stats, mailer, check = null, n
   const attachments = report.cashback.total ? [{ filename: `cashback-solicitudes-${madridDay(now)}.xlsx`, content: cashbackWorkbook(cashback).toString('base64') }] : [];
   await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }), attachments });
   return report;
+}
+
+/* ---------- Estadísticas en directo (/socios/admin/#estadisticas, GET /api/admin/estadisticas)
+   Lo mismo que el informe del email, del día que se pida: hoy (hasta ahora)
+   o ayer. Sin comprobar los UID con el exchange (eso lo hace solo el email):
+   el estado del UID sale de la última revisión de la tarea de correos. Las
+   alertas de las tareas automáticas solo tienen sentido con el día cerrado
+   (ayer). */
+export const LIVE_DAYS = 14;
+
+const person = (a) => ({ email: a.email, uid: a.uid, exchange: ex(a), at: a.created_at || null });
+
+export async function liveStats({ accounts, stats, now = Date.now(), when = 'hoy' }) {
+  const range = when === 'ayer' ? reportDay(now) : todayRange(now);
+  const days = [];
+  for (let i = 0; i < LIVE_DAYS; i++) days.push(madridDay(Date.parse(`${range.day}T12:00:00Z`) - i * DAY));
+  const [series, all, cashback] = await Promise.all([
+    Promise.all(days.map((d) => (stats ? stats.day(d).catch(() => ({})) : {}))),
+    accounts.all(),
+    accounts.cashbackList ? accounts.cashbackList().catch(() => []) : [],
+  ]);
+  const r = buildReport({ accounts: all, stats: series[0], week: series.slice(0, 7), now, cashback, range });
+  const members = all.filter((a) => a.verified && !a.master);
+  // Socios nuevos en los últimos 7 y 30 días (cuenta confirmada).
+  const since = (n) => members.filter((a) => a.created_at && now - Date.parse(a.created_at) <= n * DAY).length;
+  return {
+    dia: r.day,
+    cuando: when === 'ayer' ? 'ayer' : 'hoy',
+    actualizado: now,
+    alertas: when === 'ayer' ? r.alerts : [],
+    totales: {
+      socios: r.members,
+      sinConfirmar: r.unverified,
+      depositados: r.deposited,
+      operaron: r.traded,
+      bajasEmail: r.optout,
+      nuevos7: since(7),
+      nuevos30: since(30),
+      fases: STAGES.map(([k, name]) => [name, r.byStage[k ?? 'null'] || 0]),
+      exchanges: Object.entries(r.byExchange).sort((a, b) => b[1] - a[1]),
+    },
+    periodo: {
+      registros: r.counts.registros,
+      confirmados: r.verifiedToday,
+      entradas: r.counts.entradas,
+      conEntrada: r.logins,
+      depositosNuevos: r.newDeposits.length,
+      primerasOperaciones: r.firstTrades.length,
+      cambiosFase: r.changes.length,
+      bajas: r.bajas,
+      solicitudesCashback: r.cashback.ayer,
+    },
+    visitas: { paginas: r.visits.paginas, entradas: r.visits.entradas, publicas: r.visits.publicas, socios: r.visits.socios, top: r.visits.top },
+    embudo: r.funnel,
+    emails: { total: r.emails.total, verificacion: r.emails.verificacion, reset: r.emails.reset, auto: r.emails.auto.map(([k, n]) => [EMAIL_NAME[k] || k, n]) },
+    cashback: { total: r.cashback.total, pendientes: r.cashback.pendientes, aprobados: r.cashback.aprobados, rechazados: r.cashback.rechazados },
+    registrados: r.registered.map((a) => ({ ...person(a), confirmado: Boolean(a.verified), uidEstado: UID_STATE[a.uidState] || a.uidState })),
+    depositos: r.newDeposits.map(person),
+    primeras: r.firstTrades.map(person),
+    // De más antiguo a más nuevo, para el gráfico.
+    serie: days
+      .map((d, i) => ({ dia: d, paginas: series[i]['visitas:paginas'] || 0, entradas: series[i]['visitas:entradas'] || 0, registros: series[i].registros || 0, confirmados: series[i].verificaciones || 0 }))
+      .reverse(),
+  };
 }

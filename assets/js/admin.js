@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Administración (/socios/admin/): solicitudes de cashback (aprobar o
-   rechazar) y Consultar UID (volumen, comisión y depósitos). Se entra con el email y la contraseña de la cuenta master
+   Administración (/socios/admin/): estadísticas en directo, solicitudes de
+   cashback (aprobar o rechazar) y Consultar UID (volumen, comisión y depósitos). Se entra con el email y la contraseña de la cuenta master
    (POST /api/admin/login); la sesión (8 horas) se guarda solo en esta pestaña.
    ========================================================================== */
 
@@ -57,6 +57,7 @@
     $('[data-adm-content]').hidden = false;
     showCashback(json);
     showTab(location.hash.slice(1), false);
+    loadStats();
     return true;
   }
 
@@ -72,6 +73,7 @@
       else a.removeAttribute('aria-current');
     });
     if (scroll) document.querySelector('.adm-layout')?.scrollIntoView({ block: 'start' });
+    if (pane.id === 'estadisticas' && $('[data-adm-content]') && !$('[data-adm-content]').hidden) loadStats();
   }
   // Los enlaces internos (#pagos-volumen…) también cambian de sección.
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -313,6 +315,178 @@
     box.append(scrollable(table));
     return box;
   }
+
+  // ---------- Estadísticas en directo (GET /api/admin/estadisticas) ----------
+
+  const ST_API = `${BASE}/estadisticas`;
+  const ST_EVERY_MS = 30_000;
+  const nf = new Intl.NumberFormat('es-ES');
+  const hour = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Madrid' });
+  const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  let stDay = 'hoy';
+  let stTimer = 0;
+  let stBusy = false;
+
+  const statsVisible = () => !$('[data-adm-content]').hidden && !$('#estadisticas').hidden && document.visibilityState === 'visible';
+
+  async function loadStats() {
+    clearTimeout(stTimer);
+    if (!statsVisible() || stBusy) return;
+    stBusy = true;
+    const chip = $('[data-adm-st-chip]');
+    chip.classList.add('is-loading');
+    const json = await fetch(`${ST_API}?dia=${stDay}`, { headers: { Authorization: `Bearer ${store.get()}` } })
+      .then((res) => res.json())
+      .catch(() => ({ code: 'unavailable' }));
+    stBusy = false;
+    chip.classList.remove('is-loading');
+    if (expired(json)) return;
+    const msg = $('[data-adm-st-msg]');
+    if (!json.ok) {
+      msg.hidden = false;
+      msg.textContent = `${ERRORS[json.code] || 'No se han podido cargar las estadísticas.'} Se reintenta solo.`;
+    } else {
+      msg.hidden = true;
+      renderStats(json.estadisticas);
+    }
+    stTimer = setTimeout(loadStats, ST_EVERY_MS);
+  }
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && loadStats());
+
+  const card = (title, ...children) => {
+    const box = el('section', 'adm-st__card');
+    box.append(el('h3', 'adm-st__h', title), ...children);
+    return box;
+  };
+  const kpis = (items) => {
+    const grid = el('div', 'adm-st__kpis');
+    for (const [label, value, note, tone] of items) {
+      const k = el('div', `adm-st__kpi${tone ? ` is-${tone}` : ''}`);
+      k.append(el('span', 'adm-st__label', label), el('strong', 'adm-st__value', nf.format(value || 0)));
+      if (note) k.append(el('small', 'adm-st__note', note));
+      grid.append(k);
+    }
+    return grid;
+  };
+  // Lista con barras: [nombre, número]. La barra, con una variable CSS (CSSOM: la CSP no deja style="").
+  const bars = (rows, empty = 'Nada todavía.') => {
+    if (!rows.length || rows.every(([, n]) => !n)) return el('p', 'adm-st__empty', empty);
+    const max = Math.max(...rows.map(([, n]) => n), 1);
+    const list = el('ul', 'adm-st__bars');
+    for (const [name, n] of rows) {
+      const li = el('li');
+      const bar = el('span', 'adm-st__bar');
+      bar.style.setProperty('--w', `${Math.max(2, (n / max) * 100)}%`);
+      li.append(el('span', 'adm-st__name', name), el('span', 'adm-st__num', nf.format(n)), bar);
+      list.append(li);
+    }
+    return list;
+  };
+  const table = (head, rows) => {
+    const t = el('table', 'adm-uid__days adm-st__table');
+    const thead = el('thead');
+    const hr = el('tr');
+    head.forEach((h) => hr.append(el('th', '', h)));
+    thead.append(hr);
+    const tbody = el('tbody');
+    for (const row of rows) {
+      const tr = el('tr');
+      row.forEach((c) => tr.append(el('td', '', c)));
+      tbody.append(tr);
+    }
+    t.append(thead, tbody);
+    return scrollable(t);
+  };
+
+  // Gráfico de 14 días: barras de páginas vistas y, encima, los registros.
+  function chart(serie) {
+    const box = el('div', 'adm-st__chart');
+    const max = Math.max(...serie.map((d) => d.paginas), 1);
+    for (const d of serie) {
+      const col = el('div', 'adm-st__col');
+      col.title = `${shortDay(d.dia)}: ${nf.format(d.paginas)} páginas vistas · ${nf.format(d.entradas)} visitas nuevas · ${nf.format(d.registros)} registros`;
+      const bar = el('span', 'adm-st__colbar');
+      bar.style.setProperty('--h', `${Math.max(2, (d.paginas / max) * 100)}%`);
+      if (d.registros) bar.append(el('b', 'adm-st__reg', `+${d.registros}`));
+      col.append(el('small', 'adm-st__colnum', nf.format(d.paginas)), bar, el('span', 'adm-st__coldate', shortDay(d.dia).replace('.', '')));
+      box.append(col);
+    }
+    const legend = el('p', 'adm-st__legend', 'Barras: páginas vistas cada día. +N: registros de ese día.');
+    const wrap = el('div');
+    wrap.append(box, legend);
+    return wrap;
+  }
+
+  function renderStats(e) {
+    const label = e.cuando === 'hoy' ? 'Hoy' : 'Ayer';
+    const chip = $('[data-adm-st-chip]');
+    chip.textContent = e.cuando === 'hoy' ? `En directo · ${hour(e.actualizado)}` : `Ayer · ${shortDay(e.dia)}`;
+    const t = e.totales;
+    const p = e.periodo;
+    const out = [];
+    if (e.alertas.length) {
+      const list = el('ul', 'adm-st__alerts');
+      e.alertas.forEach((a) => list.append(el('li', '', a)));
+      out.push(list);
+    }
+    out.push(
+      card('Usuarios', kpis([
+        ['Socios totales', t.socios, 'con el email confirmado'],
+        [`Nuevos ${label.toLowerCase()}`, p.confirmados, `${nf.format(e.registrados.length)} cuentas creadas`, 'up'],
+        ['Nuevos en 7 días', t.nuevos7],
+        ['Nuevos en 30 días', t.nuevos30],
+        ['Con depósito', t.depositados, t.socios ? `${Math.round((t.depositados / t.socios) * 100)} % de los socios` : ''],
+        ['Han operado', t.operaron],
+        ['Sin confirmar el email', t.sinConfirmar, 'registros sin terminar'],
+      ])),
+      card(`${label} en la web`, kpis([
+        ['Páginas vistas', e.visitas.paginas, `${nf.format(e.visitas.publicas)} públicas · ${nf.format(e.visitas.socios)} de socios`],
+        ['Visitas nuevas', e.visitas.entradas, 'llegan de fuera'],
+        ['Entradas a la cuenta', p.entradas, `${nf.format(p.conEntrada)} socios distintos`],
+        ['Depósitos nuevos', p.depositosNuevos, '', p.depositosNuevos ? 'up' : ''],
+        ['Primeras operaciones', p.primerasOperaciones, '', p.primerasOperaciones ? 'up' : ''],
+        ['Solicitudes de cashback', p.solicitudesCashback, `${nf.format(e.cashback.pendientes)} pendientes en total`, e.cashback.pendientes ? 'warn' : ''],
+        ['Emails enviados', e.emails.total],
+        ['Bajas de los emails', p.bajas],
+      ])),
+      card('Últimos 14 días', chart(e.serie)),
+    );
+    const two = el('div', 'adm-st__two');
+    two.append(
+      card('Socios por fase', bars(e.totales.fases)),
+      card('Por exchange', bars(e.totales.exchanges)),
+      card(`Páginas más vistas · ${label.toLowerCase()}`, bars(e.visitas.top, 'Sin visitas todavía.')),
+      card(`Registro guiado (/empezar/) · ${label.toLowerCase()}`, bars(e.embudo, 'Nadie ha empezado todavía.')),
+    );
+    out.push(two);
+    out.push(
+      card(
+        `Registros · ${label.toLowerCase()} (${e.registrados.length})`,
+        e.registrados.length
+          ? table(['Hora', 'Email', 'UID', 'Exchange', 'Email confirmado', 'UID'], e.registrados.map((a) => [a.at ? hour(Date.parse(a.at)).slice(0, 5) : '—', a.email, a.uid, a.exchange, a.confirmado ? 'Sí' : 'No', a.uidEstado]))
+          : el('p', 'adm-st__empty', 'Nadie se ha registrado todavía.'),
+      ),
+    );
+    if (e.depositos.length || e.primeras.length) {
+      const moves = el('div', 'adm-st__two');
+      moves.append(
+        card(`Depósitos nuevos (${e.depositos.length})`, e.depositos.length ? table(['Email', 'UID', 'Exchange'], e.depositos.map((a) => [a.email, a.uid, a.exchange])) : el('p', 'adm-st__empty', 'Ninguno.')),
+        card(`Primeras operaciones (${e.primeras.length})`, e.primeras.length ? table(['Email', 'UID', 'Exchange'], e.primeras.map((a) => [a.email, a.uid, a.exchange])) : el('p', 'adm-st__empty', 'Ninguna.')),
+      );
+      out.push(moves);
+    }
+    if (e.emails.auto.length) out.push(card(`Emails automáticos · ${label.toLowerCase()}`, bars(e.emails.auto)));
+    $('[data-adm-st]').replaceChildren(...out);
+  }
+
+  document.querySelectorAll('[data-adm-st-day]').forEach((b) =>
+    b.addEventListener('click', () => {
+      stDay = b.dataset.admStDay;
+      document.querySelectorAll('[data-adm-st-day]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      loadStats();
+    }),
+  );
+  $('[data-adm-st-reload]').addEventListener('click', loadStats);
 
   // ---------- Arranque ----------
 

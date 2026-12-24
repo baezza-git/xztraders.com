@@ -272,6 +272,8 @@ printf '%s' 'CONTENIDO_EXACTO_ENTRE_LAS_ETIQUETAS' | openssl dgst -sha256 -binar
 
 ## Administración
 
+**Estadísticas en directo** (`/socios/admin/#estadisticas`, la primera sección; `GET /api/admin/estadisticas?dia=hoy|ayer`, `liveStats` en `src/informe.js`): lo mismo que el informe del email, de hoy (hasta ahora) o de ayer. Muestra los usuarios totales y nuevos (hoy, 7 y 30 días), con depósito, las visitas, los registros, las entradas, el embudo de `/empezar/`, los emails, el cashback y un gráfico de 14 días. El panel se actualiza solo cada 30 segundos, pero solo con esa sección abierta y la pestaña a la vista. El servidor guarda 20 segundos lo calculado para no cargar Supabase. Las alertas de las tareas automáticas solo salen con «Ayer», porque necesitan el día cerrado.
+
 `/socios/admin/` (no está en el menú, `noindex`): se entra con el email y la contraseña de la cuenta master (`POST /api/admin/login`, sesión de 8 horas firmada aparte; 5 fallos en 15 min bloquean la IP). Menú a la izquierda con Cashback (solicitudes: aprobar o rechazar) y Consultar UID (volumen, comisión y depósitos de cualquier invitado de LBANK).
 
 ## Navegación instantánea en el área de socios

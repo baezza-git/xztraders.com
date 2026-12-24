@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224q" />
-    <script src="/assets/js/admin.js?v=20261224q" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224r" />
+    <script src="/assets/js/admin.js?v=20261224r" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -20,8 +20,8 @@
         <div class="container">
           <div class="dash-hero__text offers-hero">
             <p class="eyebrow">Administración</p>
-            <h1 class="title title--xl">Cashback y <span class="shine">socios.</span></h1>
-            <p class="lead">Las solicitudes de cashback y la consulta de cualquier UID de LBANK. No compartas esta página.</p>
+            <h1 class="title title--xl">Tu negocio, <span class="shine">al momento.</span></h1>
+            <p class="lead">Las estadísticas en directo, las solicitudes de cashback y la consulta de cualquier UID de LBANK. No compartas esta página.</p>
           </div>
         </div>
       </section>
@@ -47,12 +47,34 @@
         <!-- Menú a la izquierda: se ve una sección cada vez (admin.js, showTab; la elegida va en la dirección, #cashback…) -->
         <div class="adm-layout">
           <nav class="adm-side" aria-label="Secciones de la administración">
+            <p class="adm-side__group">Resumen</p>
+            <a href="#estadisticas" data-adm-tab>Estadísticas <span class="adm-side__live" aria-hidden="true"></span></a>
             <p class="adm-side__group">Socios</p>
             <a href="#cashback" data-adm-tab>Cashback <span class="adm-side__badge" data-adm-side-cb hidden></span></a>
             <a href="#uid" data-adm-tab>Consultar UID</a>
             <button class="adm-side__out" type="button" data-adm-logout>Salir de la administración</button>
           </nav>
           <div class="adm-panes">
+        <!-- Estadísticas en directo: lo del informe diario, de hoy o de ayer (GET /api/admin/estadisticas, src/informe.js liveStats; admin.js, se actualiza solo cada 30 s) -->
+        <section class="dash-sec" id="estadisticas">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Estadísticas</h2>
+              <span class="chip chip--ok adm-st__live" data-adm-st-chip>En directo</span>
+            </div>
+            <p class="dash-sub">Lo mismo que el informe del email, al momento. Se actualiza solo cada 30 segundos. Los días son de España.</p>
+            <div class="adm-actions">
+              <div class="adm-st__seg" role="group" aria-label="Día">
+                <button type="button" data-adm-st-day="hoy" aria-pressed="true">Hoy</button>
+                <button type="button" data-adm-st-day="ayer" aria-pressed="false">Ayer</button>
+              </div>
+              <button class="btn btn--line" type="button" data-adm-st-reload>Actualizar</button>
+            </div>
+            <p class="adm-msg" data-adm-st-msg hidden></p>
+            <div class="adm-st" data-adm-st></div>
+          </div>
+        </section>
+
         <!-- Solicitudes de cashback (src/solicitudes.js) -->
         <section class="dash-sec" id="cashback">
           <div class="container">
