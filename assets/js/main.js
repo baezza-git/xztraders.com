@@ -3295,10 +3295,32 @@ function setCb(selector, n, sign = '') {
   });
 }
 
+// Cashback: «Hoy, en directo». El volumen de futuros del día de LBANK en curso
+// (la API suma las operaciones de hoy, que LBANK da en 1–2 min) y el cashback
+// que genera. Con la página abierta se pide cada 5 min (keepFresh).
+function renderCashbackToday(profile) {
+  const now = Date.now();
+  const start = Math.floor((now + 8 * 3_600_000) / 86_400_000) * 86_400_000 - 8 * 3_600_000;
+  const today = (profile.cashback?.days || []).find((d) => d.date === start);
+  const volume = today?.volume || 0;
+  const cashback = today ? today.cashback : volume * CB_FEE * CB_RATE;
+  setCb('[data-cb-today-vol]', volume);
+  setCb('[data-cb-today-cb]', cashback, cashback > 0 ? `${today?.estimated ? '≈ ' : ''}+` : '');
+  setText('[data-cb-today-label]', CB_SOON ? 'Cashback que generarías hoy' : 'Cashback generado hoy');
+  const at = profile.checkedAt ? `Datos de LBANK de las ${madridClock(profile.checkedAt)} · ` : '';
+  const tail = !volume
+    ? 'Aún no has operado hoy: cada operación de futuros suma.'
+    : CB_SOON
+      ? 'Con el cashback activo, lo cobrarías cada día a las 4:00.'
+      : `Lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}.`;
+  setText('[data-cb-today-note]', `${at}se actualiza cada 10 min. ${tail}`);
+}
+
 // Inicio: la tarjeta del cashback (lo cobrado hoy, lo que se cobra mañana y el mes).
 // Página /cashback/: último pago, próximo, mes, total, día a día y calculadora.
 function renderCashbackPage(profile) {
   renderUid();
+  renderCashbackToday(profile);
   const cb = profile.cashback || {};
   const now = Date.now();
   setCb('[data-cb-last]', cb.last?.cashback || 0);
@@ -3397,11 +3419,14 @@ function initCashbackPage() {
   fetchProfile()
     .then((profile) => {
       if (!profile) return goHome();
-      if (CB_SOON) renderUid();
-      else {
-        renderCashbackPage(profile);
-        keepFresh(profile, renderCashbackPage);
-      }
+      const render = CB_SOON
+        ? (p) => {
+            renderUid();
+            renderCashbackToday(p);
+          }
+        : renderCashbackPage;
+      render(profile);
+      keepFresh(profile, render);
       document.querySelector('[data-dash-loading]').hidden = true;
       document.querySelector('[data-dash-content]').hidden = false;
       document.getElementById('top').setAttribute('aria-busy', 'false');

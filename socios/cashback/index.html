@@ -26,9 +26,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261223s" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224a" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261223s" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261224a" defer blocking="render"></script>
       </head>
 
   <body data-page="cashback">
@@ -139,6 +139,26 @@
               <h1 class="title title--xl">Opera más barato. <span class="shine">Cobra cada día.</span></h1>
               <p class="lead">Muy pronto, cada operación de futuros en LBANK te devolverá cashback. Cada día, sin hacer nada.</p>
             </div>
+          </div>
+        </section>
+
+        <!-- Hoy, en directo (main.js, renderCashbackToday): volumen y cashback del día de LBANK en curso -->
+        <section class="dash-sec dash-sec--tight">
+          <div class="container">
+            <article class="cy-panel cb-today">
+              <p class="cb-today__eyebrow"><span class="live-dot" aria-hidden="true"></span>Hoy, en directo</p>
+              <div class="cb-today__grid">
+                <div>
+                  <p class="kpi__label">Volumen generado hoy</p>
+                  <p class="kpi__value" data-cb-today-vol>—</p>
+                </div>
+                <div>
+                  <p class="kpi__label" data-cb-today-label>Cashback generado hoy</p>
+                  <p class="kpi__value cb-today__cb" data-cb-today-cb>—</p>
+                </div>
+              </div>
+              <p class="kpi__note" data-cb-today-note>Se actualiza cada 10 min.</p>
+            </article>
           </div>
         </section>
 
