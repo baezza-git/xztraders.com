@@ -1,13 +1,11 @@
 /* ==========================================================================
    Cuenta de demostración (UID "PACOMASTER"): nivel máximo con datos de
-   ejemplo, para enseñar la plataforma. No pregunta a LBANK, no sale en el
-   torneo y no recibe los enlaces reales de las ventajas: quien escriba el UID
+   ejemplo, para enseñar la plataforma. No pregunta a LBANK y no recibe los enlaces reales de las ventajas: quien escriba el UID
    no llega al Grupo Privado, al WhatsApp ni a ningún otro enlace privado.
    ========================================================================== */
 
-import { DAY_MS, dayStart, monthStarts, summarize, weekStart } from './history.js';
+import { DAY_MS, dayStart, monthStarts, summarize } from './history.js';
 import { TIERS } from './tiers.js';
-import { retoWeek } from './reto.js';
 import { CASHBACK, cashbackStats } from './cashback.js';
 
 export const DEMO_UID = 'PACOMASTER';
@@ -36,7 +34,6 @@ export function demoStats(now) {
     days[day] = Math.round(base * (0.92 + 0.16 * noise(n + 7)));
   }
   const totals = summarize(days, now);
-  const { estados, hechos } = retoWeek(days, weekStart(now), now);
   // Comisión de ejemplo: la de taker (0,06 %). Como en LBANK, el día en curso
   // no tiene dato y el de ayer sale al publicarse (hacia las 18:00 UTC, 2 h
   // después de cerrarse).
@@ -44,5 +41,5 @@ export function demoStats(now) {
   const published = (d) => d < today0 - DAY_MS || (d === today0 - DAY_MS && now >= today0 + 2 * 3_600_000);
   const volumes = Object.fromEntries(Object.entries(days).filter(([d]) => published(Number(d))));
   const fees = Object.fromEntries(Object.entries(volumes).map(([d, v]) => [d, v * CASHBACK.feeRate]));
-  return { since, deposit: { ok: true, amount: null }, deposited: true, ...totals, complete: true, tierId: TIERS[TIERS.length - 1].id, reto: { semana: weekStart(now), estados, hechos }, cashback: cashbackStats(volumes, fees, now) };
+  return { since, deposit: { ok: true, amount: null }, deposited: true, ...totals, complete: true, tierId: TIERS[TIERS.length - 1].id, cashback: cashbackStats(volumes, fees, now) };
 }

@@ -7,14 +7,11 @@
      POST /api/registro, /api/verificar, /api/reenviar, /api/olvido, /api/restablecer
                        → cuentas de socio con email verificado (src/cuentas.js)
      GET  /api/me      → panel del token (Authorization: Bearer <token>)
-     GET  /api/torneo  → clasificación del torneo semanal, solo con sesión (src/torneo/)
      GET  /api/cashback      → estado de la solicitud de cashback (src/solicitudes.js)
      POST /api/cashback      → solicitar el cashback (queda «pendiente»)
      POST /api/admin/login { email, password } → sesión de administración (solo la cuenta master)
      GET  /api/admin/cashback → solicitudes de cashback (sesión de administración)
      POST /api/admin/cashback { id, estado } → aprobar, rechazar o volver a pendiente
-     GET  /api/admin/torneo  → administración del torneo (sesión de administración)
-     POST /api/admin/torneo  { action: 'update' | 'close', force } → lanza la actualización
    ========================================================================== */
 
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -24,10 +21,7 @@ import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession as readRa
 import { AccountsError, MAIL_GAP_MS, RESET_HOURS, VERIFY_HOURS, accountsEnabled, checkPassword, dummyCheck, hashPassword, newToken, normalizeEmail, passwordProblem, resendMailer, resetEmail, supabaseAccounts, tokenHash, validToken, verifyEmail } from './cuentas.js';
 import { adminFailure, adminLocked, checkEmailLimits, checkLbankBudget, checkLoginLimits, recordFailedUid, resetLimits } from './limits.js';
 import { buildProfile, depositLocked, exchangeOf } from './tiers.js';
-import { KEYS as TORNEO_KEYS, markPaid, readAdmin, readRanking, readTournament } from './torneo/job.js';
 import { achievementContext, evaluateAchievements } from './logros.js';
-import { maskUids } from './torneo/lib.js';
-import { monthStarts } from './history.js';
 import { DEMO_UID, demoStats, isDemoUid } from './demo.js';
 import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heatmap.js';
 import { academiaForMembers } from './academia.js';
@@ -58,14 +52,9 @@ const resultByUid = new Map();
 const HEATMAP_CACHE_MS = 60_000;
 const heatmapCache = new Map(); // 'BTC:24h' → { data, at }
 
-// Clasificación del torneo en memoria unos minutos (se actualiza una vez al día).
-const TOURNAMENT_CACHE_MS = 2 * 60_000;
-let tournamentCache = null; // { data, at }
-
 export function resetState() {
   resultByUid.clear();
   resetLimits();
-  tournamentCache = null;
   heatmapCache.clear();
   scalpingCache.clear();
   intradiaCache.clear();
@@ -74,8 +63,6 @@ export function resetState() {
   cycleCache = null;
   fngCache = null;
   whalesCache = null;
-  rankingCache = null;
-  bestPlaceCache = null;
 }
 
 async function cachedResult(uid, now, store) {
@@ -715,96 +702,12 @@ async function fearGreed(request, env, { now, fetchImpl }) {
   return json({ ok: true, miedo: fngCache.data }, 200);
 }
 
-// Ranking del mes (pestaña Ranking): todos los traders de la comunidad por
-// volumen de futuros del mes. Lo guarda una vez al día la tarea del torneo
-// (src/torneo/job.js); el volumen del socio que mira, el de su sesión, que es
-// más reciente. UID ocultos salvo el suyo, que no se envía.
-const RANKING_CACHE_MS = 2 * 60_000;
-let rankingCache = null; // { data, at }
-
-export function buildRanking(data, { uid, volume = 0, now }) {
-  const others = data.traders.filter((t) => t.uid !== uid);
-  const mine = data.traders.find((t) => t.uid === uid)?.volumen ?? 0;
-  const vol = Math.max(mine, Math.round(volume || 0));
-  const list = [...others];
-  if (vol > 0) list.push({ uid, volumen: vol, yo: true });
-  list.sort((a, b) => b.volumen - a.volumen || (a.yo ? -1 : b.yo ? 1 : 0));
-  const masked = maskUids(list.map((t) => t.uid));
-  const rows = list.map((t, i) => ({ puesto: i + 1, uid: t.yo ? null : masked[i], volumen: t.volumen, ...(t.yo && { yo: true }) }));
-  const index = rows.findIndex((r) => r.yo);
-  const puesto = index >= 0 ? index + 1 : null;
-  const above = index > 0 ? rows[index - 1] : null;
-  const firstNonZero = rows.at(-1);
-  const d = new Date(data.desde + 8 * 3_600_000);
-  return {
-    mes: data.mes,
-    actualizado: data.actualizado,
-    cierre: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000,
-    total: rows.length,
-    miembros: Math.max(data.miembros || 0, rows.length),
-    volumenTotal: rows.reduce((s, r) => s + r.volumen, 0),
-    yo: {
-      puesto,
-      volumen: vol,
-      top: puesto ? Math.max(1, Math.ceil((puesto / rows.length) * 100)) : null,
-      // Para subir un puesto (o, sin volumen, para entrar en el ranking).
-      siguiente: above ? { puesto: above.puesto, falta: above.volumen - vol + 1 } : !puesto && firstNonZero ? { puesto: rows.length + 1, falta: 1 } : null,
-    },
-    top: rows.slice(0, 10),
-    cerca: index >= 0 ? rows.slice(Math.max(0, index - 2), index + 3) : [],
-  };
-}
-
-async function ranking(request, env, { now, tournamentStore }) {
-  const session = memberSession(request, env, now);
-  if (!session) return json({ ok: false, code: 'no_session' }, 200);
-  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
-  if (exchangeOf(session.stats) === 'bingx') return json({ ok: false, code: 'lbank_only' }, 200);
-  if (!rankingCache || now - rankingCache.at > RANKING_CACHE_MS) {
-    try {
-      rankingCache = { data: await readRanking(tournamentStore, now), at: now };
-    } catch (err) {
-      console.error(`Ranking: ${err.message}`);
-      if (!rankingCache) return json({ ok: false, code: 'unavailable' }, 503);
-    }
-  }
-  const data = rankingCache.data;
-  if (!data) {
-    const start = monthStarts(now).current;
-    const d = new Date(start + 8 * 3_600_000);
-    return json({ ok: true, ranking: null, cierre: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 8 * 3_600_000 }, 200);
-  }
-  // El volumen de la sesión vale si es de este mismo mes.
-  const live = session.stats?.monthStart === data.desde ? session.stats.month : 0;
-  return json({ ok: true, ranking: buildRanking(data, { uid: session.uid, volume: live, now }) }, 200);
-}
-
 // Logros (src/logros.js): con sesión de socio y depósito. Los conseguidos se
 // guardan (v1/logros/<uid>) con su fecha y número de serie, y v1/logros/_conteo
 // lleva cuántos socios tiene cada uno. La cuenta demo no guarda nada.
 const LOGROS_KEY = (uid) => `v1/logros/${uid}`;
 const LOGROS_COUNT = 'v1/logros/_conteo';
-const BEST_PLACE_MS = 10 * 60_000;
-let bestPlaceCache = null; // { map: uid → mejor puesto en semanas cerradas del torneo, at }
-
-async function bestPlaces(tournamentStore, now) {
-  if (bestPlaceCache && now - bestPlaceCache.at < BEST_PLACE_MS) return bestPlaceCache.map;
-  const map = new Map();
-  if (tournamentStore) {
-    const index = (await tournamentStore.get(TORNEO_KEYS.index)) || [];
-    for (const id of index) {
-      const full = await tournamentStore.get(TORNEO_KEYS.full(id));
-      for (const p of Array.isArray(full) ? full : []) {
-        if (!p?.puesto || !p.uid) continue;
-        map.set(p.uid, Math.min(map.get(p.uid) ?? Infinity, p.puesto));
-      }
-    }
-  }
-  bestPlaceCache = { map, at: now };
-  return map;
-}
-
-async function achievements(request, env, { now, store, achievementStore = store, tournamentStore }) {
+async function achievements(request, env, { now, store, achievementStore = store }) {
   const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
   if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
@@ -819,19 +722,7 @@ async function achievements(request, env, { now, store, achievementStore = store
       const keys = bingx ? ['bingx'] : readConfig(env).tradeTypes;
       for (const k of keys) Object.assign(days, (await store.get(`v1/${k}/${uid}`))?.days || {});
     }
-    let tournamentBest = null;
-    let rankingPos = null;
-    let miembros = null;
-    if (!bingx) {
-      tournamentBest = (await bestPlaces(tournamentStore, now)).get(uid) ?? null;
-      const data = await readRanking(tournamentStore, now);
-      if (data) {
-        const live = stats.monthStart === data.desde ? stats.month : 0;
-        rankingPos = buildRanking(data, { uid, volume: live, now }).yo.puesto;
-        miembros = data.miembros || null;
-      }
-    }
-    const ctx = achievementContext({ days, stats, tournamentBest, rankingPos, now });
+    const ctx = achievementContext({ days, stats, now });
     // Los minteados antes del almacén propio estaban en el del volumen: se copian al leerlos.
     const legacy = async (key) => (store && store !== achievementStore ? store.get(key) : null);
     let saved = (achievementStore && !demo && (await achievementStore.get(LOGROS_KEY(uid)))) || null;
@@ -861,7 +752,7 @@ async function achievements(request, env, { now, store, achievementStore = store
       ...(l.conseguido && { at: saved[l.id]?.at ?? now, serie: saved[l.id]?.serie ?? null }),
       socios: counts[l.id] || (l.conseguido ? 1 : 0),
     }));
-    return json({ ok: true, logros: list, nuevos, miembros, conseguidos: list.filter((l) => l.conseguido).length, total: list.length }, 200);
+    return json({ ok: true, logros: list, nuevos, conseguidos: list.filter((l) => l.conseguido).length, total: list.length }, 200);
   } catch (err) {
     console.error(`Logros: ${err.message}`);
     return json({ ok: false, code: 'unavailable' }, 503);
@@ -885,21 +776,6 @@ async function whales(request, env, { now, fetchImpl }) {
     }
   }
   return json({ ok: true, topTraders: whalesCache.data }, 200);
-}
-
-// Torneo semanal: solo con sesión de socio.
-async function tournament(request, env, { now, tournamentStore }) {
-  const session = memberSession(request, env, now);
-  if (!session) return json({ ok: false, code: 'no_session' }, 200);
-  if (!tournamentCache || now - tournamentCache.at > TOURNAMENT_CACHE_MS) {
-    try {
-      tournamentCache = { data: await readTournament(tournamentStore), at: now };
-    } catch (err) {
-      console.error(`Torneo: ${err.message}`);
-      if (!tournamentCache) return json({ ok: false, code: 'unavailable' }, 503);
-    }
-  }
-  return json({ ok: true, torneo: tournamentCache.data }, 200);
 }
 
 // Administración: se entra con el email y la contraseña de la cuenta master
@@ -945,30 +821,6 @@ function adminLogin(request, env, ctx) {
   });
 }
 
-async function admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob }) {
-  const denied = await adminGate(request, env, { now, ip, limitStore });
-  if (denied) return denied;
-  if (request.method === 'GET') return json({ ok: true, ...(await readAdmin(tournamentStore)) }, 200);
-
-  let body = null;
-  try {
-    const text = await request.text();
-    if (text.length <= 512) body = JSON.parse(text);
-  } catch {}
-  const action = body?.action;
-  // Marcar un pago como hecho (o deshacerlo).
-  if (action === 'paid') {
-    const clave = String(body.clave || '');
-    if (!/^(torneo|reto|mes):[\w-]{1,20}:[\w]{3,40}$/.test(clave) || !tournamentStore) return json({ ok: false, code: 'bad_action' }, 400);
-    await markPaid(tournamentStore, clave, body.pagado === true, now);
-    return json({ ok: true }, 200);
-  }
-  if (!['update', 'close'].includes(action)) return json({ ok: false, code: 'bad_action' }, 400);
-  if (!triggerJob) return json({ ok: false, code: 'unavailable' }, 503);
-  await triggerJob({ action, force: body.force === true });
-  return json({ ok: true, started: true }, 202);
-}
-
 // ───────────────────────── Solicitudes de cashback (src/solicitudes.js)
 
 // GET: el estado de su solicitud (y guarda su depósito y volumen para el
@@ -1011,7 +863,7 @@ async function cashbackRequest(request, env, ctx) {
   });
 }
 
-// Administración de las solicitudes: la misma sesión y los mismos bloqueos que el torneo.
+// Administración de las solicitudes de cashback (sesión de administración).
 async function cashbackAdmin(request, env, ctx) {
   const denied = await adminGate(request, env, ctx);
   if (denied) return denied;
@@ -1078,13 +930,13 @@ export async function handleApi(request, env, options = {}) {
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null, stats = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, achievementStore = null, accounts = null, mailer = null, stats = null } = {}) {
   const cors = corsHeaders(request, env);
   // Contadores de esta petición (src/estadisticas.js): se guardan al final.
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -1100,9 +952,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/cambiar-uid') response = await changeUid(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
   else if (path === '/api/baja') response = await unsubscribe(request, env, { fetchImpl, accounts, count });
   else if (path === '/api/visita') response = await visit(request, { count });
-  else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store, tournamentStore });
-  else if (path === '/api/ranking') response = await ranking(request, env, { now, tournamentStore });
-  else if (path === '/api/torneo') response = await tournament(request, env, { now, tournamentStore });
+  else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ballenas') response = await whales(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/miedo') response = await fearGreed(request, env, { now, fetchImpl });
@@ -1111,7 +961,6 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
-  else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
   else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore });

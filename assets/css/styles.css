@@ -2178,26 +2178,8 @@ svg {
     var(--bg);
 }
 
-.goals {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 12px;
-  list-style: none;
-}
-
 .goals--dash {
   margin-top: 16px;
-}
-
-.goal {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 20px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
 }
 
 .goal__min {
@@ -2222,33 +2204,6 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
-.goal > svg {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 20px;
-  height: 20px;
-  color: var(--up);
-}
-
-.goal.is-reached {
-  border-color: rgba(34, 201, 138, 0.35);
-  background: linear-gradient(180deg, rgba(34, 201, 138, 0.08), var(--surface));
-}
-
-.goal.is-reached .goal__eq {
-  color: var(--up);
-}
-
-.goal.is-next {
-  border-color: rgba(240, 185, 58, 0.6);
-  box-shadow: 0 0 0 1px rgba(240, 185, 58, 0.25), 0 24px 60px -36px rgba(240, 185, 58, 0.6);
-}
-
-.goal.is-next .goal__eq {
-  color: #f5d27a;
-}
-
 .goals__note {
   margin-top: 16px;
   color: var(--text-3);
@@ -2256,20 +2211,10 @@ svg {
   line-height: 1.55;
 }
 
-@media (max-width: 1020px) {
-  .goals {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
 @media (max-width: 760px) {
-  .goals {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  
 
-  .goal:last-child {
-    grid-column: 1 / -1;
-  }
+  
 
   .goal__prize {
     font-size: 22px;
@@ -2929,10 +2874,6 @@ svg {
 }
 
 /* Indicadores (/socios/indicadores/) */
-.ind-total {
-  color: var(--text);
-  font-weight: 600;
-}
 
 .chip--ok {
   margin: 0;
@@ -3064,166 +3005,8 @@ svg {
 }
 
 /* Página de torneos (/socios/torneos/) */
-.tourpage-meta {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 24px;
-}
-
-.tourpage-meta > div {
-  display: grid;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.tourpage-meta dt {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.tourpage-meta dd {
-  font-size: 16px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.tourpage-meta .chip {
-  margin: 0;
-}
-
-.tourpage-loading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-2);
-}
-
-.tourpage-you {
-  display: grid;
-  gap: 14px;
-  justify-items: start;
-  padding: 26px 28px;
-  border: 1px solid rgba(240, 185, 58, 0.4);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(ellipse 60% 90% at 0% 0%, rgba(240, 185, 58, 0.14), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.tourpage-you.is-prize {
-  border-color: rgba(240, 185, 58, 0.8);
-  box-shadow: 0 30px 80px -50px rgba(240, 185, 58, 0.7);
-}
-
-.tourpage-you__rank {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.tourpage-you__pos {
-  color: #f5d27a;
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.tourpage-you__pos.is-empty {
-  color: var(--text-2);
-  font-size: 28px;
-  letter-spacing: -0.02em;
-}
-
-.tourpage-you__of {
-  color: var(--text-2);
-  font-size: 15px;
-}
-
-.tourpage-you__title {
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.tourpage-you__text {
-  color: var(--text-2);
-  font-size: 14.5px;
-  line-height: 1.55;
-}
-
-.tourpage-you__stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  width: 100%;
-}
-
-.tourpage-you__stats > div {
-  display: grid;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(0, 0, 0, 0.3);
-}
-
-.tourpage-you__stats dt {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.tourpage-you__stats .is-money dd {
-  color: var(--money);
-}
-
-.tourpage-you__stats dd {
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Clasificación con pestañas por semana */
-.ranking-weeks {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ranking-weeks__tab {
-  flex: none;
-  padding: 8px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-2);
-  font: 500 13.5px var(--font);
-  cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, background 0.2s;
-}
-
-.ranking-weeks__tab:hover {
-  color: var(--text);
-}
-
-.ranking-weeks__tab[aria-selected="true"] {
-  border-color: rgba(240, 185, 58, 0.6);
-  background: rgba(240, 185, 58, 0.12);
-  color: #f5d27a;
-}
 
 .ranking {
   margin-bottom: 14px;
@@ -3231,39 +3014,6 @@ svg {
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, var(--surface-2), var(--surface));
   overflow: hidden;
-}
-
-.ranking__list {
-  list-style: none;
-}
-
-.ranking__row {
-  display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1fr) 100px;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-
-.ranking__row--head {
-  border-top: 0;
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.ranking__row--head span:nth-child(n + 3),
-.ranking__vol,
-.ranking__prize {
-  text-align: right;
-}
-
-.ranking__pos {
-  font-weight: 700;
 }
 
 .ranking__pos--1 {
@@ -3278,129 +3028,11 @@ svg {
   color: #e0a46c;
 }
 
-.ranking__uid {
-  overflow: hidden;
-  color: var(--text-2);
-  font-family: var(--mono);
-  font-size: 13.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ranking__uid strong {
-  color: var(--text);
-  font-family: var(--font);
-}
-
-.ranking__vol {
-  font-weight: 500;
-}
-
-.ranking__prize {
-  color: var(--text-3);
-}
-
-.ranking__row.is-prize .ranking__prize {
-  color: var(--money);
-  font-weight: 600;
-}
-
-.ranking__row.is-you {
-  background: linear-gradient(90deg, rgba(139, 123, 255, 0.2), rgba(139, 123, 255, 0.05));
-  box-shadow: inset 3px 0 0 var(--violet);
-}
-
-.ranking__gap {
-  padding: 4px 20px;
-  border-top: 1px solid var(--border);
-  color: var(--text-3);
-  text-align: center;
-  letter-spacing: 0.3em;
-}
-
-.ranking__empty {
-  padding: 24px 20px;
-  border-top: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 14.5px;
-  line-height: 1.55;
-}
-
 /* Historial del socio */
 .history {
   display: grid;
   gap: 8px;
   list-style: none;
-}
-
-.history__item {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
-  font-variant-numeric: tabular-nums;
-}
-
-.history__item.is-prize {
-  border-color: rgba(34, 201, 138, 0.35);
-}
-
-.history__item .chip {
-  margin: 0;
-}
-
-.history__week {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 12.5px;
-}
-
-.history__vol {
-  color: var(--text-2);
-  text-align: right;
-}
-
-.history__empty {
-  color: var(--text-2);
-}
-
-@media (max-width: 860px) {
-  .tourpage-meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .tourpage-you {
-    padding: 22px 18px;
-  }
-
-  .ranking__row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    padding: 12px 14px;
-  }
-
-  .ranking__row > :nth-child(4) {
-    display: none;
-  }
-
-  .ranking__row.is-prize > .ranking__vol::after {
-    content: " ★";
-    color: #f5d27a;
-  }
-
-  .history__item {
-    grid-template-columns: 1fr auto;
-  }
-
-  .history__vol {
-    grid-row: 2;
-    text-align: left;
-  }
 }
 
 /* Cómo funciona (/socios/) */
@@ -3469,14 +3101,6 @@ svg {
   background:
     radial-gradient(ellipse 60% 90% at 0% 0%, rgba(240, 185, 58, 0.14), transparent 70%),
     linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.pcard__label {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .pcard__big {
@@ -3732,46 +3356,8 @@ svg {
   padding-top: 0;
 }
 
-.prizes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-@media (max-width: 1100px) {
-  .prizes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.prize {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: 26px 28px;
-  border: 1px solid rgba(240, 185, 58, 0.35);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(ellipse 70% 60% at 0% 0%, rgba(240, 185, 58, 0.12), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface));
-  transition: border-color 0.2s, transform 0.2s var(--ease);
-}
-
 .prize--reto .progress__bar i {
   background: linear-gradient(90deg, #ff4d2e, #ff9a3d);
-}
-
-.prize:hover {
-  transform: translateY(-2px);
-}
-
-.prize__amount.is-money {
-  color: var(--money);
-}
-
-.prize .progress__bar {
-  height: 8px;
 }
 
 .prize--month .progress__bar i {
@@ -3792,9 +3378,7 @@ svg {
 }
 
 @media (max-width: 860px) {
-  .prizes {
-    grid-template-columns: 1fr;
-  }
+  
 
   .places {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3802,9 +3386,7 @@ svg {
 }
 
 @media (max-width: 600px) {
-  .prize {
-    padding: 22px 18px;
-  }
+  
 
   .prize__title {
     font-size: 24px;
@@ -4005,10 +3587,6 @@ svg {
   color: var(--money);
 }
 
-.earn__row strong.is-money {
-  color: var(--money);
-}
-
 .earn__label {
   color: #f5d27a;
   font-family: var(--mono);
@@ -4076,11 +3654,6 @@ svg {
   color: var(--text-2);
   font-size: 12.5px;
   line-height: 1.4;
-}
-
-.earn__week.is-money {
-  border-color: var(--money-line);
-  color: var(--money);
 }
 
 .earn__row strong {
@@ -4389,30 +3962,6 @@ svg {
 }
 
 /* Torneo (/socios/torneos/): premios, cuenta atrás, podio, buscador y bases */
-.tp-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 16px;
-  margin-top: 26px;
-}
-
-.tp-prizes {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  list-style: none;
-}
-
-.tp-prize {
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-}
 
 .tp-prize--1 {
   grid-column: 1 / -1;
@@ -4422,197 +3971,11 @@ svg {
     linear-gradient(180deg, var(--surface-2), var(--surface));
 }
 
-.tp-prize__pos {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 12px;
-}
-
-.tp-prize--1 .tp-prize__pos {
-  color: #f5d27a;
-}
-
-.tp-prize--2 .tp-prize__pos {
-  color: var(--plat);
-}
-
-.tp-prize--3 .tp-prize__pos {
-  color: #e0a46c;
-}
-
-.tp-prize__amount {
-  color: var(--money);
-  font-size: 20px;
-  white-space: nowrap;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.tp-prize--1 .tp-prize__amount {
-  font-size: 30px;
-}
-
-.tp-clock {
-  display: grid;
-  align-content: center;
-  gap: 12px;
-  padding: 20px 22px;
-  border: 1px solid var(--violet-line);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, rgba(124, 108, 255, 0.12), rgba(10, 10, 14, 0.6));
-}
-
-.tp-clock__label {
-  color: var(--violet-hi);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.tp-clock__digits {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.tp-clock__digits div {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 10px 4px;
-  border-radius: var(--radius);
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.tp-clock__digits b {
-  font-size: 30px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.tp-clock__digits small {
-  color: var(--text-3);
-  font-size: 11.5px;
-}
-
-.tp-clock__when {
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .tp-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-}
-
-.tp-update {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
-  padding: 14px 18px;
-  border: 1px solid var(--violet-line);
-  border-radius: var(--radius);
-  background: rgba(139, 123, 255, 0.08);
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.tp-update svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  margin-top: 2px;
-  color: var(--violet-hi);
-}
-
-.tp-update strong {
-  color: var(--text);
-}
-
-.tp-update.is-closed {
-  border-color: var(--money-line);
-  background: rgba(46, 224, 138, 0.06);
-}
-
-.tp-update.is-closed svg {
-  color: var(--money);
-}
-
-.tp-how {
-  margin-bottom: 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.tp-how summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  font-weight: 500;
-  list-style: none;
-  cursor: pointer;
-}
-
-.tp-how summary::-webkit-details-marker {
-  display: none;
-}
-
-.tp-how summary svg {
-  width: 18px;
-  height: 18px;
-  color: var(--text-3);
-  transition: transform 0.3s var(--ease);
-}
-
-.tp-how[open] summary svg {
-  transform: rotate(45deg);
-}
-
-.tp-how__list {
-  display: grid;
-  gap: 12px;
-  padding: 0 18px 18px 38px;
-}
-
-.tp-how__list li {
-  display: grid;
-  gap: 2px;
-}
-
-.tp-how__list span {
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.tp-podium {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.tp-podium__place {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 20px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .tp-podium__place--1 {
@@ -4624,220 +3987,27 @@ svg {
   box-shadow: 0 30px 80px -50px rgba(240, 185, 58, 0.7);
 }
 
-.tp-podium__place.is-you {
-  border-color: var(--violet);
-  box-shadow: inset 0 0 0 1px var(--violet);
-}
-
-.tp-podium__place.is-empty {
-  opacity: 0.6;
-}
-
-.tp-podium__pos {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  font-weight: 700;
-}
-
-.tp-podium__place--1 .tp-podium__pos {
-  background: linear-gradient(180deg, #f5d27a, #e0a93a);
-  color: #0b0b10;
-}
-
-.tp-podium__place--2 .tp-podium__pos {
-  background: linear-gradient(180deg, #f2f2f6, #a9abb8);
-  color: #0b0b10;
-}
-
-.tp-podium__place--3 .tp-podium__pos {
-  background: linear-gradient(180deg, #f0b98a, #b06f3c);
-  color: #0b0b10;
-}
-
-.tp-podium__uid {
-  max-width: 100%;
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tp-podium__vol {
-  color: var(--text-2);
-  font-size: 13.5px;
-}
-
-.tp-podium__prize {
-  color: var(--money);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.tp-search {
-  width: 100%;
-  margin-bottom: 12px;
-  padding: 13px 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.5);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 15px;
-  letter-spacing: 0.03em;
-}
-
-.tp-search::placeholder {
-  color: var(--text-3);
-  font-family: var(--font);
-  letter-spacing: 0;
-}
-
-.tp-search:focus {
-  outline: none;
-  border-color: rgba(180, 184, 255, 0.6);
-  box-shadow: 0 0 0 3px rgba(124, 108, 255, 0.2);
-}
-
-.tp-hint {
-  margin-bottom: 14px;
-  padding: 12px 16px;
-  border: 1px solid rgba(240, 185, 58, 0.35);
-  border-radius: var(--radius);
-  background: rgba(240, 185, 58, 0.08);
-  color: #f5d27a;
-  font-size: 14px;
-}
-
-.ranking__sep {
-  padding: 10px 20px;
-  border-top: 1px solid var(--border);
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 /* Ganadores anteriores: cada semana es un botón que abre su clasificación */
-.tp-winner {
-  width: 100%;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.tp-winner:hover {
-  border-color: rgba(240, 185, 58, 0.45);
-}
-
-@media (max-width: 860px) {
-  .tp-top {
-    grid-template-columns: 1fr;
-  }
-}
 
 @media (max-width: 600px) {
-  .tp-podium {
-    grid-template-columns: 1fr;
-  }
+  
 
   .tp-podium__place--1 {
     order: -1;
   }
 
-  .tp-clock__digits b {
-    font-size: 24px;
-  }
+  
 
-  .tp-prizes {
-    gap: 8px;
-  }
+  
 
-  .tp-prize {
-    padding: 12px 10px;
-  }
+  
 
-  .tp-prize__amount {
-    font-size: 15px;
-  }
+  
 
-  .tp-prize--1 .tp-prize__amount {
-    font-size: 26px;
-  }
+  
 }
 
 /* Torneo: aviso de los premios que valdrán desde otra semana */
-.tour-news {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 20px;
-  padding: 20px 22px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, #1d1512, #0f0c0c) padding-box,
-    linear-gradient(160deg, rgba(255, 140, 70, 0.8), rgba(255, 255, 255, 0.06) 45%, rgba(255, 77, 46, 0.5)) border-box;
-  box-shadow: 0 30px 80px -45px rgba(255, 98, 46, 0.65);
-  text-align: left;
-}
-
-.tour-news[hidden] {
-  display: none;
-}
-
-.tour-news__body {
-  display: grid;
-  gap: 8px;
-}
-
-.tour-news__title {
-  font-size: 18px;
-  line-height: 1.3;
-}
-
-.tour-news__body p {
-  color: var(--text-2);
-  font-size: 14.5px;
-  line-height: 1.5;
-}
-
-.tour-news__prizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tour-news__prizes li {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 13.5px;
-}
-
-.tour-news__prizes span {
-  color: var(--text-3);
-}
-
-.tour-news__prizes li:first-child strong {
-  color: #ffb05e;
-}
-
-.tour-news__min {
-  color: #ffcf9e !important;
-  font-weight: 600;
-}
 
 /* Administración del torneo (/socios/admin/) */
 .adm-login {
@@ -4849,31 +4019,6 @@ svg {
   letter-spacing: 0.1em;
 }
 
-.adm-card {
-  display: grid;
-  gap: 12px;
-  padding: 20px 22px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.adm-log {
-  display: grid;
-  gap: 4px;
-  padding-left: 18px;
-  color: var(--text-2);
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.adm-note {
-  color: var(--text-3);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .adm-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4882,7 +4027,6 @@ svg {
   margin-bottom: 14px;
 }
 
-.adm-force,
 .adm-select {
   display: inline-flex;
   align-items: center;
@@ -4927,98 +4071,6 @@ svg {
   gap: 14px;
 }
 
-.adm-week__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.adm-week .btn {
-  justify-self: start;
-}
-
-.adm-full {
-  margin-top: 14px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-
-.adm-full summary {
-  cursor: pointer;
-  color: var(--text-2);
-  font-weight: 600;
-}
-
-.adm-full[open] summary {
-  margin-bottom: 10px;
-}
-
-.adm-winners--all {
-  max-height: 480px;
-  overflow-y: auto;
-}
-
-.adm-winners {
-  display: grid;
-  gap: 6px;
-  list-style: none;
-}
-
-.adm-winners li {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.3);
-  font-variant-numeric: tabular-nums;
-}
-
-.adm-winners__pos {
-  color: #f5d27a;
-  font-weight: 700;
-}
-
-.adm-winners__uid {
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  user-select: all;
-}
-
-.adm-winners__vol {
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-
-.adm-winners__prize {
-  color: var(--money);
-}
-
-.adm-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-
-.adm-images figure {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-  width: min(340px, 100%);
-}
-
-.adm-images canvas {
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
 .adm-logout {
   padding: 0;
   border: 0;
@@ -5027,30 +4079,6 @@ svg {
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
-}
-
-@media (max-width: 600px) {
-  .adm-winners li {
-    grid-template-columns: 30px minmax(0, 1fr) auto;
-  }
-
-  .adm-winners__vol {
-    display: none;
-  }
-
-  /* Clasificación completa: el volumen en una segunda línea */
-  .adm-winners--all .adm-winners__vol {
-    display: block;
-    grid-row: 2;
-    grid-column: 2 / -1;
-    margin-top: -6px;
-    font-size: 12.5px;
-  }
-
-  .adm-winners--all .adm-winners__prize {
-    grid-row: 1;
-    grid-column: 3;
-  }
 }
 
 /* ==========================================================================
@@ -5141,25 +4169,10 @@ svg {
   display: none;
 }
 
-.ranking__prize--min {
-  color: #ffb05e;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
 /* ==========================================================================
    Bonos: reto «7 días operando»
    ========================================================================== */
-.reto {
-  display: grid;
-  gap: 10px;
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-}
 
-.reto[hidden],
 .reto__spots[hidden] {
   display: none;
 }
@@ -5225,14 +4238,6 @@ svg {
    Premios como objetivos (/socios/premios/): resumen, tarjetas de objetivo e hitos
    ========================================================================== */
 
-.qsum dd.is-money {
-  color: var(--money);
-}
-
-.quest__big.is-money {
-  color: var(--money);
-}
-
 .quest__next .progress__bar {
   height: 8px;
 }
@@ -5243,26 +4248,14 @@ svg {
 
 /* Hitos del mes: un camino con un punto por objetivo */
 
-.milestone.is-reached .milestone__dot {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--ms-a), var(--ms-b));
-  box-shadow: 0 0 18px var(--ms-glow);
-}
-
 .milestone.is-next .milestone__dot {
   border-color: var(--ms-b);
   animation: milestone-pulse 2s ease-in-out infinite;
 }
 
-.milestone.is-reached .milestone__prize,
 .milestone.is-next .milestone__prize {
   color: var(--ms-b);
   font-weight: 600;
-}
-
-.quest--tour .milestone.is-reached .milestone__dot,
-.quest--reto .milestone.is-reached .milestone__dot {
-  color: #0b0b12;
 }
 
 @keyframes milestone-pulse {
@@ -5284,63 +4277,10 @@ svg {
 /* Pantallas estrechas: "USDT" debajo de la cifra en hitos y premios del torneo */
 
 /* La racha del reto, sin recuadro dentro del recuadro */
-.quest .reto {
-  padding: 0;
-  background: none;
-}
 
 /* Premios simplificados: lo ganado y lo que se puede ganar, bien grande */
 
 /* Admin: pagos de cada lunes */
-.adm-pays li {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-}
-
-.adm-pays li.is-paid {
-  opacity: 0.55;
-}
-
-.adm-pays li.is-paid .adm-winners__uid {
-  text-decoration: line-through;
-}
-
-.adm-pays__check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-3);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.adm-pays__check input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--money);
-}
-
-@media (max-width: 600px) {
-  .adm-pays li {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .adm-pays .adm-winners__vol {
-    display: block;
-    grid-row: 2;
-    grid-column: 2 / -1;
-    margin-top: -4px;
-    font-size: 12px;
-  }
-
-  .adm-pays .adm-winners__prize {
-    grid-row: 1;
-    grid-column: 3;
-  }
-
-  .adm-pays__check span {
-    display: none;
-  }
-}
 
 /* Admin por secciones: menú fijo y resumen de lo pendiente */
 .adm-nav {
@@ -5378,68 +4318,6 @@ svg {
 
 .admin .dash-sec[id] {
   scroll-margin-top: 70px;
-}
-
-.adm-sum {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.adm-sum__item {
-  display: grid;
-  gap: 6px;
-  padding: 18px 20px;
-  border: 1px solid rgba(255, 140, 70, 0.45);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(ellipse 70% 80% at 0% 0%, rgba(255, 98, 46, 0.12), transparent 70%),
-    linear-gradient(180deg, var(--surface-2), var(--surface));
-  transition: transform 0.2s var(--ease);
-}
-
-.adm-sum__item:hover {
-  transform: translateY(-2px);
-}
-
-.adm-sum__item span {
-  color: var(--text-2);
-  font-size: 14px;
-}
-
-.adm-sum__item strong {
-  color: #ffb05e;
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.adm-sum__item.is-done {
-  border-color: rgba(52, 211, 153, 0.35);
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-}
-
-.adm-sum__item.is-done strong {
-  color: var(--money);
-  font-size: 20px;
-}
-
-@media (max-width: 760px) {
-  .adm-sum {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .adm-sum__item {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: 14px 16px;
-  }
-
-  .adm-sum__item strong {
-    font-size: 20px;
-  }
 }
 
 /* ==========================================================================
@@ -11832,38 +10710,7 @@ a.news__title:hover {
 }
 
 /* Franja arriba de cada sección */
-.money-strip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 26px;
-  padding: 12px 14px 12px 12px;
-  overflow: hidden;
-  border: 1px solid var(--money-line);
-  border-radius: 16px;
-  color: var(--text);
-  background: linear-gradient(100deg, rgba(46, 224, 138, 0.18), rgba(245, 210, 122, 0.07) 60%, rgba(255, 255, 255, 0.02));
-  box-shadow: 0 12px 40px -18px var(--money-glow);
-  transition: border-color 0.2s, transform 0.2s;
-}
 
-.money-strip::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 30%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
-  animation: money-shine 5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.money-strip:hover {
-  border-color: var(--money);
-  transform: translateY(-1px);
-}
-
-.money-strip__coin,
 .mbar__coin {
   display: grid;
   place-items: center;
@@ -11874,90 +10721,7 @@ a.news__title:hover {
   background: radial-gradient(circle at 35% 30%, #fff3c4, #f5d27a 45%, #c9921c);
 }
 
-.money-strip__coin {
-  width: 38px;
-  height: 38px;
-  font-size: 19px;
-  animation: money-pulse 2.4s ease-in-out infinite;
-}
-
-.money-strip__text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.money-strip__text strong {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.money-strip__pot {
-  color: var(--money);
-  font-weight: 800;
-}
-
-.money-strip__text small {
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.money-strip__side {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-  flex: none;
-}
-
-.money-strip__clock {
-  color: #f5d27a;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.money-strip__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  color: #03140b;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  background: linear-gradient(135deg, #3cf29b, #1fc477);
-}
-
-.money-strip__cta svg {
-  width: 14px;
-  height: 14px;
-}
-
-@media (max-width: 680px) {
-  .money-strip {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
-  .money-strip__text {
-    flex: 1;
-  }
-
-  .money-strip__side {
-    width: 100%;
-    justify-content: space-between;
-    margin-left: 52px;
-  }
-}
-
 /* Tarjeta grande de Inicio */
-.dash-sec--money {
-  padding-top: 0;
-}
 
 .money {
   position: relative;
@@ -11985,198 +10749,20 @@ a.news__title:hover {
   pointer-events: none;
 }
 
-.money__main {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-}
-
-.money__eyebrow {
-  color: var(--money);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.money__title {
-  font-size: clamp(26px, 3.2vw, 36px);
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-}
-
-.money__pot {
-  color: var(--money);
-  white-space: nowrap;
-  text-shadow: 0 0 30px var(--money-glow);
-}
-
-.money__ladder {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-}
-
-.money__ladder li {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 6px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.25);
-}
-
-.money__ladder span {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11.5px;
-}
-
-.money__ladder strong {
-  font-size: 14px;
-}
-
-.money__ladder li.is-first {
-  border-color: rgba(245, 210, 122, 0.55);
-  background: rgba(245, 210, 122, 0.1);
-}
-
-.money__ladder li.is-first strong {
-  color: #f5d27a;
-}
-
-.money__you {
-  padding: 11px 14px;
-  border-left: 3px solid var(--money);
-  border-radius: 10px;
-  color: var(--text);
-  font-size: 15px;
-  background: rgba(255, 255, 255, 0.045);
-}
-
-.money__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.btn--money {
-  border-color: transparent;
-  color: #03140b;
-  background: linear-gradient(135deg, #3cf29b, #1fc477);
-  box-shadow: 0 12px 32px -12px var(--money-glow);
-}
-
-.btn--money:hover {
-  color: #03140b;
-  filter: brightness(1.08);
-}
-
-.money__aside {
-  display: grid;
-  align-content: center;
-  gap: 14px;
-  padding-left: 26px;
-  border-left: 1px solid var(--border);
-}
-
-.money__clock-label {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.money__clock {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.money__clock div {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 10px 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.money__clock b {
-  font-family: var(--mono);
-  font-size: 26px;
-  font-weight: 700;
-}
-
-.money__clock small {
-  color: var(--text-3);
-  font-size: 10.5px;
-  text-transform: uppercase;
-}
-
-.money__proof,
-.tp-paid {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--money);
-  font-weight: 600;
-}
-
-.money__proof {
-  font-size: 14.5px;
-}
-
-.money__proof svg,
-.tp-paid svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
-.money__pay {
-  color: var(--text-3);
-  font-size: 12.5px;
-}
-
 @media (max-width: 820px) {
   .money {
     grid-template-columns: minmax(0, 1fr);
     padding: 22px 18px;
   }
 
-  .money__aside {
-    padding: 18px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
+  
 
-  .money__clock b {
-    font-size: 22px;
-  }
+  
 }
 
 /* Torneo: lo ya pagado bajo el título */
-.tp-paid {
-  width: fit-content;
-  margin-top: 14px;
-  padding: 8px 14px;
-  border: 1px solid var(--money-line);
-  border-radius: 999px;
-  font-size: 13.5px;
-  background: rgba(46, 224, 138, 0.1);
-}
 
 /* Menú lateral: «Gana dinero real» */
-.side__group--money {
-  color: #f5d27a !important;
-}
 
 .side__usdt {
   margin-left: auto;
@@ -12194,71 +10780,6 @@ a.news__title:hover {
   border-color: rgba(245, 210, 122, 0.45);
   color: #f5d27a;
   background: rgba(245, 210, 122, 0.1);
-}
-
-.side__link--money:hover {
-  background: rgba(46, 224, 138, 0.08);
-}
-
-.side__prize {
-  position: relative;
-  display: grid;
-  gap: 3px;
-  margin-top: auto;
-  margin-bottom: 8px;
-  padding: 12px 14px;
-  overflow: hidden;
-  border: 1px solid var(--money-line);
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(46, 224, 138, 0.2), rgba(46, 224, 138, 0.04));
-  transition: border-color 0.15s, transform 0.15s;
-}
-
-.side__prize::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 35%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
-  animation: money-shine 5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.side__prize:hover {
-  border-color: var(--money);
-  transform: translateY(-1px);
-}
-
-.side__prize-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--money);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.side__prize-top svg {
-  width: 14px;
-  height: 14px;
-}
-
-.side__prize-pot {
-  color: var(--text);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.side__prize-left {
-  color: var(--text-2);
-  font-size: 11.5px;
-}
-
-.side__prize + .side__trade {
-  margin-top: 0;
 }
 
 /* Móvil: moneda en «Torneo» de la barra y el grupo del menú */
@@ -12300,18 +10821,10 @@ a.news__title:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .money-strip::after,
-  .money::after,
-  .side__prize::after,
-  .money-strip__coin {
+  
+  .money::after{
     animation: none;
   }
-}
-
-.money__clock .money__done {
-  grid-column: 1 / -1;
-  color: var(--text-2);
-  font-size: 14px;
 }
 
 /* ==========================================================================
@@ -12630,63 +11143,6 @@ body[data-page="panel"] .page-head + section {
 }
 
 /* Objetivos del mes */
-.mgoals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 18px 24px;
-}
-
-.mgoal__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  font-weight: 550;
-}
-
-.mgoal__name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mgoal__name svg {
-  width: 15px;
-  height: 15px;
-  color: var(--up);
-}
-
-.mgoal__pct {
-  color: var(--text-2);
-  font-size: 13px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.mgoal.is-reached .mgoal__pct {
-  color: var(--up);
-  font-weight: 650;
-}
-
-.mgoal__bar {
-  height: 6px;
-  margin-top: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  overflow: hidden;
-}
-
-.mgoal__bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--violet);
-}
-
-.mgoal.is-reached .mgoal__bar i {
-  background: var(--up);
-}
 
 /* Tus herramientas, dentro de su tarjeta */
 .pcard .tool-rows {
@@ -16006,7 +14462,7 @@ body[data-page="panel"] .page-head + section {
   animation-delay: 0.18s;
 }
 /* Barras de progreso: se llenan desde la izquierda */
-.xz-enter :is(.progress__bar > i, .tasks__bar i, .mgoal__bar i, .ac__bar i, .track__fill) {
+.xz-enter :is(.progress__bar > i, .tasks__bar i, .ac__bar i, .track__fill) {
   transform-origin: left center;
   animation: xz-grow 1s cubic-bezier(0.22, 1, 0.36, 1) 0.25s backwards;
 }

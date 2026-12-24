@@ -25,9 +25,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224l" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224m" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261224l" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261224m" defer blocking="render"></script>
       </head>
 
   <body data-page="panel">
@@ -132,7 +132,7 @@
       </section>
 
       <div data-dash-content hidden>
-        <!-- Aviso al subir de nivel o conseguir un premio del mes (main.js, renderCelebration) -->
+        <!-- Aviso al subir de nivel (main.js, renderCelebration) -->
         <div class="container" data-celebrate hidden>
           <div class="celebrate" role="status">
             <span class="perk__icon" aria-hidden="true"><svg><use href="#i-sparkles" /></svg></span>
@@ -171,7 +171,7 @@
           </div>
         </section>
 
-        <!-- Resumen: cifras clave, gráficos, nivel, tarjeta y objetivos (main.js, renderStats) -->
+        <!-- Resumen: cifras clave, gráficos, nivel y tarjeta (main.js, renderStats) -->
         <section class="dash-sec stats" data-stats-sec hidden>
           <div class="container stats__grid">
             <div class="kpis">
@@ -294,22 +294,6 @@
               </article>
             </div>
 
-            <article class="pcard" data-stat-goals-card>
-              <header class="pcard__head">
-                <div>
-                  <h2 class="pcard__title">Objetivos del mes</h2>
-                  <p class="pcard__sub">Llega a cada volumen y cobra en USDT</p>
-                </div>
-              </header>
-              <ul class="mgoals" data-stat-goals></ul>
-            </article>
-          </div>
-        </section>
-
-        <!-- Gana dinero real: el torneo de la semana (main.js, renderMoneyCard). Socios de BingX: oculto -->
-        <section class="dash-sec dash-sec--money" data-money-sec hidden>
-          <div class="container">
-            <article class="money" data-money-card></article>
           </div>
         </section>
 

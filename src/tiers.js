@@ -1,16 +1,12 @@
 /* ==========================================================================
-   Dos cosas:
-   1. Nivel de socio (TIERS): por el volumen de futuros ACUMULADO desde el
-      registro en LBANK. No baja nunca. Algunas ventajas (BENEFITS) van por
-      nivel; los indicadores, no: son de todos los que han depositado y han
-      hecho su primera operación de futuros.
-   2. Objetivos del mes (MONTHLY_GOALS): por el volumen de futuros del mes.
-      Premio en USDT en la cuenta de LBANK; el día 1 se empieza de cero.
-   Si cambias un nivel u objetivo aquí, cámbialo también en index.html y
+   Nivel de socio (TIERS): por el volumen de futuros ACUMULADO desde el
+   registro en LBANK. No baja nunca. Algunas ventajas (BENEFITS) van por
+   nivel; los indicadores, no: son de todos los que han depositado y han
+   hecho su primera operación de futuros.
+   Si cambias un nivel aquí, cámbialo también en index.html y
    panel/index.html: los tests avisan si no coinciden.
    ========================================================================== */
 
-import { RETO } from './reto.js';
 import { buildCashback } from './cashback.js';
 
 // De menor a mayor. `min`: volumen acumulado mínimo en USDT.
@@ -37,8 +33,7 @@ export const MIN_DEPOSIT = 100; // USDT o USDC
 // ¿Bloqueado por no llegar al depósito mínimo? Sin dato (null) no se bloquea.
 // Las sesiones antiguas solo tienen `deposited`.
 // Exchanges: los socios de LBANK lo tienen todo; los de BingX, solo los
-// indicadores. Los premios en USDT, el torneo y el reto, y el resto de
-// ventajas, son solo de LBANK.
+// indicadores. El cashback y el resto de ventajas son solo de LBANK.
 export const EXCHANGES = { lbank: 'LBANK', bingx: 'BingX' };
 export const exchangeOf = (stats) => (stats?.exchange === 'bingx' ? 'bingx' : 'lbank');
 
@@ -48,25 +43,6 @@ export function depositLocked(stats) {
   return stats?.deposited === false;
 }
 
-/*
- * Objetivos del mes. `min`: volumen de futuros del mes natural (calendario de
- * LBANK, UTC+8). `prize`: USDT que se pagan en la cuenta de LBANK del socio.
- * Solo se paga el objetivo más alto alcanzado en el mes (no se suman).
- */
-export const MONTHLY_GOALS = [
-  { id: '5m', name: '5M', min: 5_000_000, prize: 100 },
-  { id: '15m', name: '15M', min: 15_000_000, prize: 300 },
-  { id: '30m', name: '30M', min: 30_000_000, prize: 600 },
-  { id: '50m', name: '50M', min: 50_000_000, prize: 1_500 },
-  { id: '100m', name: '100M', min: 100_000_000, prize: 2_500 },
-];
-
-// El objetivo más alto que alcanza el volumen de un mes, o null.
-export function goalForVolume(volume) {
-  let goal = null;
-  for (const g of MONTHLY_GOALS) if (volume >= g.min) goal = g;
-  return goal;
-}
 
 // Operación de ejemplo para explicar el volumen: 100 USDT a 52x.
 export const EXAMPLE_TRADE = { margin: 100, leverage: 52 };
@@ -356,8 +332,6 @@ export function buildProfile({ uid, at, stats, demo = false, master = false }, e
     return item;
   });
 
-  const nextGoal = MONTHLY_GOALS.find((g) => month < g.min) || null;
-
   return {
     uid,
     ...(demo && { demo: true }),
@@ -370,8 +344,6 @@ export function buildProfile({ uid, at, stats, demo = false, master = false }, e
     depositGuideUrl: DEPOSIT_GUIDE_URL,
     exchange,
     exchangeName: EXCHANGES[exchange],
-    // Premios en USDT, torneo y reto: solo socios de LBANK.
-    prizes: !bingx,
     // Cashback diario (src/cashback.js): lo paga LBANK, así que solo socios de LBANK.
     cashback: bingx ? { lbankOnly: true } : buildCashback(stats, now),
     tasks: master ? [] : buildTasks({ pending, locked, depositAmount, lifetime, month, previousMonth, exchange }),
@@ -391,14 +363,6 @@ export function buildProfile({ uid, at, stats, demo = false, master = false }, e
     next: next && { id: next.id, name: next.name, min: next.min, ...remaining(lifetime, next.min) },
     progress: round2(progress),
     benefits,
-    goals: {
-      items: MONTHLY_GOALS.map((g) => ({ ...g, reached: month >= g.min })),
-      won: goalForVolume(month)?.prize || 0, // premio del mes hasta ahora
-      previous: goalForVolume(previousMonth), // objetivo del mes anterior
-      next: nextGoal && { ...nextGoal, ...remaining(month, nextGoal.min) },
-    },
     example: { ...EXAMPLE_TRADE, position: EXAMPLE_TRADE.margin * EXAMPLE_TRADE.leverage, volume: EXAMPLE_VOLUME },
-    // Reto semanal «7 días» (src/reto.js): las bases y cómo va esta semana (lunes a domingo).
-    reto: { ...RETO, semana: Number(stats?.reto?.semana) || null, estados: Array.isArray(stats?.reto?.estados) ? stats.reto.estados : [], hechos: Number(stats?.reto?.hechos) || 0 },
   };
 }

@@ -27,10 +27,10 @@ describe('logros', () => {
   });
 
   it('se consiguen al llegar a la meta y no se pierden', () => {
-    const ctx = achievementContext({ days: {}, stats: { lifetime: 1_200_000, since: Date.UTC(2026, 10, 1) }, tournamentBest: 3, rankingPos: 14 });
+    const ctx = achievementContext({ days: {}, stats: { lifetime: 1_200_000, since: Date.UTC(2026, 10, 1) } });
     const { logros, nuevos } = evaluateAchievements(ctx);
     const got = logros.filter((l) => l.conseguido).map((l) => l.id);
-    assert.deepEqual(got, ['primer-trade', 'vol-100k', 'vol-1m', 'top10-torneo', 'podio-torneo', 'fundador']);
+    assert.deepEqual(got, ['primer-trade', 'vol-100k', 'vol-1m', 'fundador']);
     assert.deepEqual(nuevos, got);
     // Guardados: aunque ahora no cumpla, siguen conseguidos y no son nuevos
     const saved = Object.fromEntries(got.map((id) => [id, { at: 1, serie: 1 }]));

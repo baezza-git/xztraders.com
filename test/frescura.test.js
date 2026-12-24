@@ -33,16 +33,15 @@ function fakeFetch(calls) {
   };
 }
 
-const tournamentStore = { get: async () => ({ traders: [{ uid: 'LBA1234567', volumen: 9000 }, { uid: '998877', volumen: 10 }] }) };
 const accounts = { all: async () => [{ uid: 'lba1234567', exchange: 'lbank', verified: true, master: false, email: 'a@b.c' }, { uid: 'LBA0000MASTER', exchange: 'lbank', verified: true, master: true }, { uid: 'LBA555', exchange: 'lbank', verified: false }] };
-const run = (opts = {}) => runFrescura({ env: ENV, now: NOW, tournamentStore, accounts, sleep: async () => {}, clock: () => NOW, ...opts });
+const run = (opts = {}) => runFrescura({ env: ENV, now: NOW, accounts, sleep: async () => {}, clock: () => NOW, ...opts });
 
 describe('medición de frescura', () => {
   it('LBANK: volumen y comisión por día, saldo y depósitos (sin repetir socios)', async () => {
     const calls = [];
     const { rows } = await run({ fetchImpl: fakeFetch(calls) });
     const lbank = rows.filter((r) => r.exchange === 'lbank' && r.u !== 'equipo');
-    assert.equal(lbank.length, 2); // LBA1234567 (ranking y cuenta, una vez) y 998877; ni master ni sin verificar
+    assert.equal(lbank.length, 1); // LBA1234567 (una vez); ni master ni sin verificar
     const a = lbank[0].datos;
     assert.equal(a.saldo, 125.5);
     assert.equal(a.info.deposit, true);
@@ -64,7 +63,7 @@ describe('medición de frescura', () => {
     assert.equal(eq.hoyVol, 640.5);
     assert.equal(eq.ops, 2);
     assert.deepEqual(eq.ultimas[0], [NOW - 300_000, NOW - 290_000, 40.5]);
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 19);
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 11);
   });
 
   it('LBANK: entre pasadas completas, solo saldo y volumen', async () => {
@@ -73,7 +72,7 @@ describe('medición de frescura', () => {
     assert.equal(isDeepRun(now), false);
     const { rows } = await run({ now, fetchImpl: fakeFetch(calls) });
     assert.equal(rows.find((r) => r.exchange === 'lbank').datos.totalDep, undefined);
-    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 11);
+    assert.equal(calls.filter((p) => p.includes('affiliate-api')).length, 7);
   });
 
   it('BingX: todos los invitados por día y los que más operan', async () => {

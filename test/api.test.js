@@ -8,7 +8,7 @@ import { parseUid } from '../src/member.js';
 import { createSession, readBearer, readSession } from '../src/session.js';
 import { networkOf } from '../src/limits.js';
 import { academiaForMembers } from '../src/academia.js';
-import { BENEFITS, EXAMPLE_VOLUME, MONTHLY_GOALS, TIERS, buildProfile, goalForVolume, tierForVolume } from '../src/tiers.js';
+import { BENEFITS, EXAMPLE_VOLUME, TIERS, buildProfile, tierForVolume } from '../src/tiers.js';
 
 const ENV = {
   LBANK_API_KEY: 'test-api-key',
@@ -255,23 +255,11 @@ describe('niveles', () => {
     ]);
   });
 
-  it('objetivos del mes: primer premio desde 5M y solo se paga el más alto', () => {
-    assert.deepEqual(MONTHLY_GOALS.map((g) => [g.min, g.prize]), [[5e6, 100], [15e6, 300], [30e6, 600], [50e6, 1500], [100e6, 2500]]);
-    assert.equal(goalForVolume(4_999_999), null);
-    assert.equal(goalForVolume(35_000_000).id, '30m');
-    const stats = { lifetime: 60e6, month: 35e6, previousMonth: 6e6 };
-    const { goals } = buildProfile({ uid: 'LBA1', stats }, ENV);
-    assert.deepEqual(goals.items.map((g) => g.reached), [true, true, true, false, false]);
-    assert.equal(goals.won, 600); // 30M: solo el más alto, no la suma
-    assert.equal(goals.previous.prize, 100); // 6M el mes pasado → 5M
-    assert.equal(goals.next.id, '50m');
-    assert.equal(goals.next.left, 15e6);
-    const empty = buildProfile({ uid: 'LBA1', stats: { month: 151_783 } }, ENV).goals;
-    assert.equal(empty.won, 0);
-    assert.equal(empty.previous, null);
-    assert.equal(empty.next.id, '5m');
-    assert.equal(empty.next.left, 4_848_217);
-    assert.equal(buildProfile({ uid: 'LBA1', stats: { month: 2e8 } }, ENV).goals.next, null);
+  it('el perfil ya no trae premios del mes, torneo ni reto', () => {
+    const p = buildProfile({ uid: 'LBA1', stats: { lifetime: 60e6, month: 35e6, previousMonth: 6e6 } }, ENV);
+    assert.equal(p.goals, undefined);
+    assert.equal(p.reto, undefined);
+    assert.equal(p.prizes, undefined);
   });
 
   it('indicadores: los 8, de todos los socios con depósito y su primera operación de futuros (sin nivel)', () => {
@@ -627,10 +615,9 @@ describe('/api', () => {
     assert.equal(calls.length, 0);
   });
 
-  it('socio de BingX: todos los indicadores; premios, torneo y resto de ventajas, no', () => {
+  it('socio de BingX: todos los indicadores; el resto de ventajas, no', () => {
     const p = buildProfile({ uid: '123456789', stats: { exchange: 'bingx', lifetime: 3_000_000, month: 6_000_000, deposit: { ok: true, amount: 200 } } }, ENV);
     assert.equal(p.exchange, 'bingx');
-    assert.equal(p.prizes, false);
     const open = p.benefits.filter((b) => b.unlocked).map((b) => b.id);
     assert.deepEqual(open, ['indicador', 'bollinger', 'fibonacci', 'oscilador', 'soportes-resistencias', 'volume-profile', 'mapa-liquidaciones', 'senales']);
     const vip = p.benefits.find((b) => b.id === 'grupo-vip');
@@ -641,7 +628,6 @@ describe('/api', () => {
     assert.equal(p.tasks[0].title, 'Deposita 100 USDT o USDC en BingX');
     const lbank = buildProfile({ uid: 'LBA1', stats: { lifetime: 3_000_000, deposit: { ok: true } } }, ENV);
     assert.equal(lbank.exchange, 'lbank');
-    assert.equal(lbank.prizes, true);
   });
 
   it('CORS solo para la web de ALLOWED_ORIGINS', async () => {
@@ -851,7 +837,6 @@ describe('cuenta de demostración (PACOMASTER)', () => {
     assert.equal(p.uid, 'PACOMASTER');
     assert.equal(p.demo, true);
     assert.equal(p.tier.id, 'leyenda');
-    assert.equal(p.goals.won, 2500);
     assert.ok(p.benefits.every((b) => b.unlocked && b.url === null));
     assert.ok(!JSON.stringify(body).includes('secreto') && !JSON.stringify(body).includes('wa.me'));
     // /api/me con su sesión: igual, sin enlaces.

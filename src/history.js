@@ -74,7 +74,7 @@ export async function syncHistory({ uid, since, now, fetchDays, store = null, tr
   return { days, fees, complete };
 }
 
-// Inicio de la semana en curso (lunes 00:00 en UTC+8), como el torneo semanal.
+// Inicio de la semana en curso (lunes 00:00 en UTC+8).
 export function weekStart(now) {
   const today = dayStart(now);
   const weekday = new Date(today + LBANK_OFFSET_MS).getUTCDay(); // 0 = domingo

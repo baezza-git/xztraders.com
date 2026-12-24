@@ -158,7 +158,7 @@ export async function checkLbankBudget({ now, store, refresh = false }) {
   return bump(withFallback(store), 'global/lbank', { max: refresh ? max - REFRESH_RESERVE : max, windowMs }, now);
 }
 
-// Página de administración del torneo: 5 claves mal en 15 minutos por IP.
+// Página de administración: 5 intentos mal en 15 minutos por IP.
 export async function adminLocked({ ip, secret, now, store }) {
   const { max, windowMs } = LIMITS.adminFailures;
   const entry = await withFallback(store).get(`adm/${hash(ip || 'unknown', secret)}`);

@@ -34,5 +34,3 @@ export function blobStore(name, options = {}) {
   };
 }
 
-// Torneo semanal: semanas publicadas, listas con UID completos y estado (consistencia fuerte).
-export const tournamentStore = () => blobStore('socios-torneo', { consistency: 'strong' });

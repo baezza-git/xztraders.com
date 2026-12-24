@@ -4,7 +4,7 @@
    en que los socios la han conseguido) y cuántos socios la tienen.
 
    Se calculan con el historial diario de volumen del socio (el que guarda
-   src/history.js en Blobs), su sesión, el torneo y el ranking del mes. Una vez
+   src/history.js en Blobs), y su sesión. Una vez
    conseguido, un logro no se pierde: se guarda en Blobs con su fecha y serie.
    ========================================================================== */
 
@@ -41,11 +41,6 @@ export const LOGROS = [
   { id: 'racha-7', grupo: 'Constancia', emoji: '📆', nombre: 'Semana perfecta', texto: '7 días seguidos operando.', rareza: 'rara', meta: 7, formato: 'dias', valor: (c) => c.bestStreak },
   { id: 'dias-20', grupo: 'Constancia', emoji: '🧠', nombre: 'Disciplina', texto: '20 días operados en un mismo mes.', rareza: 'epica', meta: 20, formato: 'dias', valor: (c) => c.bestMonthDays },
   { id: 'racha-30', grupo: 'Constancia', emoji: '☄️', nombre: 'Imparable', texto: '30 días seguidos operando.', rareza: 'legendaria', meta: 30, formato: 'dias', valor: (c) => c.bestStreak },
-  // Competición
-  { id: 'top10-ranking', grupo: 'Competición', emoji: '🏅', nombre: 'Top 10 de la comunidad', texto: 'Entre los 10 primeros del ranking del mes.', rareza: 'epica', meta: 10, formato: 'puesto', valor: (c) => c.rankingPos },
-  { id: 'top10-torneo', grupo: 'Competición', emoji: '🎯', nombre: 'Top 10 del torneo', texto: 'Entre los 10 primeros de una semana del torneo.', rareza: 'rara', meta: 10, formato: 'puesto', valor: (c) => c.tournamentBest },
-  { id: 'podio-torneo', grupo: 'Competición', emoji: '🥈', nombre: 'Podio semanal', texto: 'En el podio de una semana del torneo.', rareza: 'epica', meta: 3, formato: 'puesto', valor: (c) => c.tournamentBest },
-  { id: 'gana-torneo', grupo: 'Competición', emoji: '🏆', nombre: 'Campeón semanal', texto: 'Ganador de una semana del torneo.', rareza: 'legendaria', meta: 1, formato: 'puesto', valor: (c) => c.tournamentBest },
   // Especiales
   { id: 'fundador', grupo: 'Especiales', emoji: '🗝️', nombre: 'Socio fundador', texto: 'Socio de XZ TRADERS desde 2026. Ya no se puede conseguir después.', rareza: 'legendaria', meta: 1, formato: 'si', valor: (c) => (c.since && c.since < Date.UTC(2027, 0, 1) && c.lifetime > 0 ? 1 : 0) },
 ];
@@ -57,7 +52,7 @@ const done = (l, v) => (l.formato === 'puesto' ? v != null && v <= l.meta : (v ?
  * volumen }) y de la sesión. Rachas: días seguidos con volumen (sin contar el
  * de hoy si aún no ha operado: la racha sigue viva).
  */
-export function achievementContext({ days = {}, stats = {}, tournamentBest = null, rankingPos = null, now = Date.now() }) {
+export function achievementContext({ days = {}, stats = {}, now = Date.now() }) {
   const dates = Object.keys(days)
     .map(Number)
     .filter((d) => days[d] > 0)
@@ -91,8 +86,6 @@ export function achievementContext({ days = {}, stats = {}, tournamentBest = nul
     bestMonth,
     bestMonthDays,
     bestStreak,
-    tournamentBest,
-    rankingPos,
     since: stats.since || null,
     now,
   };

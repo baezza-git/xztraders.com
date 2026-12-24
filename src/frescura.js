@@ -32,7 +32,6 @@ import { bingxConfig, bingxGet, hasBingx } from './bingx.js';
 import { DAY_MS, dayStart } from './history.js';
 
 export const FRESCURA_HASTA = Date.UTC(2026, 11, 28); // 28-12-2026 00:00 UTC
-export const SAMPLE_RANKING = 5;
 export const SAMPLE_MAX = 7;
 export const SAMPLE_BINGX = 5;
 const TEAM_PAGES = 5; // operaciones del equipo: hasta 500 por pasada
@@ -75,7 +74,7 @@ export const isDeepRun = (now) => Math.floor(now / 60_000) % DEEP_EVERY_MIN < 2;
 /**
  * Devuelve { rows: [{ at, exchange, u, datos }], resumen } o { skipped }.
  */
-export async function runFrescura({ env, now = Date.now(), tournamentStore, accounts = null, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clock = () => Date.now() }) {
+export async function runFrescura({ env, now = Date.now(), accounts = null, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clock = () => Date.now() }) {
   if (now >= FRESCURA_HASTA) return { skipped: 'terminada' };
   const deep = isDeepRun(now);
   const today = dayStart(now);
@@ -88,12 +87,6 @@ export async function runFrescura({ env, now = Date.now(), tournamentStore, acco
   const cfg = readConfig(env);
   if (cfg.apiKey && cfg.secretKey) {
     let uids = [];
-    try {
-      const ranking = await tournamentStore?.get(`v1/ranking/${dayId(now).slice(0, 7)}`);
-      uids = (ranking?.traders || []).slice(0, SAMPLE_RANKING).map((t) => String(t.uid));
-    } catch (err) {
-      meta.errores.push(`ranking: ${errText(err)}`);
-    }
     try {
       const own = (await accounts?.all()) || [];
       for (const a of own) if (a.exchange === 'lbank' && a.verified && !a.master && a.uid) uids.push(String(a.uid).toUpperCase());

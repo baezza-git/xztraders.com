@@ -7,9 +7,8 @@
 
 import { CASHBACK_DAYS, cashbackStats } from './cashback.js';
 import { DEFAULT_BASE_URL, LBankError, lbankGet } from './lbank.js';
-import { DAY_MS, dayStart, summarize, syncHistory, weekStart } from './history.js';
+import { DAY_MS, dayStart, summarize, syncHistory } from './history.js';
 import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
-import { retoWeek } from './reto.js';
 
 export { monthStarts } from './history.js';
 
@@ -259,7 +258,5 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
   const paidRatio = await paidFeeRatio({ id: info.openId ? { openId: info.openId } : id, uid, info, now, options, store });
   const totals = summarize(days, now);
   const deposit = await depositStatus({ id, uid, info, options, store, now });
-  // Reto semanal «7 días» (src/reto.js): cómo va esta semana, día a día.
-  const { estados, hechos } = retoWeek(days, weekStart(now), now);
-  return { ok: true, stats: { since, deposit, deposited: deposit.ok, ...totals, complete, tierId: tierForVolume(totals.lifetime).id, reto: { semana: weekStart(now), estados, hechos }, cashback: cashbackStats(days, fees, now, paidRatio) } };
+  return { ok: true, stats: { since, deposit, deposited: deposit.ok, ...totals, complete, tierId: tierForVolume(totals.lifetime).id, cashback: cashbackStats(days, fees, now, paidRatio) } };
 }

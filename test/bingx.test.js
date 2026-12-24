@@ -88,7 +88,7 @@ describe('BingX', () => {
     const body = await res.json();
     assert.equal(body.ok, true);
     assert.equal(readSession(body.token, ENV.SESSION_SECRET, NOW).stats.exchange, 'bingx');
-    assert.equal(body.profile.prizes, false);
+    assert.equal(body.profile.prizes, undefined);
     assert.deepEqual(body.profile.benefits.filter((b) => b.unlocked).map((b) => b.id), ['indicador', 'bollinger', 'fibonacci', 'oscilador', 'soportes-resistencias', 'volume-profile', 'mapa-liquidaciones', 'senales']);
     const no = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '2222222', exchange: 'bingx' }) }), ENV, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
     assert.equal((await no.json()).code, 'not_registered');
