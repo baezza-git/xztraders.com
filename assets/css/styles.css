@@ -18081,3 +18081,20 @@ body[data-page="panel"] .page-head + section {
 .adm-uid__moves-t td {
   color: var(--text-2) !important;
 }
+.adm-uid__types {
+  display: grid;
+  gap: 6px;
+}
+.adm-uid__type {
+  margin: 0;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.adm-uid__type.is-off {
+  color: var(--text-3);
+}
+.adm-uid__type.is-on {
+  color: var(--up);
+  font-weight: 700;
+}

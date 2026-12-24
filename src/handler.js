@@ -40,7 +40,7 @@ import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
 import { isBot, track, visitPath } from './estadisticas.js';
 import { log } from './log.js';
-import { lookupUid } from './consulta.js';
+import { lookupMoves, lookupUid } from './consulta.js';
 import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
@@ -1028,9 +1028,11 @@ async function uidAdmin(request, env, ctx) {
   if (await checkLbankBudget({ now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' });
   const url = new URL(request.url);
   try {
-    const r = await lookupUid({ uid: url.searchParams.get('uid'), desde: url.searchParams.get('desde'), now: ctx.now, config, fetchImpl: ctx.fetchImpl });
+    const q = { uid: url.searchParams.get('uid'), desde: url.searchParams.get('desde'), now: ctx.now, config, fetchImpl: ctx.fetchImpl };
+    // &tipos=A,B,C: movimientos de su cuenta de esos tipos (src/consulta.js).
+    const r = url.searchParams.has('tipos') ? await lookupMoves({ ...q, tipos: url.searchParams.get('tipos'), sleep: ctx.sleep }) : await lookupUid(q);
     if (!r.ok) return json(r, 400);
-    log('info', 'admin_uid', { dias: r.days.length });
+    log('info', 'admin_uid', r.days ? { dias: r.days.length } : { tipos: r.tipos.length });
     return json(r, 200);
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
@@ -1056,7 +1058,7 @@ export async function handleApi(request, env, options = {}) {
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null, stats = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, tournamentStore = null, achievementStore = null, triggerJob = null, accounts = null, mailer = null, stats = null, sleep = undefined } = {}) {
   const cors = corsHeaders(request, env);
   // Contadores de esta petición (src/estadisticas.js): se guardan al final.
   const counts = {};
@@ -1092,7 +1094,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
-  else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore });
+  else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
   else response = me(request, env, { now });
 
   if (response.status >= 500) {
