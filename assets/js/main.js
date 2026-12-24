@@ -730,9 +730,9 @@ function cashbackLink(page, cls) {
   const title = el('span', `${cls}-title`);
   title.append(el('strong', '', tab.label));
   const locked = pageLocked('cashback');
-  // Según su solicitud (la última que vio en Cashback): «Solicítalo», «Pendiente» o nada.
+  // Según su solicitud (la última que vio en Cashback): «10%», «Pendiente» o nada.
   const estado = cbCachedState()?.estado;
-  const badge = estado === 'aprobado' ? '' : estado === 'pendiente' ? 'PENDIENTE' : 'SOLICÍTALO';
+  const badge = estado === 'aprobado' ? '' : estado === 'pendiente' ? 'PENDIENTE' : '10%';
   if (badge && !locked) title.append(el('span', `${cls}-badge${estado === 'pendiente' ? ` ${cls}-badge--wait` : ''}`, badge));
   text.append(title, el('small', '', estado === 'aprobado' ? 'Cobra cada día en USDT' : 'Cada día en USDT'));
   a.append(ico, text);
