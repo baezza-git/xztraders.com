@@ -260,6 +260,16 @@ printf '%s' 'CONTENIDO_EXACTO_ENTRE_LAS_ETIQUETAS' | openssl dgst -sha256 -binar
 - La web (GitHub Pages) no puede enviar cabeceras: la CSP va en `<meta>` y, si alguien la mete en un iframe, la página se oculta (script del `<head>`). `netlify/static/_headers` protege la página de la API en Netlify.
 - Las claves de LBANK y `SESSION_SECRET` solo están en las variables de entorno de Netlify; márcalas como secretas. Si `SESSION_SECRET` cambia, se cierran todas las sesiones.
 
+## Mi perfil
+
+`/socios/perfil/` (main.js `initProfile`, API `GET` y `POST /api/perfil`, `src/perfil.js`): cada socio con cuenta de email elige un **alias** (2–20 letras o números), sube una **foto** y **cambia su contraseña** (con la actual; le llega un email de aviso).
+
+- El alias va en Supabase (`socios.alias`); la foto, en Netlify Blobs (store `socios-fotos`, clave `v1/<id de la cuenta>`), y `socios.foto_at` dice cuándo se subió.
+- La foto se recorta y se comprime en el navegador (256 × 256, JPEG). El servidor solo acepta JPEG, PNG o WebP de verdad (mira sus primeros bytes) y de 200 KB como mucho.
+- El cambio de contraseña tiene los mismos límites por IP y por cuenta que el acceso.
+- La foto (o las iniciales) y el alias salen en el menú lateral, arriba a la derecha en el móvil y en el menú «Más», desde una copia en el navegador (`xz_perfil`).
+- La cuenta demo no puede cambiar nada.
+
 ## Administración
 
 `/socios/admin/` (no está en el menú, `noindex`): se entra con el email y la contraseña de la cuenta master (`POST /api/admin/login`, sesión de 8 horas firmada aparte; 5 fallos en 15 min bloquean la IP). Menú a la izquierda con Cashback (solicitudes: aprobar o rechazar) y Consultar UID (volumen, comisión y depósitos de cualquier invitado de LBANK).

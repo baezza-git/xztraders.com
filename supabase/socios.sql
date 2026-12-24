@@ -80,3 +80,8 @@ alter table public.socios add column if not exists cb_revisado_at   timestamptz;
 alter table public.socios add column if not exists cb_desde         timestamptz; -- desde qué día de LBANK cuenta (aprobado)
 alter table public.socios add column if not exists cb_datos         jsonb;       -- depósito y volumen de su última visita
 create index if not exists socios_cb_estado on public.socios (cb_solicitado_at) where cb_estado is not null;
+
+-- Perfil (/socios/perfil/, src/perfil.js): alias que elige el socio y cuándo
+-- subió la foto (la foto está en Netlify Blobs, store socios-fotos).
+alter table public.socios add column if not exists alias text check (alias is null or char_length(alias) between 2 and 20);
+alter table public.socios add column if not exists foto_at timestamptz;

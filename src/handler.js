@@ -9,6 +9,8 @@
      GET  /api/me      → panel del token (Authorization: Bearer <token>)
      GET  /api/cashback      → estado de la solicitud de cashback (src/solicitudes.js)
      POST /api/cashback      → solicitar el cashback (queda «pendiente»)
+     GET  /api/perfil  → alias, email, foto… de la cuenta (src/perfil.js)
+     POST /api/perfil  { accion: 'alias' | 'foto' | 'clave', … } → cambia el perfil
      POST /api/admin/login { email, password } → sesión de administración (solo la cuenta master)
      GET  /api/admin/cashback → solicitudes de cashback (sesión de administración)
      POST /api/admin/cashback { id, estado } → aprobar, rechazar o volver a pendiente
@@ -36,6 +38,7 @@ import { unsubOk } from './correos.js';
 import { isBot, track, visitPath } from './estadisticas.js';
 import { log } from './log.js';
 import { lookupUid } from './consulta.js';
+import { PROFILE_BODY_MAX, cleanAlias, parsePhoto, passwordChangedEmail, photoKey, profileOf } from './perfil.js';
 import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
@@ -522,6 +525,87 @@ function resetPassword(request, env, ctx) {
   });
 }
 
+// ───────────────────────── Perfil (src/perfil.js)
+
+// La cuenta de la sesión (verificada) o la respuesta de error.
+async function profileAccount(request, env, c) {
+  const session = memberSession(request, env, c.now);
+  if (session?.demo) return { error: json({ ok: false, code: 'demo' }, 403) };
+  if (!session?.acc) return { error: json({ ok: false, code: 'no_session' }, 401) };
+  const account = await c.accounts.byId(session.acc);
+  if (!account?.verified) return { error: json({ ok: false, code: 'no_session' }, 401) };
+  return { account };
+}
+
+async function readPhoto(store, id) {
+  try {
+    return (await store?.get(photoKey(id))) || null;
+  } catch {
+    return null;
+  }
+}
+
+// GET /api/perfil → { perfil }. POST /api/perfil:
+//   { accion: 'alias', alias }            alias nuevo ('' o null lo quita)
+//   { accion: 'foto', foto }              data URL (null la quita)
+//   { accion: 'clave', actual, nueva }    contraseña nueva (aviso por email)
+function profile(request, env, ctx) {
+  return withAccounts(env, ctx, async (c) => {
+    const { account, error } = await profileAccount(request, env, c);
+    if (error) return error;
+    if (request.method === 'GET') return json({ ok: true, perfil: profileOf(account, await readPhoto(c.photoStore, account.id)) }, 200);
+
+    let body = null;
+    try {
+      const text = await request.text();
+      if (text.length <= PROFILE_BODY_MAX) body = JSON.parse(text);
+    } catch {}
+    if (!body || typeof body !== 'object') return json({ ok: false, code: 'bad_request' }, 400);
+
+    if (body.accion === 'alias') {
+      const alias = cleanAlias(body.alias);
+      if (alias === undefined) return json({ ok: false, code: 'bad_alias' }, 400);
+      const saved = await c.accounts.update(account.id, { alias });
+      c.count?.('perfil:alias');
+      return json({ ok: true, perfil: profileOf(saved || { ...account, alias }, await readPhoto(c.photoStore, account.id)) }, 200);
+    }
+
+    if (body.accion === 'foto') {
+      if (!c.photoStore) return json({ ok: false, code: 'unavailable' }, 503);
+      if (body.foto === null) {
+        await c.photoStore.set(photoKey(account.id), null);
+        await c.accounts.update(account.id, { foto_at: null });
+        return json({ ok: true, perfil: profileOf(account, null) }, 200);
+      }
+      const photo = parsePhoto(body.foto);
+      if (photo.error) return json({ ok: false, code: photo.error }, 400);
+      await c.photoStore.set(photoKey(account.id), photo);
+      await c.accounts.update(account.id, { foto_at: iso(c.now) });
+      c.count?.('perfil:foto');
+      return json({ ok: true, perfil: profileOf(account, photo) }, 200);
+    }
+
+    if (body.accion === 'clave') {
+      // Los mismos límites que el acceso con email (por IP y por cuenta).
+      const blocked = await mailLimits(env, account.email, c);
+      if (blocked) return limitResponse(blocked);
+      if (!(await checkPassword(body.actual, account.pass_hash))) return json({ ok: false, code: 'bad_password' }, 400);
+      const problem = passwordProblem(body.nueva);
+      if (problem) return json({ ok: false, code: problem }, 400);
+      if (body.nueva === body.actual) return json({ ok: false, code: 'same_password' }, 400);
+      await c.accounts.update(account.id, { pass_hash: await hashPassword(body.nueva), reset_hash: null, reset_exp: null });
+      c.count?.('perfil:clave');
+      try {
+        await mailerOf(env, c)({ to: account.email, ...passwordChangedEmail(env) });
+      } catch (err) {
+        console.error(`Aviso de contraseña: ${err.message}`);
+      }
+      return json({ ok: true }, 200);
+    }
+    return json({ ok: false, code: 'bad_request' }, 400);
+  });
+}
+
 // POST /api/cambiar-uid { uid, exchange } (con la sesión de la cuenta):
 // corrige el UID de una cuenta que aún no sale como socio, lo comprueba en el
 // exchange al momento y devuelve la sesión nueva. Una cuenta que ya es socio
@@ -930,13 +1014,13 @@ export async function handleApi(request, env, options = {}) {
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, achievementStore = null, accounts = null, mailer = null, stats = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, achievementStore = null, photoStore = null, accounts = null, mailer = null, stats = null } = {}) {
   const cors = corsHeaders(request, env);
   // Contadores de esta petición (src/estadisticas.js): se guardan al final.
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/perfil': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -951,6 +1035,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/restablecer') response = await resetPassword(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
   else if (path === '/api/cambiar-uid') response = await changeUid(request, env, { fetchImpl, now, ip, store, limitStore, accounts, mailer, count });
   else if (path === '/api/baja') response = await unsubscribe(request, env, { fetchImpl, accounts, count });
+  else if (path === '/api/perfil') response = await profile(request, env, { fetchImpl, now, ip, limitStore, accounts, mailer, count, photoStore });
   else if (path === '/api/visita') response = await visit(request, { count });
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });

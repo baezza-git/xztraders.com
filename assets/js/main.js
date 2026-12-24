@@ -33,6 +33,7 @@ const API = {
   olvido: `${API_BASE}/api/olvido`,
   restablecer: `${API_BASE}/api/restablecer`,
   cambiarUid: `${API_BASE}/api/cambiar-uid`,
+  perfil: `${API_BASE}/api/perfil`,
   me: `${API_BASE}/api/me`,
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
@@ -87,6 +88,7 @@ const session = {
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem('xz_cb_estado'); // estado de la solicitud de cashback (CB_STATE_KEY)
+      localStorage.removeItem('xz_perfil'); // alias y foto del perfil (PROFILE_KEY)
     } catch {}
     dataCache.clear();
   },
@@ -612,6 +614,9 @@ const MEMBER_TABS = [
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles' },
+  // Mi perfil (alias, foto y contraseña): fuera de las pestañas; se llega desde el
+  // socio de abajo del menú lateral, la foto de arriba y el menú «Más».
+  { page: 'perfil', href: '/socios/perfil/', label: 'Mi perfil', icon: 'i-user', off: true },
 ];
 const MEMBER_PAGES = MEMBER_TABS.filter((tab) => tab.page).map((tab) => tab.page);
 
@@ -656,6 +661,7 @@ const SIDE_GROUPS = [
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
+  perfil: ['Mi perfil', 'Tu alias, tu foto y tu contraseña'],
   estrategia: ['Scalping Japonés', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   cashback: ['Cashback', 'Próximamente: lo que te devolverá cada operación, pagado cada día a las 4:00'],
@@ -792,9 +798,17 @@ function buildSide(page) {
   out.setAttribute('aria-label', 'Salir');
   out.title = 'Salir';
   out.append(icon('i-logout'));
-  // Iniciales del UID en el círculo (las mismas letras que ya enseña el UID tapado).
-  const avatar = el('span', 'side__avatar', String(sessionData()?.uid || '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'XZ');
-  user.append(avatar, who, eye, out);
+  // El círculo con la foto del perfil (o las iniciales) y el nivel: lleva a Mi perfil.
+  const me = el('a', 'side__me');
+  me.href = '/socios/perfil/';
+  me.title = 'Mi perfil';
+  if (page === 'perfil') me.setAttribute('aria-current', 'page');
+  const avatar = el('span', 'side__avatar');
+  avatar.dataset.meAvatar = '';
+  who.querySelector('small').dataset.meSub = who.querySelector('small').textContent;
+  who.querySelector('small').dataset.meOnly = ''; // poco sitio: el alias en lugar del nivel
+  me.append(avatar, who);
+  user.append(me, eye, out);
 
   side.append(brand, nav, trade, user);
   return side;
@@ -933,18 +947,25 @@ function buildMobileMenu(page) {
   // Panel «Más»: tu cuenta arriba, el resto por grupos y abajo Operar y Salir
   const more = newSheet('mas', 'Más secciones');
   const head = el('div', 'mmenu__head');
+  // Tu foto (o las iniciales), el UID y el alias con el nivel: lleva a Mi perfil.
+  const me = el('a', 'mmenu__me');
+  me.href = '/socios/perfil/';
+  me.setAttribute('aria-label', 'Mi perfil');
   const avatar = el('span', 'side__avatar mmenu__avatar');
-  avatar.append(icon('i-user'));
+  avatar.dataset.meAvatar = '';
   const who = el('div', 'mmenu__who');
   const uid = el('code', '', '');
   uid.dataset.uid = '';
-  who.append(uid, el('small', '', TIER_NAMES[sessionData()?.stats?.tierId] || 'Socio'));
+  const tier = el('small', '', TIER_NAMES[sessionData()?.stats?.tierId] || 'Socio');
+  tier.dataset.meSub = tier.textContent;
+  who.append(uid, tier);
+  me.append(avatar, who);
   const eye = el('button', 'mmenu__icon');
   eye.type = 'button';
   eye.dataset.uidToggle = '';
   eye.setAttribute('aria-label', 'Mostrar UID');
   eye.append(icon('i-eye'));
-  head.append(avatar, who, eye, closeButton());
+  head.append(me, eye, closeButton());
   more.append(head);
   more.append(cashbackLink(page, 'mmenu__cb'));
   const step = nextStep();
@@ -989,6 +1010,7 @@ function buildMobileMenu(page) {
   }
   more.append(
     group('Comunidad', [
+      tile('/socios/perfil/', 'Mi perfil', 'i-user', { current: page === 'perfil' }),
       tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
       installTile(),
@@ -1082,6 +1104,7 @@ function buildSearch(page) {
   }
   items.push({ label: 'Grupo VIP y señales', href: '/socios/notificaciones/', icon: 'i-bell', group: 'Comunidad', current: page === 'notificaciones' });
   items.push({ label: 'Soporte', href: LINKS.contact, icon: 'i-chat', group: 'Comunidad', external: true });
+  items.push({ label: 'Mi perfil', href: '/socios/perfil/', icon: 'i-user', group: 'Tu cuenta', current: page === 'perfil' });
 
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const trigger = el('button', 'cmdk-btn');
@@ -1191,6 +1214,15 @@ function initMemberNav() {
   // Menú lateral (escritorio) y título de la página en la barra de arriba.
   document.body.prepend(buildSide(page));
   document.body.classList.add('has-side');
+  // La foto del perfil (o las iniciales) arriba a la derecha: lleva a Mi perfil.
+  const me = el('a', 'dash-nav__me');
+  me.href = '/socios/perfil/';
+  me.setAttribute('aria-label', 'Mi perfil');
+  me.dataset.meAvatar = '';
+  if (page === 'perfil') me.setAttribute('aria-current', 'page');
+  document.querySelector('.dash-nav')?.prepend(me);
+  paintProfile();
+  loadProfileOnce();
   const [title, subtitle] = PAGE_META[page] || [];
   if (title) {
     const head = el('div', 'nav__title');
@@ -1287,6 +1319,264 @@ document.addEventListener('click', (event) => {
 // Con sesión abierta, el logo y los botones de entrar llevan al panel y se
 // ocultan los enlaces a la portada (página de entrar). Ver también
 // session-redirect.js, que lleva de la portada al panel.
+/* ---------- Perfil del socio (/socios/perfil/, API /api/perfil, src/perfil.js)
+   El alias y la foto se guardan en este navegador (localStorage, PROFILE_KEY)
+   para pintarlos al momento en el menú de cada página; se piden a la API una
+   vez por pestaña (sessionStorage) y al cambiarlos. */
+const PROFILE_KEY = 'xz_perfil';
+
+function profileCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(PROFILE_KEY));
+    return cached && cached.acc && cached.acc === sessionData()?.acc ? cached : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveProfile(perfil) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ acc: sessionData()?.acc, alias: perfil.alias || null, foto: perfil.foto || null }));
+  } catch {}
+  paintProfile();
+}
+
+// Iniciales: las del alias, o las dos primeras letras del UID.
+function profileInitials(alias) {
+  if (alias) {
+    const words = alias.split(/[\s._-]+/).filter(Boolean);
+    return (words.length > 1 ? words[0][0] + words[1][0] : alias.slice(0, 2)).toUpperCase();
+  }
+  return String(sessionData()?.uid || '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'XZ';
+}
+
+function paintAvatar(node, { alias, foto }) {
+  node.replaceChildren();
+  node.classList.toggle('has-photo', Boolean(foto));
+  if (foto) {
+    const img = el('img');
+    img.src = foto;
+    img.alt = '';
+    img.decoding = 'async';
+    node.append(img);
+  } else {
+    node.append(el('span', '', profileInitials(alias)));
+  }
+}
+
+function paintProfile() {
+  const cached = profileCache() || {};
+  document.querySelectorAll('[data-me-avatar]').forEach((node) => paintAvatar(node, cached));
+  document.querySelectorAll('[data-me-sub]').forEach((node) => {
+    node.textContent = 'meOnly' in node.dataset ? cached.alias || node.dataset.meSub : [cached.alias, node.dataset.meSub].filter(Boolean).join(' · ');
+  });
+}
+
+async function profileApi(body) {
+  try {
+    const res = await fetch(API.perfil, {
+      method: body ? 'POST' : 'GET',
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${session.get()}` },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const fallback = res.status === 429 ? 'rate_limited' : 'unavailable';
+    const data = await res.json().catch(() => null);
+    return data && typeof data.ok === 'boolean' ? data : { ok: false, code: fallback };
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
+}
+
+// Una vez por pestaña (o si no hay copia): el alias y la foto, de la API.
+function loadProfileOnce() {
+  const data = sessionData();
+  if (!data?.acc || data.demo || document.body.dataset.page === 'perfil') return;
+  try {
+    if (profileCache() && sessionStorage.getItem('xz_perfil_ok')) return;
+    sessionStorage.setItem('xz_perfil_ok', '1');
+  } catch {}
+  profileApi().then((res) => res.ok && saveProfile(res.perfil));
+}
+
+const PROFILE_ERRORS = {
+  bad_alias: 'Usa de 2 a 20 letras o números (vale espacio, punto, guion y guion bajo).',
+  photo_type: 'Sube una foto JPG, PNG o WebP.',
+  photo_big: 'Esa foto pesa demasiado: prueba con otra.',
+  photo_read: 'No se pudo leer esa foto: prueba con otra.',
+  bad_password: 'La contraseña actual no es correcta.',
+  password_short: 'La nueva necesita al menos 8 caracteres.',
+  password_long: 'La nueva es demasiado larga (máximo 128).',
+  same_password: 'La nueva tiene que ser distinta de la actual.',
+  mismatch: 'Las dos contraseñas nuevas no coinciden.',
+  rate_limited: 'Demasiados intentos: espera unos minutos.',
+  demo: 'En la cuenta de prueba no se puede cambiar nada.',
+  no_session: 'Tu sesión ha caducado: vuelve a entrar.',
+  unavailable: 'No se pudo guardar. Inténtalo de nuevo.',
+};
+
+// La foto, recortada en cuadrado (centro) a 256 × 256 y en JPEG de menos de 190 KB.
+async function squarePhoto(file) {
+  const SIZE = 256;
+  let source;
+  try {
+    source = await createImageBitmap(file);
+  } catch {
+    // Sin createImageBitmap: por un data URL (la CSP no deja blob: en img-src).
+    source = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+  const w = source.width;
+  const h = source.height;
+  if (!w || !h) throw new Error('sin tamaño');
+  const side = Math.min(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SIZE, SIZE);
+  source.close?.();
+  for (const quality of [0.86, 0.75, 0.6, 0.45]) {
+    const url = canvas.toDataURL('image/jpeg', quality);
+    if (url.length * 0.75 < 190_000) return url;
+  }
+  throw new Error('demasiado grande');
+}
+
+function initProfile() {
+  const root = document.querySelector('[data-prof]');
+  if (!root) return;
+  const data = sessionData();
+  const demo = Boolean(data?.demo);
+  const aliasForm = root.querySelector('[data-prof-alias]');
+  const passForm = root.querySelector('[data-prof-pass]');
+  const fileInput = root.querySelector('[data-prof-file]');
+  const removeBtn = root.querySelector('[data-prof-photo-remove]');
+  const photoMsg = root.querySelector('[data-prof-photo-msg]');
+  const bigAvatar = root.querySelector('[data-prof-avatar]');
+  let perfil = { ...(profileCache() || {}) };
+
+  const say = (node, text, ok = false) => {
+    node.textContent = text || '';
+    node.classList.toggle('is-ok', Boolean(text) && ok);
+    node.classList.toggle('is-error', Boolean(text) && !ok);
+  };
+  const errorText = (code) => PROFILE_ERRORS[code] || PROFILE_ERRORS.unavailable;
+  const busy = (form, on) => form.querySelectorAll('button, input').forEach((n) => (n.disabled = on || demo));
+
+  const render = () => {
+    paintAvatar(bigAvatar, perfil);
+    root.querySelector('[data-prof-name]').textContent = perfil.alias || 'Sin alias';
+    root.querySelector('[data-prof-name]').classList.toggle('is-empty', !perfil.alias);
+    root.querySelectorAll('[data-prof-email]').forEach((n) => (n.textContent = perfil.email || ''));
+    root.querySelector('[data-prof-exchange]').textContent = perfil.exchange === 'bingx' ? 'BingX' : perfil.exchange ? 'LBANK' : '—';
+    root.querySelector('[data-prof-since]').textContent = perfil.desde ? new Date(perfil.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+    root.querySelector('[data-prof-upload-label]').textContent = perfil.foto ? 'Cambiar foto' : 'Subir foto';
+    removeBtn.hidden = !perfil.foto || demo;
+    const user = root.querySelector('[data-prof-user]');
+    if (user) user.value = perfil.email || '';
+    if (document.activeElement !== aliasForm.elements.alias) aliasForm.elements.alias.value = perfil.alias || '';
+  };
+  const apply = (next) => {
+    perfil = { ...perfil, ...next };
+    saveProfile(perfil);
+    render();
+  };
+
+  render();
+  if (demo) {
+    root.querySelector('[data-prof-demo]').hidden = false;
+    root.querySelectorAll('input, button:not([data-logout])').forEach((n) => (n.disabled = true));
+    root.querySelector('.prof__upload')?.classList.add('is-disabled');
+    perfil = { ...perfil, exchange: sessionExchange() };
+    render();
+    return;
+  }
+
+  profileApi().then((res) => {
+    if (res.ok) apply(res.perfil);
+    else if (res.code === 'no_session') logout(true);
+    else say(photoMsg, 'No se pudo cargar tu perfil. Recarga la página.');
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) && file.type) return say(photoMsg, errorText('photo_type'));
+    if (file.size > 15_000_000) return say(photoMsg, errorText('photo_big'));
+    say(photoMsg, 'Subiendo…', true);
+    let foto;
+    try {
+      foto = await squarePhoto(file);
+    } catch {
+      return say(photoMsg, errorText('photo_read'));
+    }
+    bigAvatar.classList.add('is-busy');
+    const res = await profileApi({ accion: 'foto', foto });
+    bigAvatar.classList.remove('is-busy');
+    if (res.ok) {
+      apply({ foto: res.perfil.foto });
+      say(photoMsg, 'Foto guardada.', true);
+    } else say(photoMsg, errorText(res.code));
+  });
+
+  removeBtn.addEventListener('click', async () => {
+    removeBtn.disabled = true;
+    const res = await profileApi({ accion: 'foto', foto: null });
+    removeBtn.disabled = false;
+    if (res.ok) {
+      apply({ foto: null });
+      say(photoMsg, 'Foto quitada.', true);
+    } else say(photoMsg, errorText(res.code));
+  });
+
+  aliasForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const msg = aliasForm.querySelector('.prof__msg');
+    const alias = aliasForm.elements.alias.value.replace(/\s+/g, ' ').trim();
+    if (alias && (alias.length < 2 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(alias))) return say(msg, errorText('bad_alias'));
+    busy(aliasForm, true);
+    const res = await profileApi({ accion: 'alias', alias });
+    busy(aliasForm, false);
+    if (res.ok) {
+      apply({ alias: res.perfil.alias });
+      say(msg, res.perfil.alias ? 'Alias guardado.' : 'Alias quitado.', true);
+    } else say(msg, errorText(res.code));
+  });
+
+  passForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const msg = passForm.querySelector('.prof__msg');
+    const { actual, nueva, repite } = passForm.elements;
+    if (!actual.value) return say(msg, errorText('bad_password')), actual.focus();
+    if (nueva.value.length < 8) return say(msg, errorText('password_short')), nueva.focus();
+    if (nueva.value !== repite.value) return say(msg, errorText('mismatch')), repite.focus();
+    busy(passForm, true);
+    say(msg, '');
+    const res = await profileApi({ accion: 'clave', actual: actual.value, nueva: nueva.value });
+    busy(passForm, false);
+    if (res.ok) {
+      passForm.reset();
+      say(msg, 'Contraseña cambiada. Te hemos enviado un email de aviso.', true);
+    } else {
+      say(msg, errorText(res.code));
+      if (res.code === 'bad_password') actual.focus();
+    }
+  });
+}
+
 function initSessionNav() {
   if (!session.get()) return;
   document.querySelectorAll('[data-nav-login], #mobile-cta a, [data-home]').forEach((a) => {
@@ -1689,7 +1979,7 @@ function stepCard(step, where) {
 // tiene sus tareas, salvo para volver a operar.
 function initStepBanner(gated) {
   const step = nextStep();
-  if (!step || gated || !MEMBER_PAGES.includes(PAGE)) return;
+  if (!step || gated || !MEMBER_PAGES.includes(PAGE) || PAGE === 'perfil') return;
   if (PAGE === 'panel' && step.stage !== 'inactivo') return;
   const head = document.querySelector('main .page-head, main .dash-hero');
   if (!head) return;
@@ -7095,6 +7385,7 @@ else {
   }
   if (PAGE === 'academia' && !GATED) initAcademia();
   if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
+  if (PAGE === 'perfil') initProfile();
   if ((PAGE === 'tradingview' || PAGE === 'intradia') && !GATED) initTradingView();
   if (PAGE === 'calendario' && !GATED) initCalendar();
   if (PAGE === 'noticias' && !GATED) initNews();

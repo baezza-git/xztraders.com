@@ -16662,3 +16662,315 @@ body[data-page="panel"] .page-head + section {
 .adm-uid__scroll {
   overflow-x: auto;
 }
+
+/* ==========================================================================
+   Mi perfil (/socios/perfil/, main.js initProfile): foto, alias, contraseña
+   y datos de la cuenta. La foto (o las iniciales) sale también abajo del menú
+   lateral (.side__me) y arriba a la derecha en el móvil (.dash-nav__me).
+   ========================================================================== */
+[data-me-avatar] img,
+.prof__avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+[data-me-avatar].has-photo {
+  overflow: hidden;
+  padding: 0;
+}
+
+.side__me {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: -4px 0 -4px -4px;
+  padding: 4px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+
+.side__me:hover,
+.side__me[aria-current='page'] {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.side__me:focus-visible {
+  outline: 2px solid rgba(180, 184, 255, 0.6);
+  outline-offset: 1px;
+}
+
+.dash-nav__me {
+  display: grid;
+  flex: none;
+  place-items: center;
+  order: 9;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: #1c1c22;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.dash-nav__me[aria-current='page'] {
+  border-color: rgba(180, 184, 255, 0.7);
+}
+
+@media (min-width: 1021px) {
+  body.has-side .nav .dash-nav__me {
+    display: none;
+  }
+}
+
+.prof {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.prof__card {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+}
+
+.prof__head {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+
+.prof__avatar {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, rgba(124, 108, 255, 0.35), #15151b 70%);
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: opacity 0.2s;
+}
+
+.prof__avatar.is-busy {
+  opacity: 0.45;
+}
+
+.prof__who {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.prof__name {
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prof__name.is-empty {
+  color: var(--text-3);
+}
+
+.prof__mail {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prof__photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.prof__upload {
+  cursor: pointer;
+}
+
+.prof__upload:focus-within {
+  outline: 2px solid rgba(180, 184, 255, 0.6);
+  outline-offset: 2px;
+}
+
+.prof__upload.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.prof__title {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.prof__hint {
+  margin-top: -8px;
+  color: var(--text-3);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.prof__row {
+  display: flex;
+  gap: 10px;
+}
+
+.prof__input {
+  width: 100%;
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+.prof__input:disabled {
+  opacity: 0.6;
+}
+
+.prof__field {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.prof__submit {
+  justify-self: start;
+}
+
+.prof__msg {
+  min-height: 1px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.prof__msg:empty {
+  display: none;
+}
+
+.prof__msg.is-ok {
+  color: #8ee6b4;
+}
+
+.prof__msg.is-error {
+  color: #ff9a9a;
+}
+
+.prof__note {
+  padding: 12px 14px;
+  border: 1px solid rgba(245, 210, 122, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(240, 185, 58, 0.08);
+  color: #f5d27a;
+  font-size: 14px;
+}
+
+.prof__data {
+  display: grid;
+  gap: 0;
+}
+
+.prof__data div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.prof__data div:last-child {
+  border-bottom: 0;
+}
+
+.prof__data dt {
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.prof__data dd {
+  overflow: hidden;
+  min-width: 0;
+  font-size: 14px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prof__data code {
+  font-family: var(--mono);
+}
+
+.prof__out {
+  justify-self: start;
+}
+
+@media (max-width: 560px) {
+  .prof__card {
+    padding: 18px;
+  }
+
+  .prof__head {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .prof__photo-actions {
+    justify-content: center;
+  }
+
+  .prof__row {
+    flex-direction: column;
+  }
+
+  .prof__submit,
+  .prof__out {
+    justify-self: stretch;
+  }
+}
+
+.mmenu__me {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mmenu__me .mmenu__avatar {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mmenu__me .mmenu__who small,
+.side__me .side__who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
