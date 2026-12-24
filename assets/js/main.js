@@ -688,7 +688,7 @@ const PAGE_META = {
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
-  notificaciones: ['Grupo VIP y señales', 'Date de alta en el bot con tu UID'],
+  notificaciones: ['Grupo Señales', 'Date de alta en el bot con tu UID'],
 };
 const TIER_NAMES = { socio: 'XZ SOCIO', bronce: 'XZ BRONCE', plata: 'XZ PLATA', oro: 'XZ ORO', esmeralda: 'XZ ESMERALDA', platino: 'XZ PLATINO', diamante: 'XZ DIAMANTE', elite: 'XZ ÉLITE', maestro: 'XZ MAESTRO', leyenda: 'XZ LEYENDA' };
 // Para entrar al grupo VIP son los mismos pasos que para las señales: esta página.
@@ -779,8 +779,8 @@ function buildSide(page) {
     }
   }
   nav.append(el('p', 'side__group', 'Comunidad'));
-  // Grupo VIP y señales: los mismos pasos en el bot, en una sola página.
-  nav.append(sideLink('/socios/notificaciones/', 'Grupo VIP y señales', 'i-bell', { current: page === 'notificaciones', locked: pageLocked('notificaciones') }));
+  // Grupo Señales: los mismos pasos en el bot, en una sola página.
+  nav.append(sideLink('/socios/notificaciones/', 'Grupo Señales', 'i-bell', { current: page === 'notificaciones', locked: pageLocked('notificaciones') }));
   nav.append(sideLink(LINKS.contact, 'Soporte', 'i-chat', { external: true }));
 
   const trade = el('a', 'side__trade');
@@ -1021,7 +1021,7 @@ function buildMobileMenu(page) {
   more.append(
     group('Comunidad', [
       tile('/socios/perfil/', 'Mi perfil', 'i-user', { current: page === 'perfil' }),
-      tile('/socios/notificaciones/', 'VIP y señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
+      tile('/socios/notificaciones/', 'Grupo Señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
       installTile(),
     ])
@@ -1112,7 +1112,7 @@ function buildSearch(page) {
       if (tab && !tab.off) items.push({ label: tab.label, href: tab.href, icon: tab.icon, group, current: id === page });
     }
   }
-  items.push({ label: 'Grupo VIP y señales', href: '/socios/notificaciones/', icon: 'i-bell', group: 'Comunidad', current: page === 'notificaciones' });
+  items.push({ label: 'Grupo Señales', href: '/socios/notificaciones/', icon: 'i-bell', group: 'Comunidad', current: page === 'notificaciones' });
   items.push({ label: 'Soporte', href: LINKS.contact, icon: 'i-chat', group: 'Comunidad', external: true });
   items.push({ label: 'Mi perfil', href: '/socios/perfil/', icon: 'i-user', group: 'Tu cuenta', current: page === 'perfil' });
 
