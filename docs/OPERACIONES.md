@@ -21,7 +21,7 @@ Las horas de Netlify van en UTC. En Madrid son +1 h en invierno y +2 h en verano
 
 | Hora (Madrid, invierno) | Tarea | Archivo | Qué hace |
 | --- | --- | --- | --- |
-| 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario») |
+| 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario»). Antes pregunta al exchange por el UID de los registros de los 2 últimos días (`checkNewUids`: hasta 12, uno cada 2,5 s, 15 s como mucho): en «Registros ayer» sale ✓ Validado, ✓ Validado · con depósito, ✗ No es referido, ✗ Referido de otro o Sin comprobar (si no dio tiempo, lo que vio la revisión de correos) |
 | 17:07 | **Revisión de socios y emails automáticos** (1.ª pasada) | `correos-cron.mjs` → `correos-job.mjs` → `src/correos.js` | Revisa con el exchange cada cuenta confirmada, apunta su fase y manda el email que le toque |
 | 18:07 | **Revisión de socios** (2.ª pasada) | Los mismos | Solo revisa las cuentas que no dio tiempo a ver en la primera |
 | Siempre | **Contadores** | `src/estadisticas.js` | Cada visita, registro, entrada, email y error suma en la tabla `estadisticas` |

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { memoryAccounts } from '../src/cuentas.js';
 import { madridDay, memoryStats, visitPath } from '../src/estadisticas.js';
-import { buildReport, reportDay, reportEmail, sendReport } from '../src/informe.js';
+import { buildReport, checkNewUids, reportDay, reportEmail, sendReport } from '../src/informe.js';
 import { runMailJob } from '../src/correos.js';
 import { handleApi } from '../src/handler.js';
 
@@ -43,6 +43,38 @@ describe('informe diario', () => {
     assert.match(email.subject, /^⚠️ Informe XZ TRADERS · 23 dic · 2 registros · 1 depósito$/);
     assert.ok(email.html.includes('b@x.com') && !email.html.includes('yo@x.com'));
     assert.ok(!email.html.includes('pass_hash'));
+  });
+
+  it('UID de los registros: validado, con depósito, no referido o sin comprobar', async () => {
+    const accounts = [
+      { id: 'a', email: 'a@x.com', exchange: 'lbank', uid: 'LBA1', verified: true, created_at: iso(AYER) },
+      { id: 'b', email: 'b@x.com', exchange: 'lbank', uid: 'LBA2', verified: true, created_at: iso(AYER) },
+      { id: 'c', email: 'c@x.com', exchange: 'lbank', uid: 'LBA3', verified: true, created_at: iso(AYER) },
+      { id: 'd', email: 'd@x.com', exchange: 'bingx', uid: '123', verified: false, created_at: iso(AYER), mail_stage: 'uid' },
+      { id: 'e', email: 'e@x.com', exchange: 'lbank', uid: 'LBA5', verified: true, created_at: iso(AYER - 30 * DAY) },
+    ];
+    const results = { LBA1: { ok: true, stats: { deposited: false } }, LBA2: { ok: true, stats: { deposited: true } }, LBA3: { ok: true, stats: { pending: 'not_registered' } } };
+    const asked = [];
+    const check = async (a) => {
+      asked.push(a.uid);
+      if (a.uid === '123') throw new Error('sin red');
+      return { result: results[a.uid] };
+    };
+    const uidChecks = await checkNewUids(accounts, { check, now: NOW, sleep: async () => {} });
+    assert.deepEqual(asked, ['LBA1', 'LBA2', 'LBA3', '123']); // la cuenta antigua no se pregunta
+    const r = buildReport({ accounts, stats: {}, now: NOW, uidChecks });
+    assert.deepEqual(Object.fromEntries(r.registered.map((a) => [a.id, a.uidState])), { a: 'ok', b: 'deposito', c: 'not_registered', d: 'not_registered' });
+    const { html } = reportEmail(r);
+    assert.ok(html.includes('✓ Validado · con depósito') && html.includes('✗ No es referido') && html.includes('2 UID validados'));
+    // Sin comprobación ni tarea de correos: «Sin comprobar».
+    assert.equal(buildReport({ accounts: [accounts[0]], stats: {}, now: NOW }).registered[0].uidState, 'unknown');
+    // Tope de tiempo: para cuando se acaba.
+    let t = 0;
+    const few = await checkNewUids(accounts, { check, now: NOW, sleep: async () => {}, budgetMs: 10, clock: () => (t += 6) });
+    assert.equal(Object.keys(few).length, 1);
+    // Un exchange que no contesta no para el informe.
+    const slow = await checkNewUids(accounts.slice(0, 1), { check: () => new Promise(() => {}), now: NOW, budgetMs: 20 });
+    assert.deepEqual(slow, {});
   });
 
   it('avisa si la revisión de correos no se ejecutó', () => {

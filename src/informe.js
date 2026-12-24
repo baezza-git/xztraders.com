@@ -63,8 +63,27 @@ const pick = (o, prefix) =>
     .map(([k, n]) => [k.slice(prefix.length), n])
     .sort((a, b) => b[1] - a[1]);
 
+// ¿El UID es de un referido de XZ TRADERS? Con la comprobación de ahora
+// (uidChecks, de sendReport) o, si no la hay, con la de la tarea de correos.
+const UID_STATE = {
+  ok: '✓ Validado',
+  deposito: '✓ Validado · con depósito',
+  not_registered: '✗ No es referido',
+  not_direct: '✗ Referido de otro',
+  unknown: 'Sin comprobar',
+};
+export function uidState(account, live) {
+  if (live?.stats) {
+    if (live.stats.pending) return UID_STATE[live.stats.pending] ? live.stats.pending : 'not_registered';
+    return live.stats.deposited ? 'deposito' : 'ok';
+  }
+  if (!account.mail_stage) return 'unknown';
+  if (account.mail_stage === 'uid') return 'not_registered';
+  return account.mail_stage === 'deposito' ? 'ok' : 'deposito';
+}
+
 // Junta los datos del informe (sin HTML: así se puede probar).
-export function buildReport({ accounts, stats, week = [], now, cashback = [] }) {
+export function buildReport({ accounts, stats, week = [], now, cashback = [], uidChecks = {} }) {
   const { day, inDay } = reportDay(now);
   const members = accounts.filter((a) => a.verified && !a.master);
   const s = stats || {};
@@ -77,7 +96,7 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [] }) 
   const changes = members.filter((a) => a.mail_stage_prev && inDay(a.mail_changed_at));
   const newDeposits = changes.filter((a) => ['uid', 'deposito'].includes(a.mail_stage_prev) && ['operar', 'activo'].includes(a.mail_stage));
   const firstTrades = changes.filter((a) => ['uid', 'deposito', 'operar'].includes(a.mail_stage_prev) && a.mail_stage === 'activo');
-  const registered = accounts.filter((a) => inDay(a.created_at) && !a.master);
+  const registered = accounts.filter((a) => inDay(a.created_at) && !a.master).map((a) => ({ ...a, uidState: uidState(a, uidChecks[a.id]) }));
   const inactive = members
     .filter((a) => a.mail_stage === 'inactivo')
     .map((a) => ({ ...a, days: Math.floor((now - Date.parse(a.mail_stage_at)) / DAY) + 30 }))
@@ -177,7 +196,7 @@ ${alerts}
 ${h2('Socios')}
 ${kpis([
   ['Socios', fmt(r.members), `${fmt(r.unverified)} sin confirmar email`],
-  ['Registros ayer', fmt(r.registered.length), `${fmt(r.verifiedToday)} confirmaron`],
+  ['Registros ayer', fmt(r.registered.length), `${fmt(r.verifiedToday)} confirmaron · ${fmt(r.registered.filter((a) => ['ok', 'deposito'].includes(a.uidState)).length)} UID validados`],
   ['Entraron ayer', fmt(r.logins), 'socios distintos'],
 ])}
 ${kpis([
@@ -201,7 +220,8 @@ ${table(['Exchange', 'Socios'], Object.entries(r.byExchange).map(([k, n]) => [k,
 ${h2('Cambios de fase ayer')}
 ${table(['Socio', 'De → a'], r.changes.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, `${STAGE_NAME[a.mail_stage_prev] || a.mail_stage_prev} → ${STAGE_NAME[a.mail_stage] || a.mail_stage}`]))}
 ${h2('Registros ayer')}
-${table(['Email · UID', 'Email confirmado'], r.registered.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, a.verified ? 'Sí' : 'No']))}
+${table(['Email · UID', 'Email confirmado', 'UID'], r.registered.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, a.verified ? 'Sí' : 'No', UID_STATE[a.uidState]]))}
+<tr><td style="padding:8px 28px 0;font-size:12px;color:#686874">UID comprobado con el exchange al hacer el informe. «No es referido»: esa cuenta no se creó con tu enlace.</td></tr>
 ${h2('Inactivos (30+ días sin operar)')}
 ${table(['Socio', 'Días sin operar'], r.inactive.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, fmt(a.days)]), 'Ningún socio inactivo.')}
 ${h2('Emails enviados ayer')}
@@ -254,7 +274,34 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
 }
 
 // Junta todo y lo manda (lo llama informe-cron.mjs).
-export async function sendReport({ env, accounts, stats, mailer, now = Date.now() }) {
+// Pregunta al exchange por los UID de los registros de ayer (y de hoy, por si
+// acaso), uno cada pauseMs por el límite de LBANK y con un tope de tiempo: la
+// función programada tiene 30 s. Lo que no dé tiempo sale con la tarea de correos.
+export async function checkNewUids(all, { check, now, budgetMs = 15_000, pauseMs = 2_500, sleep = (t) => new Promise((r) => setTimeout(r, t)), clock = () => Date.now() }) {
+  const out = {};
+  if (!check) return out;
+  const since = now - 2 * DAY - 3_600_000;
+  const list = all.filter((a) => !a.master && Date.parse(a.created_at) >= since).slice(0, 12);
+  const start = clock();
+  for (const [i, a] of list.entries()) {
+    if (clock() - start > budgetMs) break;
+    if (i) await sleep(pauseMs);
+    // Cada pregunta, como mucho lo que quede del tope: el informe sale siempre.
+    const left = Math.max(1_000, budgetMs - (clock() - start));
+    let timer;
+    try {
+      const c = await Promise.race([check(a), new Promise((_, no) => (timer = setTimeout(() => no(new Error('sin respuesta a tiempo')), left)))]);
+      if (!c.error && c.result) out[a.id] = c.result;
+    } catch (err) {
+      console.error(`Informe: UID sin comprobar (${err.message})`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return out;
+}
+
+export async function sendReport({ env, accounts, stats, mailer, check = null, now = Date.now() }) {
   const { day } = reportDay(now);
   const days = [];
   for (let i = 0; i < 7; i++) days.push(madridDay(Date.parse(`${day}T12:00:00Z`) - i * DAY));
@@ -266,7 +313,9 @@ export async function sendReport({ env, accounts, stats, mailer, now = Date.now(
   } catch (err) {
     console.error(`Informe: solicitudes de cashback sin leer (${err.message})`);
   }
-  const report = buildReport({ accounts: await accounts.all(), stats: week[0], week, now, cashback });
+  const all = await accounts.all();
+  const uidChecks = await checkNewUids(all, { check, now });
+  const report = buildReport({ accounts: all, stats: week[0], week, now, cashback, uidChecks });
   // El Excel va siempre que haya alguna solicitud (pendientes y todas).
   const attachments = report.cashback.total ? [{ filename: `cashback-solicitudes-${madridDay(now)}.xlsx`, content: cashbackWorkbook(cashback).toString('base64') }] : [];
   await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }), attachments });
