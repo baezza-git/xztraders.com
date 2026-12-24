@@ -151,10 +151,20 @@ function saveSession(token, profile) {
 async function apiJson(url, maxAgeMs) {
   const hit = maxAgeMs && dataCache.get(`api:${url}`, maxAgeMs);
   if (hit) return hit.body;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${session.get()}` } });
-  const body = await res.json();
-  if (maxAgeMs && body?.ok) dataCache.set(`api:${url}`, { body });
-  return body;
+  // Si Netlify corta por exceso de peticiones (429, sin CORS: el fetch falla) o
+  // la API no responde, se reintenta dos veces (a los 2 y a los 5 segundos).
+  for (const wait of [2000, 5000, 0]) {
+    try {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${session.get()}` } });
+      if (wait && (res.status === 429 || res.status >= 500)) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      if (maxAgeMs && body?.ok) dataCache.set(`api:${url}`, { body });
+      return body;
+    } catch (err) {
+      if (!wait) throw err;
+      await new Promise((ok) => setTimeout(ok, wait));
+    }
+  }
 }
 
 /*
@@ -1395,7 +1405,9 @@ function loadProfileOnce() {
     if (profileCache() && sessionStorage.getItem('xz_perfil_ok')) return;
     sessionStorage.setItem('xz_perfil_ok', '1');
   } catch {}
-  profileApi().then((res) => res.ok && saveProfile(res.perfil));
+  const load = () => profileApi().then((res) => res.ok && saveProfile(res.perfil));
+  if (document.prerendering) document.addEventListener('prerenderingchange', load, { once: true });
+  else load();
 }
 
 const PROFILE_ERRORS = {

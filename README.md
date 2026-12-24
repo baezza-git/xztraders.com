@@ -254,7 +254,7 @@ printf '%s' 'CONTENIDO_EXACTO_ENTRE_LAS_ETIQUETAS' | openssl dgst -sha256 -binar
   - por IP: 5 UID distintos al día → `too_many_uids` (frena a quien prueba UID ajenos);
   - por UID: 20 intentos por hora, vengan de la IP que vengan → `rate_limited`;
   - global: 10 comprobaciones en LBANK por minuto, para no agotar la cuota de la clave (5 peticiones cada 10 s) → `busy`. Las actualizaciones en segundo plano de los paneles abiertos (con la sesión del mismo UID, sin contraseña) solo pueden usar 6: las otras 4 quedan para quien entra (`REFRESH_RESERVE`).
-  Las IP y los UID se guardan como HMAC con `SESSION_SECRET`, nunca en claro. Además, Netlify corta a 30 peticiones por minuto por IP antes de ejecutar la función (`rateLimit` en `netlify/functions/api.mjs`).
+  Las IP y los UID se guardan como HMAC con `SESSION_SECRET`, nunca en claro. Además, Netlify corta a 120 peticiones por minuto por IP (con 30 se cortaban las secciones al navegar rápido: cada página pide varios datos y la precarga también) antes de ejecutar la función (`rateLimit` en `netlify/functions/api.mjs`).
 - El resultado de cada UID se guarda 4 minutos en Blobs: volver a entrar no gasta llamadas a LBANK.
 - Los errores nunca devuelven detalles (solo un código); el detalle queda en el registro de Netlify, sin claves. Las respuestas de la API llevan `Cache-Control: no-store`, `nosniff`, `X-Frame-Options: DENY` y CSP.
 - La web (GitHub Pages) no puede enviar cabeceras: la CSP va en `<meta>` y, si alguien la mete en un iframe, la página se oculta (script del `<head>`). `netlify/static/_headers` protege la página de la API en Netlify.
