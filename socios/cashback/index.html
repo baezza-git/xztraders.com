@@ -26,9 +26,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224c" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224d" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261224c" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261224d" defer blocking="render"></script>
       </head>
 
   <body data-page="cashback">
@@ -135,9 +135,9 @@
         <section class="dash-hero">
           <div class="container">
             <div class="dash-hero__text offers-hero">
-              <p class="eyebrow">Próximamente · Cashback diario en LBANK</p>
+              <p class="eyebrow">Cashback diario en LBANK</p>
               <h1 class="title title--xl">Opera más barato. <span class="shine">Cobra cada día.</span></h1>
-              <p class="lead">Muy pronto, cada operación de futuros en LBANK te devolverá cashback. Cada día, sin hacer nada.</p>
+              <p class="lead">Cada operación de futuros en LBANK te devuelve cashback. Solicítalo una vez y cobra cada día, sin hacer nada.</p>
             </div>
           </div>
         </section>
@@ -195,15 +195,17 @@
 
         <section class="dash-sec dash-sec--tight">
           <div class="container cb-grid">
-            <article class="cy-panel cb-soon" data-cb-soon hidden>
-              <span class="cb-soon__badge">PRÓXIMAMENTE</span>
-              <h2 class="cy-panel__title">Estamos preparando tu cashback</h2>
-              <p class="dash-sub">Aquí verás lo que cobras cada día, este mes y en total. Te llegará solo.</p>
+            <article class="cy-panel cb-soon cb-req" data-cb-req hidden>
+              <span class="cb-soon__badge" data-cb-req-badge>GRATIS</span>
+              <h2 class="cy-panel__title" data-cb-req-title>Activa tu cashback</h2>
+              <p class="dash-sub" data-cb-req-text>Solicítalo y lo activamos en tu cuenta de LBANK: te devolvemos el 10 % de tus comisiones de futuros, cada día.</p>
               <ul class="cb-soon__list">
                 <li><svg aria-hidden="true"><use href="#i-cashback" /></svg>Cashback en cada operación de futuros</li>
                 <li><svg aria-hidden="true"><use href="#i-calendar" /></svg>Pago diario y automático, a las 4:00 (hora de España)</li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg>Para todos los socios de LBANK con nuestro enlace</li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg>Para socios de LBANK con nuestro enlace</li>
               </ul>
+              <button class="btn cb-req__btn" type="button" data-cb-req-btn><span class="login__spinner" aria-hidden="true"></span><span>Solicitar cashback</span></button>
+              <p class="cb-req__msg" data-cb-req-msg role="alert" hidden></p>
             </article>
 
             <article class="cy-panel" data-cb-live>
@@ -286,7 +288,7 @@
               <li><svg aria-hidden="true"><use href="#i-calendar" /></svg><span><strong>Pago diario y automático.</strong> Te llega solo a LBANK, cada día.</span></li>
               <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Operarás más barato.</strong> El mismo trading de siempre te costará menos.</span></li>
             </ul>
-            <p class="cb-fine">Próximamente, para cuentas de LBANK con nuestro enlace. Es un descuento, no una ganancia: operar con apalancamiento tiene riesgo. La calculadora es una estimación.</p>
+            <p class="cb-fine">Para cuentas de LBANK con nuestro enlace, con la solicitud aprobada. Es un descuento, no una ganancia: operar con apalancamiento tiene riesgo. La calculadora es una estimación.</p>
           </div>
         </section>
       </div>

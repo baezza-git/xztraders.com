@@ -71,3 +71,12 @@ returns void language sql security invoker set search_path = '' as $$
 $$;
 revoke execute on function public.sumar_estadisticas(date, jsonb) from public, anon, authenticated;
 grant execute on function public.sumar_estadisticas(date, jsonb) to service_role;
+
+-- Cashback: el socio lo solicita en /socios/cashback/ y el dueño lo aprueba a
+-- mano en /socios/admin/ (src/handler.js). Llega en el Excel del informe diario.
+alter table public.socios add column if not exists cb_estado text check (cb_estado in ('pendiente', 'aprobado', 'rechazado'));
+alter table public.socios add column if not exists cb_solicitado_at timestamptz; -- cuándo lo pidió
+alter table public.socios add column if not exists cb_revisado_at   timestamptz; -- cuándo se aprobó o rechazó
+alter table public.socios add column if not exists cb_desde         timestamptz; -- desde qué día de LBANK cuenta (aprobado)
+alter table public.socios add column if not exists cb_datos         jsonb;       -- depósito y volumen de su última visita
+create index if not exists socios_cb_estado on public.socios (cb_solicitado_at) where cb_estado is not null;

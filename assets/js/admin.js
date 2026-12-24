@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Administración del torneo (/socios/admin/): estado de las actualizaciones, botones
+   Administración (/socios/admin/): solicitudes de cashback (aprobar o
+   rechazar), estado de las actualizaciones del torneo, botones
    para actualizar o cerrar, ganadores con UID completos para pagar e imágenes
    para redes (historia y post) dibujadas en un canvas, como las que generaba
    torneos-lbank. La clave (TORNEO_ADMIN_KEY) se guarda solo en esta pestaña.
@@ -79,6 +80,7 @@
     renderState();
     renderPayments();
     renderSelect();
+    loadCashback();
     return true;
   }
 
@@ -667,6 +669,101 @@
     }, 'image/png');
   }
 
+  // ---------- Solicitudes de cashback (GET/POST /api/admin/cashback) ----------
+
+  const CB_API = API.replace('/torneo', '/cashback');
+  const CB_STATE = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' };
+  let cbList = [];
+  const day = (ms) => (ms ? new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Shanghai' }) : '—');
+  const usdt = (n) => `${nf2.format(n || 0)} USDT`;
+
+  async function cbApi(method = 'GET', body) {
+    const res = await fetch(CB_API, { method, headers: { 'X-Admin-Key': store.get(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return res.json().catch(() => ({}));
+  }
+
+  async function loadCashback() {
+    const msg = $('[data-adm-cb-msg]');
+    const json = await cbApi().catch(() => ({}));
+    if (!json.ok) {
+      msg.hidden = false;
+      msg.textContent = ERRORS[json.code] || 'No se han podido cargar las solicitudes de cashback.';
+      return;
+    }
+    msg.hidden = true;
+    cbList = json.solicitudes || [];
+    renderCashback();
+  }
+
+  function renderCashback() {
+    const filter = $('[data-adm-cb-filter]').value;
+    const pending = cbList.filter((s) => s.estado === 'pendiente').length;
+    const chip = $('[data-adm-cb-chip]');
+    chip.textContent = pending ? `${pending} por aprobar` : 'Nada por aprobar';
+    chip.className = `chip${pending ? ' chip--error' : ' chip--ok'}`;
+    // Pendientes: las más antiguas primero.
+    const list = cbList.filter((s) => !filter || s.estado === filter).sort((a, b) => (filter === 'pendiente' ? a.solicitado - b.solicitado : b.solicitado - a.solicitado));
+    const box = $('[data-adm-cb]');
+    if (!list.length) {
+      box.replaceChildren(el('li', 'adm-cb__empty', filter === 'pendiente' ? 'No hay solicitudes pendientes.' : 'No hay solicitudes.'));
+      return;
+    }
+    box.replaceChildren(
+      ...list.map((s) => {
+        const d = s.datos || {};
+        const li = el('li', `adm-cb__item is-${s.estado}`);
+        const head = el('div', 'adm-cb__head');
+        const who = el('div', 'adm-cb__who');
+        who.append(el('strong', 'adm-cb__uid', s.uid), el('span', '', s.email));
+        head.append(who, el('span', `chip adm-cb__state is-${s.estado}`, CB_STATE[s.estado] || s.estado));
+        const facts = el('dl', 'adm-cb__facts');
+        const fact = (k, v) => {
+          const w = el('div');
+          w.append(el('dt', '', k), el('dd', '', v));
+          facts.append(w);
+        };
+        fact('Solicitado', s.solicitado ? when(s.solicitado) : '—');
+        fact('Depósito', d.deposito ? (Number.isFinite(d.depositoUsdt) ? usdt(d.depositoUsdt) : 'Sí (mínimo cumplido)') : 'No');
+        fact('Volumen semana', usdt(d.volSemana));
+        fact('Volumen mes', usdt(d.volMes));
+        fact('Mes anterior', usdt(d.volMesAnterior));
+        fact('Volumen total', usdt(d.volTotal));
+        fact('Última operación', day(d.ultimaOperacion));
+        fact('Socio desde', day(d.socioDesde));
+        if (s.estado === 'aprobado') fact('Cashback desde', day(s.desde));
+        if (s.revisado) fact(s.estado === 'aprobado' ? 'Aprobado' : 'Revisado', when(s.revisado));
+        const actions = el('div', 'adm-actions adm-cb__actions');
+        const button = (label, estado, cls) => {
+          const b = el('button', `btn${cls ? ` ${cls}` : ''}`, label);
+          b.type = 'button';
+          b.addEventListener('click', () => review(s, estado, b));
+          actions.append(b);
+        };
+        if (s.estado !== 'aprobado') button('Aprobar', 'aprobado');
+        if (s.estado !== 'rechazado') button('Rechazar', 'rechazado', 'btn--line');
+        if (s.estado !== 'pendiente') button('Volver a pendiente', 'pendiente', 'btn--line');
+        li.append(head, facts, actions);
+        return li;
+      })
+    );
+  }
+
+  async function review(s, estado, button) {
+    const ask = { aprobado: `¿Aprobar el cashback de ${s.uid}? Hazlo después de darlo de alta en LBANK.`, rechazado: `¿Rechazar la solicitud de ${s.uid}?`, pendiente: `¿Volver a poner pendiente la solicitud de ${s.uid}?` }[estado];
+    if (!confirm(ask)) return;
+    button.disabled = true;
+    const json = await cbApi('POST', { id: s.id, estado }).catch(() => ({}));
+    if (!json.ok) {
+      button.disabled = false;
+      const msg = $('[data-adm-cb-msg]');
+      msg.hidden = false;
+      msg.textContent = ERRORS[json.code] || 'No se ha podido guardar. Inténtalo de nuevo.';
+      return;
+    }
+    cbList = cbList.map((x) => (x.id === s.id ? json.solicitud : x));
+    renderCashback();
+  }
+
   // ---------- Arranque ----------
 
   $('[data-adm-form]').addEventListener('submit', async (e) => {
@@ -680,6 +777,8 @@
   document.querySelectorAll('[data-adm-run]').forEach((b) => b.addEventListener('click', () => run(b.dataset.admRun)));
   document.querySelectorAll('[data-adm-download]').forEach((b) => b.addEventListener('click', () => download(b.dataset.admDownload)));
   $('[data-adm-week]').addEventListener('change', drawSelected);
+  $('[data-adm-cb-filter]').addEventListener('change', renderCashback);
+  $('[data-adm-cb-reload]').addEventListener('click', loadCashback);
   $('[data-adm-logout]').addEventListener('click', () => {
     store.set('');
     clearInterval(poll);

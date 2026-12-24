@@ -8,6 +8,10 @@
                        → cuentas de socio con email verificado (src/cuentas.js)
      GET  /api/me      → panel del token (Authorization: Bearer <token>)
      GET  /api/torneo  → clasificación del torneo semanal, solo con sesión (src/torneo/)
+     GET  /api/cashback      → estado de la solicitud de cashback (src/solicitudes.js)
+     POST /api/cashback      → solicitar el cashback (queda «pendiente»)
+     GET  /api/admin/cashback → solicitudes de cashback (X-Admin-Key = TORNEO_ADMIN_KEY)
+     POST /api/admin/cashback { id, estado } → aprobar, rechazar o volver a pendiente
      GET  /api/admin/torneo  → administración del torneo (X-Admin-Key = TORNEO_ADMIN_KEY)
      POST /api/admin/torneo  { action: 'update' | 'close', force } → lanza la actualización
    ========================================================================== */
@@ -36,6 +40,7 @@ import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
 import { isBot, track, visitPath } from './estadisticas.js';
 import { log } from './log.js';
+import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -924,6 +929,81 @@ async function admin(request, env, { now, ip, limitStore, tournamentStore, trigg
   return json({ ok: true, started: true }, 202);
 }
 
+// ───────────────────────── Solicitudes de cashback (src/solicitudes.js)
+
+// GET: el estado de su solicitud (y guarda su depósito y volumen para el
+// Excel, como mucho cada 30 min). POST: la solicita; queda «pendiente».
+async function cashbackRequest(request, env, ctx) {
+  const session = memberSession(request, env, ctx.now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 401);
+  if (session.demo) {
+    if (request.method === 'POST') return json({ ok: false, code: 'demo' }, 200);
+    return json({ ok: true, cashback: cashbackState(null) }, 200);
+  }
+  if (!session.acc) return json({ ok: false, code: 'no_session' }, 401);
+  return withAccounts(env, ctx, async (c) => {
+    const account = await c.accounts.byId(session.acc);
+    if (!account?.verified) return json({ ok: false, code: 'no_session' }, 401);
+    // La cuenta master ve la pantalla de un socio aprobado, sin guardar nada.
+    if (account.master) return json({ ok: true, cashback: { estado: 'aprobado', solicitado: null, revisado: null, desde: null } }, 200);
+    if (account.exchange !== 'lbank') return json({ ok: false, code: 'lbank_only' }, 200);
+    if (request.method === 'GET') {
+      const saved = Number(account.cb_datos?.at) || 0;
+      if (account.cb_estado && c.now - saved >= SNAPSHOT_EVERY_MS && !session.stats?.pending) {
+        try {
+          await c.accounts.update(account.id, { cb_datos: cashbackSnapshot(session.stats, c.now) });
+        } catch (err) {
+          if (!(err instanceof AccountsError)) throw err;
+          console.warn(`Cashback: datos sin guardar (${err.message})`);
+        }
+      }
+      return json({ ok: true, cashback: cashbackState(account) }, 200);
+    }
+    // Solicitar: socio de LBANK con nuestro enlace. Si ya está pendiente o
+    // aprobado, no cambia nada; si se rechazó, puede volver a pedirlo.
+    if (session.stats?.pending) return json({ ok: false, code: 'not_member' }, 200);
+    if (account.cb_estado === 'pendiente' || account.cb_estado === 'aprobado') return json({ ok: true, cashback: cashbackState(account) }, 200);
+    const row = await c.accounts.update(account.id, { cb_estado: 'pendiente', cb_solicitado_at: iso(c.now), cb_revisado_at: null, cb_desde: null, cb_datos: cashbackSnapshot(session.stats, c.now) });
+    if (!row) return json({ ok: false, code: 'unavailable' }, 502);
+    c.count?.('cashback:solicitudes');
+    log('info', 'cashback_solicitado', { cuenta: account.id });
+    return json({ ok: true, cashback: cashbackState(row) }, 200);
+  });
+}
+
+// Administración de las solicitudes: la misma clave y los mismos bloqueos que el torneo.
+async function cashbackAdmin(request, env, ctx) {
+  if (String(env.TORNEO_ADMIN_KEY || '').length < 12) return json({ ok: false, code: 'admin_not_configured' }, 503);
+  if (await adminLocked({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
+  if (!adminKeyOk(request, env)) {
+    await adminFailure({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore });
+    return json({ ok: false, code: 'bad_key' }, 401);
+  }
+  return withAccounts(env, ctx, async (c) => {
+    if (request.method === 'GET') {
+      const list = (await c.accounts.cashbackList()).filter((a) => !a.master && a.exchange === 'lbank');
+      return json({ ok: true, solicitudes: list.map(adminRow) }, 200);
+    }
+    const body = await readBody(request);
+    const id = typeof body?.id === 'string' && body.id.length <= 64 ? body.id : '';
+    const estado = body?.estado;
+    if (!id || !CB_STATES.includes(estado)) return json({ ok: false, code: 'bad_action' }, 400);
+    const account = await c.accounts.byId(id);
+    if (!account?.cb_estado) return json({ ok: false, code: 'not_found' }, 404);
+    // Ya está así: no cambia nada (aprobar dos veces no mueve el día de inicio).
+    if (account.cb_estado === estado) return json({ ok: true, solicitud: adminRow(account) }, 200);
+    const patch =
+      estado === 'pendiente'
+        ? { cb_estado: 'pendiente', cb_revisado_at: null, cb_desde: null }
+        : { cb_estado: estado, cb_revisado_at: iso(c.now), cb_desde: estado === 'aprobado' ? iso(cashbackFrom(c.now)) : null };
+    const row = await c.accounts.update(id, patch);
+    if (!row) return json({ ok: false, code: 'not_found' }, 404);
+    c.count?.(`cashback:${estado}`);
+    log('info', 'cashback_revisado', { cuenta: id, estado });
+    return json({ ok: true, solicitud: adminRow(row) }, 200);
+  });
+}
+
 function me(request, env, { now }) {
   const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
@@ -947,7 +1027,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -975,6 +1055,8 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
+  else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
+  else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
   else response = me(request, env, { now });
 
   if (response.status >= 500) {

@@ -51,6 +51,7 @@ Llega cada mañana a `REPORT_TO`. El asunto lleva ⚠️ si hay algo que revisar
 - **Registros de ayer** (email, UID y si confirmó el email).
 - **Inactivos:** socios con 30 días o más sin operar, con los días.
 - **Emails enviados ayer:** confirmación, contraseña y cada email automático, bajas, y el límite de Resend.
+- **Solicitudes de cashback:** pendientes por aprobar, nuevas de ayer, aprobadas y rechazadas. Si hay alguna solicitud, lleva adjunto el Excel `cashback-solicitudes-AAAA-MM-DD.xlsx` con dos hojas: «Pendientes» (las más antiguas primero) y «Todas». Columnas: estado, fecha de la solicitud, email, UID de LBANK, depósito, volumen de la semana, del mes, del mes anterior y total, última operación, socio desde, revisado, cashback desde y de cuándo son los datos.
 - **Visitas de ayer:** visitas (llegadas desde fuera), páginas vistas (web y socios), últimos 7 días y las 10 páginas más vistas.
 
 No cuenta la cuenta master. Las fases salen de la última revisión con el exchange (la de las 17:07).
@@ -127,6 +128,16 @@ Lista completa en el README («Variables de entorno»). Las de estas tareas:
 - `REPORT_TO`: email del informe diario.
 - `CORREOS_OFF=1`: apaga los emails automáticos (la revisión no se ejecuta).
 - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `RESEND_API_KEY`, `SESSION_SECRET`: sin ellas no funcionan ni la revisión ni el informe.
+
+### Solicitudes de cashback
+
+El cashback no se activa solo: el socio de LBANK pulsa **Solicitar cashback** en `/socios/cashback/` y queda **Pendiente** (`POST /api/cashback`, `src/solicitudes.js`). Se guarda en `socios` (`cb_estado`, `cb_solicitado_at`, `cb_revisado_at`, `cb_desde`, `cb_datos`).
+
+1. Llega en el Excel del informe de la mañana (y se ve en `/socios/admin/#cashback`).
+2. Darlo de alta en el panel de afiliado de LBANK (10 puntos de tu 80 %).
+3. En `/socios/admin/` → Solicitudes de cashback → **Aprobar** (o Rechazar; «Volver a pendiente» lo deshace).
+
+Aprobado, el socio ve sus cifras desde el **día de LBANK siguiente** a la aprobación (empieza a las 17:00 de España; 18:00 en verano), para no enseñar cashback de horas que LBANK aún no pagaba. Rechazado, puede volver a pedirlo. Depósito y volumen de `cb_datos` son los de su última visita a Cashback (como mucho cada 30 min). La cuenta master se ve como aprobada y no sale en la lista ni en el Excel.
 
 ## Tareas a mano
 

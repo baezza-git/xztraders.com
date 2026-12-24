@@ -9,6 +9,7 @@
 
 import { madridDay } from './estadisticas.js';
 import { EXCHANGES } from './tiers.js';
+import { cashbackSummary, cashbackWorkbook } from './solicitudes.js';
 
 const DAY = 86_400_000;
 export const RESEND_DAILY_LIMIT = 100; // plan gratis de Resend
@@ -54,7 +55,7 @@ const pick = (o, prefix) =>
     .sort((a, b) => b[1] - a[1]);
 
 // Junta los datos del informe (sin HTML: así se puede probar).
-export function buildReport({ accounts, stats, week = [], now }) {
+export function buildReport({ accounts, stats, week = [], now, cashback = [] }) {
   const { day, inDay } = reportDay(now);
   const members = accounts.filter((a) => a.verified && !a.master);
   const s = stats || {};
@@ -89,9 +90,12 @@ export function buildReport({ accounts, stats, week = [], now }) {
   const unchecked = members.filter((a) => !a.mail_checked_at || now - Date.parse(a.mail_checked_at) > 2 * DAY).length;
   if (unchecked && s['correos:pasadas']) alerts.push(`${unchecked} socio(s) llevan más de 2 días sin revisar.`);
 
+  const cb = cashbackSummary(cashback);
+  const cbDay = cashback.filter((a) => !a.master && a.exchange === 'lbank' && a.cb_estado && inDay(a.cb_solicitado_at)).length;
   return {
     day,
     alerts,
+    cashback: { ...cb, ayer: cbDay },
     members: members.length,
     unverified: accounts.filter((a) => !a.verified).length,
     optout: members.filter((a) => a.mail_optout).length,
@@ -170,6 +174,13 @@ ${kpis([
   ['Han operado', fmt(r.traded), `${fmt(r.firstTrades.length)} primera vez ayer`],
   ['Inactivos', fmt(r.byStage.inactivo), '30+ días sin operar'],
 ])}
+${h2('Solicitudes de cashback')}
+${kpis([
+  ['Pendientes', fmt(r.cashback.pendientes), r.cashback.pendientes ? 'por aprobar: Excel adjunto' : 'nada por aprobar'],
+  ['Nuevas ayer', fmt(r.cashback.ayer), 'solicitudes'],
+  ['Aprobados', fmt(r.cashback.aprobados), `${fmt(r.cashback.rechazados)} rechazados`],
+])}
+<tr><td style="padding:8px 28px 0;font-size:12.5px;line-height:1.55;color:#8c8c98">${r.cashback.total ? 'En el Excel adjunto: UID, email, depósito y volumen de cada socio. Apruébalos en <a href="https://xztraders.com/socios/admin/#cashback" style="color:#a99dff">la administración</a> después de darlos de alta en LBANK.' : 'Aún no hay solicitudes.'}</td></tr>
 ${h2('Socios por fase')}
 ${table(
   ['Fase', 'Socios'],
@@ -209,9 +220,16 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     `Han depositado: ${r.deposited} (+${r.newDeposits.length}) · han operado: ${r.traded} (+${r.firstTrades.length}) · inactivos: ${r.byStage.inactivo}`,
     `Fases: ${STAGES.map(([k, n]) => `${n}: ${r.byStage[k ?? 'null']}`).join(' · ')}`,
     `Emails: ${r.emails.total} (verificación ${r.emails.verificacion}, contraseña ${r.emails.reset}, automáticos ${r.emails.auto.map(([k, n]) => `${k}: ${n}`).join(', ') || '0'}) · bajas: ${r.bajas}`,
+    `Cashback: ${r.cashback.pendientes} pendientes (${r.cashback.ayer} nuevas ayer) · ${r.cashback.aprobados} aprobados · ${r.cashback.rechazados} rechazados`,
     `Visitas: ${r.visits.entradas} · páginas vistas: ${r.visits.paginas} (web ${r.visits.publicas}, socios ${r.visits.socios})`,
   ];
-  const tag = [r.registered.length && `${r.registered.length} registro${r.registered.length === 1 ? '' : 's'}`, r.newDeposits.length && `${r.newDeposits.length} depósito${r.newDeposits.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+  const tag = [
+    r.registered.length && `${r.registered.length} registro${r.registered.length === 1 ? '' : 's'}`,
+    r.newDeposits.length && `${r.newDeposits.length} depósito${r.newDeposits.length === 1 ? '' : 's'}`,
+    r.cashback?.pendientes && `${r.cashback.pendientes} cashback por aprobar`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const shortDay = new Date(`${r.day}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return {
     subject: `${r.alerts.length ? '⚠️ ' : ''}Informe XZ TRADERS · ${shortDay}${tag ? ` · ${tag}` : ''}`,
@@ -226,7 +244,16 @@ export async function sendReport({ env, accounts, stats, mailer, now = Date.now(
   const days = [];
   for (let i = 0; i < 7; i++) days.push(madridDay(Date.parse(`${day}T12:00:00Z`) - i * DAY));
   const week = await Promise.all(days.map((d) => stats.day(d).catch(() => ({}))));
-  const report = buildReport({ accounts: await accounts.all(), stats: week[0], week, now });
-  await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }) });
+  // Solicitudes de cashback (src/solicitudes.js): si falla, el informe sale igual, sin el Excel.
+  let cashback = [];
+  try {
+    cashback = accounts.cashbackList ? await accounts.cashbackList() : [];
+  } catch (err) {
+    console.error(`Informe: solicitudes de cashback sin leer (${err.message})`);
+  }
+  const report = buildReport({ accounts: await accounts.all(), stats: week[0], week, now, cashback });
+  // El Excel va siempre que haya alguna solicitud (pendientes y todas).
+  const attachments = report.cashback.total ? [{ filename: `cashback-solicitudes-${madridDay(now)}.xlsx`, content: cashbackWorkbook(cashback).toString('base64') }] : [];
+  await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }), attachments });
   return report;
 }

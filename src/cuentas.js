@@ -77,6 +77,7 @@ export const validToken = (token) => typeof token === 'string' && /^[A-Za-z0-9_-
 
 export class AccountsError extends Error {}
 
+const CASHBACK_COLUMNS = 'id,email,exchange,uid,master,cb_estado,cb_solicitado_at,cb_revisado_at,cb_desde,cb_datos';
 const REPORT_COLUMNS = 'id,email,exchange,uid,verified,master,created_at,verified_at,last_login,mail_optout,mail_stage,mail_stage_prev,mail_stage_at,mail_changed_at,mail_last_at,mail_checked_at';
 
 export function supabaseAccounts(env, fetchImpl = fetch) {
@@ -112,6 +113,8 @@ export function supabaseAccounts(env, fetchImpl = fetch) {
     // las dadas de baja, las que llevan más tiempo sin revisar primero.
     // Informe diario (src/informe.js): todas las cuentas, sin contraseñas ni tokens.
     all: () => call(`?select=${REPORT_COLUMNS}&order=created_at.asc&limit=10000`),
+    // Solicitudes de cashback (admin y Excel del informe), las últimas primero.
+    cashbackList: () => call(`?select=${CASHBACK_COLUMNS}&cb_estado=not.is.null&order=cb_solicitado_at.desc&limit=5000`),
     forMail: (limit = 1000) => call(`?select=*&verified=is.true&master=is.false&mail_optout=is.false&order=mail_checked_at.asc.nullsfirst&limit=${limit}`),
     async insert(row) {
       const out = await call('', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
@@ -141,6 +144,11 @@ export function memoryAccounts() {
     byResetHash: async (hash) => clone(find((r) => r.reset_hash === hash)),
     verifiedByUid: async (exchange, uid) => clone(find((r) => r.verified && r.exchange === exchange && r.uid === uid)),
     all: async () => [...rows.values()].map(({ pass_hash, verify_hash, reset_hash, ...r }) => structuredClone(r)),
+    cashbackList: async () =>
+      [...rows.values()]
+        .filter((r) => r.cb_estado)
+        .sort((a, b) => (Date.parse(b.cb_solicitado_at) || 0) - (Date.parse(a.cb_solicitado_at) || 0))
+        .map(({ pass_hash, verify_hash, reset_hash, ...r }) => structuredClone(r)),
     forMail: async (limit = 1000) =>
       [...rows.values()]
         .filter((r) => r.verified && r.master !== true && r.mail_optout !== true)
@@ -168,12 +176,13 @@ export function memoryAccounts() {
 
 export function resendMailer(env, fetchImpl = fetch) {
   const from = env.MAIL_FROM || 'XZ TRADERS <no-reply@xztraders.com>';
-  return async ({ to, subject, html, text, headers }) => {
+  return async ({ to, subject, html, text, headers, attachments }) => {
     const res = await fetchImpl('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [to], subject, html, text, ...(headers ? { headers } : {}) }),
-      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ from, to: [to], subject, html, text, ...(headers ? { headers } : {}), ...(attachments?.length ? { attachments } : {}) }),
+      // Con adjuntos (el Excel del informe), más tiempo.
+      signal: AbortSignal.timeout(attachments?.length ? 20_000 : 8000),
     }).catch((err) => {
       throw new AccountsError(`Resend: ${err?.name || 'error de red'}`);
     });

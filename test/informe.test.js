@@ -62,6 +62,18 @@ describe('informe diario', () => {
     assert.equal(r.job.pasadas, 1);
     assert.equal(r.byStage.uid, 1);
     assert.equal(sent[0].to, 'dueño@example.com');
+    assert.deepEqual(sent[0].attachments, []); // sin solicitudes de cashback, sin Excel
+    assert.ok(sent[0].html.includes('Aún no hay solicitudes'));
+
+    // Con una solicitud pendiente: el Excel adjunto y el aviso en el asunto.
+    await accounts.update(a.id, { cb_estado: 'pendiente', cb_solicitado_at: new Date(AYER).toISOString(), cb_datos: { deposito: true, volTotal: 1000 } });
+    const sent2 = [];
+    const r2 = await sendReport({ env, accounts, stats, mailer: async (m) => sent2.push(m), now: NOW });
+    assert.deepEqual(r2.cashback, { total: 1, pendientes: 1, aprobados: 0, rechazados: 0, ayer: 1 });
+    assert.equal(sent2[0].attachments.length, 1);
+    assert.match(sent2[0].attachments[0].filename, /^cashback-solicitudes-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    assert.equal(Buffer.from(sent2[0].attachments[0].content, 'base64').readUInt32LE(0), 0x04034b50); // un ZIP (xlsx)
+    assert.match(sent2[0].subject, /1 cashback por aprobar/);
   });
 });
 

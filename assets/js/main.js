@@ -43,6 +43,7 @@ const API = {
   torneo: `${API_BASE}/api/torneo`,
   ciclo: `${API_BASE}/api/mercado/ciclo`,
   miedo: `${API_BASE}/api/mercado/miedo`,
+  cashback: `${API_BASE}/api/cashback`,
 };
 
 // App web: estado de la instalación (lo usan initInstall y el menú «Más»).
@@ -86,6 +87,7 @@ const session = {
   clear() {
     try {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem('xz_cb_estado'); // estado de la solicitud de cashback (CB_STATE_KEY)
     } catch {}
     dataCache.clear();
   },
@@ -592,9 +594,9 @@ const MEMBER_TABS = [
   // Scalping Japonés (antes «Mi Estrategia»): el tutorial de la estrategia (YouTube) y el Indicador Japonés.
   { page: 'estrategia', href: '/socios/estrategia/', label: 'Scalping Japonés', short: 'Japonés', icon: 'i-target' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
-  // Cashback diario (src/cashback.js): solo socios de LBANK. De momento,
-  // próximamente (CB_SOON): sin cifras, solo cómo será y la calculadora.
-  { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback', soon: true },
+  // Cashback diario (src/cashback.js): solo socios de LBANK, con la solicitud
+  // aprobada a mano (src/solicitudes.js). Va destacado arriba del menú (cashbackLink).
+  { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
   { page: 'torneos', href: '/socios/torneos/', label: 'Torneo', icon: 'i-trophy', off: !TOURNAMENT_ON },
   { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping 1m', icon: 'i-tv' },
@@ -724,8 +726,11 @@ function cashbackLink(page, cls) {
   const title = el('span', `${cls}-title`);
   title.append(el('strong', '', tab.label));
   const locked = pageLocked('cashback');
-  if (tab.soon && !locked) title.append(el('span', `${cls}-badge`, 'PRONTO'));
-  text.append(title, el('small', '', tab.soon ? 'Cada día en USDT' : 'Cobra cada día en USDT'));
+  // Según su solicitud (la última que vio en Cashback): «Solicítalo», «Pendiente» o nada.
+  const estado = cbCachedState()?.estado;
+  const badge = estado === 'aprobado' ? '' : estado === 'pendiente' ? 'PENDIENTE' : 'SOLICÍTALO';
+  if (badge && !locked) title.append(el('span', `${cls}-badge${estado === 'pendiente' ? ` ${cls}-badge--wait` : ''}`, badge));
+  text.append(title, el('small', '', estado === 'aprobado' ? 'Cobra cada día en USDT' : 'Cada día en USDT'));
   a.append(ico, text);
   if (locked) {
     const lock = icon('i-lock');
@@ -3325,30 +3330,58 @@ function setCb(selector, n, sign = '') {
 // Cashback: «Hoy, en directo». El volumen de futuros del día de LBANK en curso
 // (la API suma las operaciones de hoy, que LBANK da en 1–2 min) y el cashback
 // que genera. Con la página abierta se pide cada 5 min (keepFresh).
-function renderCashbackToday(profile) {
+function renderCashbackToday(profile, state = cbCachedState()) {
   const now = Date.now();
   const start = Math.floor((now + 8 * 3_600_000) / 86_400_000) * 86_400_000 - 8 * 3_600_000;
   const today = (profile.cashback?.days || []).find((d) => d.date === start);
   const volume = today?.volume || 0;
   const cashback = today ? today.cashback : volume * CB_FEE * CB_RATE;
+  // Cuenta solo con la solicitud aprobada y desde el día de inicio (cb_desde).
+  const active = cbActive(state, start);
   setCb('[data-cb-today-vol]', volume);
   setCb('[data-cb-today-cb]', cashback, floorCb(cashback) > 0 ? '≈ +' : '');
-  setText('[data-cb-today-label]', CB_SOON ? 'Cashback que generarías hoy' : 'Cashback generado hoy');
+  setText('[data-cb-today-label]', active ? 'Cashback generado hoy' : 'Cashback que generarías hoy');
   const at = profile.checkedAt ? `Datos de LBANK de las ${madridClock(profile.checkedAt)} · ` : '';
-  const tail = !volume
-    ? 'Aún no has operado hoy: cada operación de futuros suma.'
-    : CB_SOON
-      ? 'Con el cashback activo, lo cobrarías cada día a las 4:00.'
-      : `Lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}.`;
+  const starts = state?.estado === 'aprobado' && state.desde > start ? `Tu cashback empieza ${cbWhen(state.desde, now)}. ` : '';
+  const tail = starts
+    ? starts
+    : !volume
+      ? 'Aún no has operado hoy: cada operación de futuros suma.'
+      : active
+        ? `Lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}.`
+        : state?.estado === 'pendiente'
+          ? 'Cuando aprobemos tu solicitud, lo cobrarás cada día a las 4:00.'
+          : 'Solicita el cashback y lo cobrarás cada día a las 4:00.';
   setText('[data-cb-today-note]', `${at}se actualiza cada 10 min. ${tail} Cashback aproximado y a la baja: el importe exacto lo calcula LBANK.`);
 }
 
 // Inicio: la tarjeta del cashback (lo cobrado hoy, lo que se cobra mañana y el mes).
 // Página /cashback/: último pago, próximo, mes, total, día a día y calculadora.
-function renderCashbackPage(profile) {
+// Solo los días desde que empieza su cashback (aprobado: cb_desde). La sesión
+// trae los últimos 62 días; si empezó antes, el total es el de esos días (a la baja).
+function cbSince(cb, desde) {
+  if (!desde) return cb;
+  const days = (cb.days || []).filter((d) => d.date >= desde);
+  const sum = (list) => list.reduce((s, d) => s + d.cashback, 0);
+  const pending = days.filter((d) => !d.paid);
+  const monthStart = Date.UTC(lbankDate(Date.now()).getUTCFullYear(), lbankDate(Date.now()).getUTCMonth(), 1) - 8 * 3_600_000;
+  const oldest = (cb.days || []).length ? cb.days[cb.days.length - 1].date : desde;
+  return {
+    ...cb,
+    days,
+    start: Math.max(desde, cb.start || 0),
+    last: days.find((d) => d.paid) || null,
+    pending: pending.length ? { cashback: sum(pending), paidAt: pending[pending.length - 1].paidAt } : null,
+    month: sum(days.filter((d) => d.date >= monthStart)),
+    total: sum(days),
+    partial: desde < oldest && (cb.days || []).length >= 60,
+  };
+}
+
+function renderCashbackPage(profile, state = cbCachedState()) {
   renderUid();
-  renderCashbackToday(profile);
-  const cb = profile.cashback || {};
+  renderCashbackToday(profile, state);
+  const cb = cbSince(profile.cashback || {}, state?.desde);
   const now = Date.now();
   setCb('[data-cb-last]', cb.last?.cashback || 0, cb.last ? '≈ ' : '');
   setText('[data-cb-last-note]', cb.last ? `Cobrado ${cbWhen(cb.last.paidAt, now)} · por lo operado el ${cbDay(cb.last.date)}` : 'Aún sin pagos');
@@ -3362,11 +3395,12 @@ function renderCashbackPage(profile) {
   );
   setCb('[data-cb-month]', cb.month, cb.month > 0 ? '≈ ' : '');
   setCb('[data-cb-total]', cb.total, cb.total > 0 ? '≈ ' : '');
-  setText('[data-cb-total-note]', cb.start ? `Desde el ${cbDay(cb.start)}` : '');
+  setText('[data-cb-total-note]', cb.partial ? 'Últimos 2 meses' : cb.start ? `Desde el ${cbDay(cb.start)}` : '');
 
   const table = document.querySelector('[data-cb-table]');
-  const days = cb.days || [];
+  const days = (cb.days || []).slice(0, 31);
   document.querySelector('[data-cb-empty]').hidden = days.length > 0;
+  if (state?.desde > now) setText('[data-cb-empty]', `Tu cashback empieza ${cbWhen(state.desde, now)}: lo que operes desde entonces lo cobras al día siguiente a las 4:00.`);
   table.hidden = !days.length;
   const head = el('tr');
   for (const h of ['Día operado', 'Cashback', 'Pago', 'Volumen operado']) head.append(el('th', '', h));
@@ -3434,26 +3468,111 @@ function initCashbackCalc() {
   renderCashbackCalc();
 }
 
-// Próximamente: la página enseña cómo será y la calculadora, sin cifras.
-const CB_SOON = true;
+/* Solicitud de cashback (src/solicitudes.js): el socio lo solicita, queda
+   «pendiente» y el dueño lo aprueba a mano. Aprobado, ve sus cifras desde el
+   día de inicio (desde). El último estado se guarda para el menú. */
+const CB_STATE_KEY = 'xz_cb_estado';
+function cbCachedState() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CB_STATE_KEY));
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function cbSaveState(state) {
+  try {
+    if (state) localStorage.setItem(CB_STATE_KEY, JSON.stringify(state));
+    else localStorage.removeItem(CB_STATE_KEY);
+  } catch {}
+}
+const cbActive = (state, day) => state?.estado === 'aprobado' && (!state.desde || day >= state.desde);
+
+async function cashbackApi(method = 'GET') {
+  const res = await fetch(API.cashback, { method, headers: { Authorization: `Bearer ${session.get()}` } });
+  return res.json().catch(() => ({ ok: false, code: 'unavailable' }));
+}
+
+const CB_REQ_ERRORS = {
+  demo: 'Cuenta de demostración: no puede solicitar el cashback.',
+  not_member: 'Primero tu UID tiene que salir como socio de XZ TRADERS en LBANK.',
+  lbank_only: 'El cashback es solo para cuentas de LBANK.',
+  no_session: 'Tu sesión ha caducado: vuelve a entrar.',
+};
+
+// El recuadro de la solicitud: sin pedir, pendiente o rechazada. Aprobado, se oculta.
+function renderCashbackRequest(state, { error } = {}) {
+  const box = document.querySelector('[data-cb-req]');
+  if (!box) return;
+  const estado = state?.estado || null;
+  box.hidden = estado === 'aprobado';
+  box.classList.toggle('is-wait', estado === 'pendiente');
+  box.classList.toggle('is-no', estado === 'rechazado');
+  const now = Date.now();
+  const copy = {
+    null: ['GRATIS', 'Activa tu cashback', 'Solicítalo y lo activamos en tu cuenta de LBANK: te devolvemos el 10 % de tus comisiones de futuros, cada día.'],
+    pendiente: ['PENDIENTE', 'Solicitud enviada', `La revisamos y activamos tu cashback en LBANK. Cuando esté aprobada, verás aquí lo que cobras cada día.${state?.solicitado ? ` Solicitado ${cbWhen(state.solicitado, now)}.` : ''}`],
+    rechazado: ['NO APROBADA', 'Solicitud no aprobada', 'Escríbenos por Soporte y lo revisamos contigo. También puedes volver a solicitarlo.'],
+  }[estado] || [];
+  setText('[data-cb-req-badge]', copy[0] || '');
+  setText('[data-cb-req-title]', copy[1] || '');
+  setText('[data-cb-req-text]', copy[2] || '');
+  const btn = box.querySelector('[data-cb-req-btn]');
+  btn.hidden = estado === 'pendiente';
+  btn.disabled = false;
+  btn.querySelector('span:last-child').textContent = estado === 'rechazado' ? 'Volver a solicitar' : 'Solicitar cashback';
+  const msg = box.querySelector('[data-cb-req-msg]');
+  msg.hidden = !error;
+  msg.textContent = error ? CB_REQ_ERRORS[error] || 'No se ha podido enviar. Prueba en un momento.' : '';
+}
 
 function initCashbackPage() {
   const goHome = () => window.location.replace(accessUrl);
   if (!session.get()) return goHome();
   initCashbackCalc();
-  document.querySelectorAll('[data-cb-live]').forEach((n) => (n.hidden = CB_SOON));
-  document.querySelectorAll('[data-cb-soon]').forEach((n) => (n.hidden = !CB_SOON));
+  let state = cbCachedState();
+  let profile = null;
+  // Cifras (último pago, mes, día a día) solo con la solicitud aprobada.
+  const show = () => {
+    document.querySelectorAll('[data-cb-live]').forEach((n) => (n.hidden = state?.estado !== 'aprobado'));
+    renderCashbackRequest(state);
+    if (!profile) return;
+    if (state?.estado === 'aprobado') renderCashbackPage(profile, state);
+    else {
+      renderUid();
+      renderCashbackToday(profile, state);
+    }
+  };
+  const setState = (next) => {
+    state = next;
+    cbSaveState(next);
+    show();
+  };
+  show();
+  document.querySelector('[data-cb-req-btn]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    const data = await cashbackApi('POST').catch(() => ({ ok: false, code: 'unavailable' }));
+    btn.classList.remove('is-busy');
+    if (data.ok && data.cashback) setState(data.cashback);
+    else renderCashbackRequest(state, { error: data.code || 'unavailable' });
+  });
+  cashbackApi()
+    .then((data) => {
+      if (data.ok && data.cashback) setState(data.cashback);
+      else if (data.code === 'lbank_only') setState(null);
+    })
+    .catch(() => {});
   fetchProfile()
-    .then((profile) => {
-      if (!profile) return goHome();
-      const render = CB_SOON
-        ? (p) => {
-            renderUid();
-            renderCashbackToday(p);
-          }
-        : renderCashbackPage;
-      render(profile);
-      keepFresh(profile, render);
+    .then((p) => {
+      if (!p) return goHome();
+      profile = p;
+      show();
+      keepFresh(p, (next) => {
+        profile = next;
+        show();
+      });
       document.querySelector('[data-dash-loading]').hidden = true;
       document.querySelector('[data-dash-content]').hidden = false;
       document.getElementById('top').setAttribute('aria-busy', 'false');

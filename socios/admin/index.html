@@ -8,10 +8,10 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <title>Administración del torneo · XZ TRADERS</title>
+    <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224c" />
-    <script src="/assets/js/admin.js?v=20261224c" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224d" />
+    <script src="/assets/js/admin.js?v=20261224d" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -20,8 +20,8 @@
         <div class="container">
           <div class="dash-hero__text offers-hero">
             <p class="eyebrow">Administración</p>
-            <h1 class="title title--xl">Pagos y <span class="shine">torneo.</span></h1>
-            <p class="lead">Lo que hay que pagar (volumen, torneo y racha), el estado de las actualizaciones y las imágenes para redes. No compartas esta página.</p>
+            <h1 class="title title--xl">Cashback, pagos y <span class="shine">torneo.</span></h1>
+            <p class="lead">Las solicitudes de cashback, lo que hay que pagar (volumen, torneo y racha), el estado de las actualizaciones y las imágenes para redes. No compartas esta página.</p>
           </div>
         </div>
       </section>
@@ -45,6 +45,7 @@
         <!-- Secciones: arriba lo que falta por pagar; luego un apartado por tipo de pago -->
         <nav class="adm-nav" aria-label="Secciones de la administración">
           <div class="container">
+            <a href="#cashback">Cashback</a>
             <a href="#pendiente">Pendiente</a>
             <a href="#pagos-volumen">Volumen</a>
             <a href="#pagos-torneo">Torneo</a>
@@ -53,6 +54,23 @@
             <a href="#imagenes">Imágenes</a>
           </div>
         </nav>
+
+        <!-- Solicitudes de cashback (src/solicitudes.js) -->
+        <section class="dash-sec" id="cashback">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Solicitudes de cashback</h2>
+              <span class="chip" data-adm-cb-chip></span>
+            </div>
+            <p class="dash-sub">Primero dalo de alta en tu panel de afiliado de LBANK y luego pulsa Aprobar. El socio ve su cashback desde el día de LBANK siguiente (empieza a las 17:00 de España; 18:00 en verano). Depósito y volumen: los de su última visita a Cashback.</p>
+            <div class="adm-actions">
+              <label class="adm-select">Ver <select data-adm-cb-filter><option value="pendiente">Pendientes</option><option value="aprobado">Aprobados</option><option value="rechazado">Rechazados</option><option value="">Todas</option></select></label>
+              <button class="btn btn--line" type="button" data-adm-cb-reload>Actualizar</button>
+            </div>
+            <ul class="adm-cb" data-adm-cb></ul>
+            <p class="adm-msg" data-adm-cb-msg hidden></p>
+          </div>
+        </section>
 
         <!-- Resumen: lo que falta por pagar de cada tipo -->
         <section class="dash-sec" id="pendiente">

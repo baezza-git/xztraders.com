@@ -113,7 +113,7 @@ export function buildCashback(stats, now) {
     month: sum(days.filter((d) => d.date >= monthStart)),
     total: round4(Number(data?.total) || 0),
     estimated: days.some((d) => d.estimated),
-    days: days.slice(0, 31),
+    days, // hasta 62 días (CASHBACK_DAYS): la web cuenta los de después de la aprobación
   };
 }
 
