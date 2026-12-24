@@ -18008,3 +18008,65 @@ body[data-page="panel"] .page-head + section {
     transition: none;
   }
 }
+
+/* Administración: consultar UID (admin.js, src/consulta.js) */
+.adm-uid {
+  align-items: end;
+}
+.adm-uid__input {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: 500 14px var(--font);
+  color-scheme: dark;
+}
+.adm-uid__input[name='uid'] {
+  width: 170px;
+  font-family: var(--mono);
+}
+.adm-uid__out {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+.adm-uid__share dd {
+  color: var(--up);
+  font-weight: 700;
+}
+.adm-uid__raw {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+  word-break: break-word;
+}
+.adm-uid__days {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.adm-uid__days th,
+.adm-uid__days td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.adm-uid__days th:first-child,
+.adm-uid__days td:first-child {
+  text-align: left;
+}
+.adm-uid__days th {
+  color: var(--text-3);
+  font-weight: 600;
+}
+.adm-uid__days td:last-child {
+  color: var(--up);
+}

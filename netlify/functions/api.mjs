@@ -1,4 +1,4 @@
-// Función de Netlify: /api/login, /api/me, /api/torneo, /api/mercado/mapa, /api/mercado/scalping, /api/mercado/intradia, /api/academia, /api/admin/torneo, /api/cashback y /api/admin/cashback
+// Función de Netlify: /api/login, /api/me, /api/torneo, /api/mercado/mapa, /api/mercado/scalping, /api/mercado/intradia, /api/academia, /api/admin/torneo, /api/cashback, /api/admin/cashback y /api/admin/uid
 // (la lógica está en src/handler.js).
 import { blobStore, tournamentStore } from '../../src/blobs.js';
 import { handleApi } from '../../src/handler.js';
@@ -39,7 +39,7 @@ export default (request, context) =>
   });
 
 export const config = {
-  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/me', '/api/torneo', '/api/ranking', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/mercado/ballenas', '/api/academia', '/api/admin/torneo', '/api/cashback', '/api/admin/cashback'],
+  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/me', '/api/torneo', '/api/ranking', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/mercado/ballenas', '/api/academia', '/api/admin/torneo', '/api/cashback', '/api/admin/cashback', '/api/admin/uid'],
   // Primera barrera, en el CDN de Netlify antes de ejecutar la función:
   // como mucho 30 peticiones por minuto desde la misma IP.
   rateLimit: { action: 'rate_limit', aggregateBy: ['ip', 'domain'], windowSize: 60, windowLimit: 30 },

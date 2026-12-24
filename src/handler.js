@@ -40,6 +40,7 @@ import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
 import { isBot, track, visitPath } from './estadisticas.js';
 import { log } from './log.js';
+import { lookupUid } from './consulta.js';
 import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
@@ -1013,6 +1014,31 @@ async function cashbackAdmin(request, env, ctx) {
   });
 }
 
+// GET /api/admin/uid?uid=LBA…&desde=AAAA-MM-DD (con la clave de admin):
+// volumen, comisión, lo pagado y el 10 % de un UID de LBANK (src/consulta.js).
+async function uidAdmin(request, env, ctx) {
+  if (String(env.TORNEO_ADMIN_KEY || '').length < 12) return json({ ok: false, code: 'admin_not_configured' }, 503);
+  if (await adminLocked({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'rate_limited' }, 429, { 'Retry-After': '900' });
+  if (!adminKeyOk(request, env)) {
+    await adminFailure({ ip: ctx.ip, secret: env.SESSION_SECRET, now: ctx.now, store: ctx.limitStore });
+    return json({ ok: false, code: 'bad_key' }, 401);
+  }
+  const config = readConfig(env);
+  if (!config.apiKey || !config.secretKey) return json({ ok: false, code: 'unavailable' }, 503);
+  if (await checkLbankBudget({ now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' });
+  const url = new URL(request.url);
+  try {
+    const r = await lookupUid({ uid: url.searchParams.get('uid'), desde: url.searchParams.get('desde'), now: ctx.now, config, fetchImpl: ctx.fetchImpl });
+    if (!r.ok) return json(r, 400);
+    log('info', 'admin_uid', { dias: r.days.length });
+    return json(r, 200);
+  } catch (err) {
+    if (!(err instanceof LBankError)) throw err;
+    console.error(`LBANK (consulta admin): ${err.message}`);
+    return json({ ok: false, code: 'unavailable' }, 502);
+  }
+}
+
 function me(request, env, { now }) {
   const session = memberSession(request, env, now);
   if (!session) return json({ ok: false, code: 'no_session' }, 200);
@@ -1036,7 +1062,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/torneo': ['GET'], '/api/ranking': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/admin/torneo': ['GET', 'POST'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -1066,6 +1092,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/admin/torneo') response = await admin(request, env, { now, ip, limitStore, tournamentStore, triggerJob });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
+  else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore });
   else response = me(request, env, { now });
 
   if (response.status >= 500) {

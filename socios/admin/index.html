@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224g" />
-    <script src="/assets/js/admin.js?v=20261224g" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224h" />
+    <script src="/assets/js/admin.js?v=20261224h" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -46,6 +46,7 @@
         <nav class="adm-nav" aria-label="Secciones de la administración">
           <div class="container">
             <a href="#cashback">Cashback</a>
+            <a href="#uid">Consultar UID</a>
             <a href="#pendiente">Pendiente</a>
             <a href="#pagos-volumen">Volumen</a>
             <a href="#pagos-torneo">Torneo</a>
@@ -69,6 +70,23 @@
             </div>
             <ul class="adm-cb" data-adm-cb></ul>
             <p class="adm-msg" data-adm-cb-msg hidden></p>
+          </div>
+        </section>
+
+        <!-- Consultar un UID de LBANK (src/consulta.js) -->
+        <section class="dash-sec" id="uid">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Consultar UID</h2>
+            </div>
+            <p class="dash-sub">Cualquier invitado de LBANK, aunque no esté registrado en la web. Futuros: volumen y comisión de cada día desde la fecha (90 días como mucho), lo que pagó de verdad y el 10&nbsp;% de su comisión. Los días son de LBANK (empiezan a las 17:00 de España).</p>
+            <form class="adm-actions adm-uid" data-adm-uid>
+              <label class="adm-select">UID <input class="adm-uid__input" name="uid" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="LBA6I92849" required /></label>
+              <label class="adm-select">Desde <input class="adm-uid__input" name="desde" type="date" required /></label>
+              <button class="btn" type="submit">Consultar</button>
+            </form>
+            <p class="adm-msg" data-adm-uid-msg hidden></p>
+            <div data-adm-uid-out></div>
           </div>
         </section>
 

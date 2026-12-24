@@ -764,6 +764,86 @@
     renderCashback();
   }
 
+  // ---------- Consultar UID (GET /api/admin/uid, src/consulta.js) ----------
+
+  const UID_API = API.replace('/torneo', '/uid');
+  const UID_ERRORS = { invalid_uid: 'Ese UID no tiene el formato de LBANK (LBA… o solo números).', bad_date: 'Elige una fecha de hoy o anterior.', busy: 'LBANK está ocupado ahora mismo. Prueba en un minuto.', unavailable: 'LBANK no ha respondido. Prueba en un minuto.' };
+  const nf4 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const usdt4 = (n) => `${nf4.format(n || 0)} USDT`;
+  const uidForm = $('[data-adm-uid]');
+  // Por defecto, hace 30 días; LBANK deja pedir 90 como mucho.
+  uidForm.elements.desde.value = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  uidForm.elements.desde.max = new Date().toISOString().slice(0, 10);
+  uidForm.elements.desde.min = new Date(Date.now() - 89 * 864e5).toISOString().slice(0, 10);
+
+  uidForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('[data-adm-uid-msg]');
+    const out = $('[data-adm-uid-out]');
+    const uid = uidForm.elements.uid.value.replace(/\s+/g, '').toUpperCase();
+    uidForm.elements.uid.value = uid;
+    const button = uidForm.querySelector('button');
+    button.disabled = true;
+    msg.hidden = false;
+    msg.textContent = 'Preguntando a LBANK…';
+    out.replaceChildren();
+    const q = new URLSearchParams({ uid, desde: uidForm.elements.desde.value });
+    const json = await fetch(`${UID_API}?${q}`, { headers: { 'X-Admin-Key': store.get() } })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    button.disabled = false;
+    if (!json.ok) {
+      msg.textContent = UID_ERRORS[json.code] || ERRORS[json.code] || 'No se ha podido consultar. Inténtalo de nuevo.';
+      return;
+    }
+    msg.hidden = true;
+    out.replaceChildren(uidResult(json));
+  });
+
+  function uidResult(r) {
+    const box = el('div', 'adm-uid__out');
+    const head = el('div', 'adm-cb__head');
+    const who = el('div', 'adm-cb__who');
+    who.append(el('strong', 'adm-cb__uid', r.uid), el('span', '', `Desde el ${day(Date.parse(`${r.desde}T12:00:00+08:00`))} hasta ahora`));
+    const ok = r.invited && r.direct;
+    head.append(who, el('span', `chip ${ok ? 'chip--ok' : 'chip--error'}`, !r.invited ? 'No es tu referido' : r.direct ? 'Referido directo' : 'Referido de otro'));
+    box.append(head);
+    if (!r.invited) return box;
+    const t = r.total;
+    const facts = el('dl', 'adm-cb__facts');
+    const fact = (k, v, cls) => {
+      const w = el('div', cls || '');
+      w.append(el('dt', '', k), el('dd', '', v));
+      facts.append(w);
+    };
+    fact('Volumen futuros', usdt(t.volume));
+    fact('Comisión', usdt4(t.fee));
+    if (t.paid !== null) fact('Pagó de verdad', usdt4(t.paid));
+    if (t.discount !== null) fact('Diferencia (bonos, cupones o descuento)', usdt4(t.discount));
+    fact('10 % de su comisión', usdt4(t.share), 'adm-uid__share');
+    box.append(facts);
+    // Lo que trae LBANK tal cual, por si el descuento viene en otro campo.
+    const extra = Object.entries(r.lbank || {});
+    if (extra.length) box.append(el('p', 'adm-uid__raw', `LBANK (resumen tal cual): ${extra.map(([k, v]) => `${k} ${nf4.format(v)}`).join(' · ')}`));
+    if (!r.days.length) {
+      box.append(el('p', 'adm-uid__raw', 'Sin operaciones de futuros en esas fechas.'));
+      return box;
+    }
+    const table = el('table', 'adm-uid__days');
+    const tr = (cells, tag = 'td') => {
+      const row = el('tr');
+      cells.forEach((c) => row.append(el(tag, '', c)));
+      return row;
+    };
+    const thead = el('thead');
+    thead.append(tr(['Día', 'Volumen', 'Comisión', '10 %'], 'th'));
+    const tbody = el('tbody');
+    r.days.forEach((d) => tbody.append(tr([day(Date.parse(`${d.date}T12:00:00+08:00`)), usdt(d.volume), usdt4(d.fee), usdt4(d.fee * 0.1)])));
+    table.append(thead, tbody);
+    box.append(table);
+    return box;
+  }
+
   // ---------- Arranque ----------
 
   $('[data-adm-form]').addEventListener('submit', async (e) => {
