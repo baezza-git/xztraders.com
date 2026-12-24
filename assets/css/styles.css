@@ -5470,6 +5470,11 @@ svg {
     overflow-y: auto;
     scrollbar-width: none;
   }
+  /* Con poca altura, el menú baja con scroll: nada se aplasta (el logo, el
+     cashback y el siguiente paso mantienen su tamaño). */
+  .side > * {
+    flex-shrink: 0;
+  }
 
   .side__brand {
     display: flex;
