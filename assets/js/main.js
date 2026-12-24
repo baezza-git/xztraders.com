@@ -42,7 +42,6 @@ const API = {
   noticias: `${API_BASE}/api/mercado/noticias`,
   ballenas: `${API_BASE}/api/mercado/ballenas`,
   ciclo: `${API_BASE}/api/mercado/ciclo`,
-  miedo: `${API_BASE}/api/mercado/miedo`,
   cashback: `${API_BASE}/api/cashback`,
 };
 
@@ -99,7 +98,7 @@ const session = {
  * navegador (sessionStorage, se borran al cerrar la pestaña o al salir).
  * - El panel (/api/me) sale del token, así que se guarda junto a él: con el
  *   mismo token, las páginas lo pintan al momento sin esperar a la API.
- * - Los datos de mercado (noticias, ciclo, miedo, ballenas, academia) se
+ * - Los datos de mercado (noticias, ciclo, ballenas, academia) se
  *   guardan unos minutos (apiJson).
  */
 // Con la versión de main.js (?v=): al publicar, la copia vieja deja de valer
@@ -620,7 +619,6 @@ const MEMBER_TABS = [
   { page: 'calendario', href: '/socios/calendario/', label: 'Calendario', short: 'Calend.', icon: 'i-calendar' },
   { page: 'noticias', href: '/socios/noticias/', label: 'Noticias', icon: 'i-news' },
   { page: 'ciclo', href: '/socios/ciclo/', label: 'Ciclo BTC', icon: 'i-cycle' },
-  { page: 'miedo', href: '/socios/miedo/', label: 'Miedo y codicia', short: 'Miedo', icon: 'i-gauge' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles' },
@@ -667,7 +665,7 @@ const SIDE_GROUPS = [
   // Ganar: los bonos de LBANK.
   ['Ganar', ['beneficios']],
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
-  ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
+  ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo']],
 ];
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
@@ -683,7 +681,6 @@ const PAGE_META = {
   fibonacci: ['Fibonacci', 'El Fibonacci XZ TRADERS, dentro del gráfico'],
   volumen: ['Volume Profile', 'El perfil de volumen anclado, en un gráfico de TradingView'],
   ballenas: ['Ballenas', 'Lo que hacen las ballenas de BTC, en directo'],
-  miedo: ['Miedo y codicia', 'El sentimiento del mercado cripto, de 0 a 100'],
   ciclo: ['Ciclo de Bitcoin', 'Fases, suelos, techos y fechas, con los ciclos desde 2011'],
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
@@ -830,7 +827,7 @@ function buildSide(page) {
    las herramientas de mercado, cada una con su descripción; «Más» abre el
    resto (progreso, comunidad, tu cuenta y Salir). «Operar» va arriba. */
 const MOBILE_BAR = ['panel', 'tradingview', 'mercado', 'intradia', 'menu'];
-const MARKET_PAGES = ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo'];
+const MARKET_PAGES = ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo'];
 // Para qué sirve cada una, en pocas palabras (en la lista de «Mercado»).
 const MARKET_HINTS = {
   tradingview: 'Nuestro indicador en 1 minuto',
@@ -840,7 +837,6 @@ const MARKET_HINTS = {
   noticias: 'Lo que mueve el mercado',
   calendario: 'Noticias de EE. UU. de la semana',
   ciclo: 'En qué fase está Bitcoin',
-  miedo: 'El sentimiento, de 0 a 100',
 };
 const MOBILE_GROUPS = [
   ['Estrategia', ['estrategia', 'academia']],
@@ -1920,8 +1916,8 @@ const MIN_DEPOSIT = 100;
 // El depósito mínimo vale en USDT o en USDC.
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
-const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'miedo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', miedo: 'el índice de miedo y codicia', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'academia', 'notificaciones'];
+const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (el cashback).
@@ -5594,175 +5590,12 @@ async function initCycle() {
   cyRenderChart(c);
 }
 
-/* ==========================================================================
-   Miedo y codicia (/socios/miedo/): /api/mercado/miedo (src/miedo.js).
-   Indicador semicircular con el valor de hoy, tarjetas, gráfico del índice
-   (escala de 0 a 100, a la izquierda) con el precio de BTC (a la derecha) y
-   la tabla de qué hizo BTC después de cada zona.
-   ========================================================================== */
-const FG_COLORS = { 'miedo-extremo': '#f05252', miedo: '#f59e42', neutral: '#f5c542', codicia: '#9bd85a', 'codicia-extrema': '#22c98a' };
-const FG_ZONES = [['miedo-extremo', 'Miedo extremo', 25], ['miedo', 'Miedo', 46], ['neutral', 'Neutral', 54], ['codicia', 'Codicia', 75], ['codicia-extrema', 'Codicia extrema', 100]];
-const fgZone = (v) => FG_ZONES.find((z) => v <= z[2]) || FG_ZONES.at(-1);
-const SVG_NS = 'http://www.w3.org/2000/svg';
+// Elementos SVG (gráficos y el icono del buscador).
 function svgEl(tag, attrs = {}) {
-  // El espacio de nombres escrito aquí: svgEl también se usa al arrancar (buildSearch), antes de llegar a SVG_NS.
+  // El espacio de nombres escrito aquí: svgEl también se usa al arrancar (buildSearch).
   const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
-}
-
-function fgGauge(valor, zona, nombre) {
-  const box = el('div', 'fg-gauge__box');
-  const svg = svgEl('svg', { viewBox: '0 0 200 116', class: 'fg-gauge__svg', 'aria-hidden': 'true' });
-  const cx = 100;
-  const cy = 104;
-  const r = 84;
-  const pt = (v) => {
-    const a = Math.PI - (v / 100) * Math.PI;
-    return [cx + r * Math.cos(a), cy - r * Math.sin(a)];
-  };
-  let from = 0;
-  for (const [id, , max] of FG_ZONES) {
-    const [x0, y0] = pt(from + 0.8);
-    const [x1, y1] = pt(max - 0.8);
-    svg.append(svgEl('path', { d: `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`, stroke: FG_COLORS[id], 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'butt', opacity: id === zona ? 1 : 0.35 }));
-    from = max;
-  }
-  // Aguja
-  const a = Math.PI - (valor / 100) * Math.PI;
-  const len = r - 20;
-  svg.append(
-    svgEl('line', { x1: cx, y1: cy, x2: (cx + len * Math.cos(a)).toFixed(2), y2: (cy - len * Math.sin(a)).toFixed(2), stroke: '#f5f5f8', 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
-    svgEl('circle', { cx, cy, r: 7, fill: '#f5f5f8' })
-  );
-  const val = el('div', 'fg-gauge__val');
-  const num = el('strong', '', String(valor));
-  num.style.color = FG_COLORS[zona];
-  val.append(num, el('span', '', nombre));
-  box.append(svg, val);
-  return box;
-}
-
-function fgCard(kicker, item, extra = '') {
-  const card = el('article', 'cy-card fg-card');
-  card.append(el('p', 'cy-card__k', kicker));
-  if (!item) {
-    card.append(el('strong', 'cy-card__v', '—'));
-    return card;
-  }
-  const z = fgZone(item.valor);
-  const v = el('strong', 'cy-card__v', String(item.valor));
-  v.style.color = FG_COLORS[z[0]];
-  card.append(v, el('small', 'cy-card__s', `${z[1]}${extra ? ` · ${extra}` : ''}`));
-  return card;
-}
-
-function fgRenderTable(m) {
-  const table = document.querySelector('[data-fg-table]');
-  const thead = el('thead');
-  const hr = el('tr');
-  for (const h of ['Zona', 'Días', 'BTC a 30 días', 'Subió (30 d)', 'BTC a 90 días', 'Subió (90 d)']) hr.append(el('th', '', h));
-  thead.append(hr);
-  const tbody = el('tbody');
-  const ret = (x, key) => {
-    const td = el('td', '');
-    if (!x) {
-      td.append(el('strong', '', '—'));
-      return td;
-    }
-    const s = el('strong', '', key === 'media' ? cyPct(x.media) : `${x.positivos} %`);
-    if (key === 'media') s.className = x.media >= 0 ? 'is-up' : 'is-down';
-    td.append(s);
-    return td;
-  };
-  for (const d of m.despues) {
-    const tr = el('tr', d.zona === m.actual.zona ? 'is-now' : '');
-    const name = el('td', '');
-    const dot = el('i', `fg-dot fg-dot--${d.zona}`);
-    const label = el('strong', 'fg-zone', d.nombre);
-    label.prepend(dot);
-    name.append(label);
-    if (d.zona === m.actual.zona) name.append(el('small', '', 'hoy'));
-    const days = el('td', '');
-    days.append(el('strong', '', formatNumber(d.dias)));
-    tr.append(name, days, ret(d.d30, 'media'), ret(d.d30, 'pos'), ret(d.d90, 'media'), ret(d.d90, 'pos'));
-    tbody.append(tr);
-  }
-  table.replaceChildren(thead, tbody);
-}
-
-function fgRenderChart(m) {
-  const L = window.LightweightCharts;
-  const box = document.querySelector('[data-fg-chart]');
-  if (!L || !box) return;
-  const grid = 'rgba(255, 255, 255, 0.04)';
-  const chart = L.createChart(box, {
-    autoSize: true,
-    layout: { background: { type: 'solid', color: '#0a0a0f' }, textColor: '#a4a4b0', fontFamily: getComputedStyle(document.body).fontFamily },
-    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
-    leftPriceScale: { visible: true, borderColor: 'rgba(255, 255, 255, 0.1)', scaleMargins: { top: 0.08, bottom: 0.08 } },
-    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)', mode: L.PriceScaleMode.Logarithmic, scaleMargins: { top: 0.08, bottom: 0.08 } },
-    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', rightOffset: 2, minBarSpacing: 0.05 },
-    crosshair: { mode: L.CrosshairMode.Normal },
-    localization: { locale: 'es-ES', timeFormatter: (t) => cyDate(t) },
-  });
-  const btc = chart.addSeries(L.LineSeries, { priceScaleId: 'right', color: 'rgba(236, 236, 242, 0.55)', lineWidth: 1.5, priceLineVisible: false, priceFormat: { type: 'custom', formatter: (p) => cyUsd(p), minMove: 1 } });
-  btc.setData(m.btc.map(([time, value]) => ({ time, value })));
-  const idx = chart.addSeries(L.LineSeries, {
-    priceScaleId: 'left',
-    lineWidth: 2,
-    priceLineVisible: false,
-    priceFormat: { type: 'custom', formatter: (p) => String(Math.round(p)), minMove: 1 },
-    autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
-  });
-  idx.setData(m.serie.map(([time, value]) => ({ time, value, color: FG_COLORS[fgZone(value)[0]] })));
-  for (const [price, color] of [[25, '#f05252'], [75, '#22c98a']]) idx.createPriceLine({ price, color, lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: true, title: '' });
-  const n = m.serie.length;
-  const lastBtc = m.btc.length - 1;
-  const show = (id) => {
-    const days = id === 'year' ? 365 : lastBtc;
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, lastBtc - days), to: lastBtc + 2 });
-    document.querySelectorAll('[data-fg-range]').forEach((b) => b.classList.toggle('is-on', b.dataset.fgRange === id));
-  };
-  document.querySelectorAll('[data-fg-range]').forEach((b) => b.addEventListener('click', () => show(b.dataset.fgRange)));
-  show(n > 365 ? 'year' : 'all');
-}
-
-async function initFear() {
-  const msg = document.querySelector('[data-fg-msg]');
-  if (!msg || !session.get()) return;
-  let m;
-  try {
-    const body = await apiJson(API.miedo, 10 * 60_000);
-    if (body.code === 'no_session') return logout(true);
-    if (!body.ok) throw new Error(body.code);
-    m = body.miedo;
-  } catch (err) {
-    msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el índice de miedo y codicia.` : 'No hemos podido cargar el índice. Inténtalo en unos minutos.';
-    return;
-  }
-  msg.hidden = true;
-  document.querySelector('[data-fg]').hidden = false;
-  document.querySelector('[data-fg-gauge]').replaceChildren(fgGauge(m.actual.valor, m.actual.zona, m.actual.nombre));
-  const h = m.proximaActualizacion ? Math.floor(m.proximaActualizacion / 3600) : null;
-  const mins = m.proximaActualizacion ? Math.floor((m.proximaActualizacion % 3600) / 60) : null;
-  setText('[data-fg-sub]', `Hoy, ${cyDate(m.actual.t)}${h !== null ? ` · nuevo valor en ${h} h ${mins} min` : ''}`);
-  // Cuánto ha cambiado desde ese día hasta hoy.
-  const diff = (x) => {
-    if (!x) return '';
-    const d = m.actual.valor - x.valor;
-    return d === 0 ? 'igual que hoy' : `hoy ${d > 0 ? '+' : '−'}${Math.abs(d)}`;
-  };
-  document.querySelector('[data-fg-cards]').replaceChildren(
-    fgCard('Ayer', m.ayer, diff(m.ayer)),
-    fgCard('Hace una semana', m.semana, diff(m.semana)),
-    fgCard('Hace un mes', m.mes, diff(m.mes)),
-    fgCard('Máximo del año', m.anio.max, cyDate(m.anio.max.t)),
-    fgCard('Mínimo del año', m.anio.min, cyDate(m.anio.min.t)),
-    fgCard('Media del año', { valor: m.anio.media }, `${m.anio.diasZona['miedo-extremo']} días en miedo extremo`)
-  );
-  fgRenderTable(m);
-  fgRenderChart(m);
 }
 
 /* ==========================================================================
@@ -7069,7 +6902,7 @@ function initHelpChat() {
 }
 
 // El acceso de socios es ahora una página propia: los enlaces antiguos a /#entrar llevan a /acceso/.
-/* Tablas anchas (Ciclo BTC, Miedo y codicia): en pantallas estrechas avisa de
+/* Tablas anchas (Ciclo BTC): en pantallas estrechas avisa de
    que se deslizan («Desliza para ver más»), con sombra en el borde que tiene
    más contenido y la primera columna fija. */
 function initScrollHints() {
@@ -7403,7 +7236,6 @@ else {
   if (PAGE === 'noticias' && !GATED) initNews();
   if (PAGE === 'estrategia' && !GATED) initStrategy();
   if (PAGE === 'ciclo' && !GATED) initCycle();
-  if (PAGE === 'miedo' && !GATED) initFear();
   if (PAGE === 'volumen' && !GATED) initVolumeProfile();
   if (PAGE === 'fibonacci' && !GATED) initFibonacci();
   if (PAGE === 'ema' && !GATED) initEma();

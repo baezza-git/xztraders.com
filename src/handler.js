@@ -32,7 +32,6 @@ import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scal
 import { INTRADIA_COINS, INTRADIA_TFS, fetchIntradiaCandles, intradiaView } from './intradia.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
-import { loadFng } from './miedo.js';
 import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
 import { isBot, track, visitPath } from './estadisticas.js';
@@ -64,7 +63,6 @@ export function resetState() {
   newsCache.clear();
   clearTranslations();
   cycleCache = null;
-  fngCache = null;
   whalesCache = null;
 }
 
@@ -765,27 +763,6 @@ async function cycle(request, env, { now, fetchImpl }) {
   return json({ ok: true, ciclo: cycleCache.data }, 200);
 }
 
-// Índice de miedo y codicia (src/miedo.js): solo con sesión de socio y
-// depósito. 30 minutos de caché: el índice cambia una vez al día.
-const FNG_CACHE_MS = 30 * 60_000;
-let fngCache = null; // { data, at }
-
-async function fearGreed(request, env, { now, fetchImpl }) {
-  const session = memberSession(request, env, now);
-  if (!session) return json({ ok: false, code: 'no_session' }, 200);
-  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
-  if (!fngCache || now - fngCache.at > FNG_CACHE_MS) {
-    try {
-      fngCache = { data: await loadFng(fetchImpl, now), at: now };
-    } catch (err) {
-      console.error(`Miedo y codicia: ${err.message}`);
-      if (!fngCache) return json({ ok: false, code: 'unavailable' }, 503);
-      fngCache.at = now - FNG_CACHE_MS + 60_000; // reintenta en 1 minuto, con lo de antes
-    }
-  }
-  return json({ ok: true, miedo: fngCache.data }, 200);
-}
-
 // Logros (src/logros.js): con sesión de socio y depósito. Los conseguidos se
 // guardan (v1/logros/<uid>) con su fecha y número de serie, y v1/logros/_conteo
 // lleva cuántos socios tiene cada uno. La cuenta demo no guarda nada.
@@ -1020,7 +997,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/miedo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/perfil': ['GET', 'POST'] }[path];
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/perfil': ['GET', 'POST'] }[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);
@@ -1040,7 +1017,6 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ballenas') response = await whales(request, env, { now, fetchImpl });
-  else if (path === '/api/mercado/miedo') response = await fearGreed(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ciclo') response = await cycle(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });

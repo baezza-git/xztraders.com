@@ -31,7 +31,7 @@ export default (request, context) =>
   });
 
 export const config = {
-  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/me', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/miedo', '/api/mercado/ballenas', '/api/academia', '/api/cashback', '/api/admin/cashback', '/api/admin/uid', '/api/admin/login', '/api/perfil'],
+  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/me', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/ballenas', '/api/academia', '/api/cashback', '/api/admin/cashback', '/api/admin/uid', '/api/admin/login', '/api/perfil'],
   // Primera barrera, en el CDN de Netlify antes de ejecutar la función:
   // como mucho 120 peticiones por minuto desde la misma IP (los límites finos
   // por IP, UID y cuenta están en el handler: acceso, registro, LBANK…).
