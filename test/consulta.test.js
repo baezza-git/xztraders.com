@@ -25,6 +25,7 @@ const fake = async (url) => {
       { statsDate: day(2026, 12, 13), tradeAmt: '0', feeAmt: '0' },
     ];
   else if (u.pathname.endsWith('/tradeTotalNew')) data = { turnover: '30000', fee: '18', payFee: '16.2', remark: 'x' };
+  else if (u.pathname.endsWith('/money/detail/list')) data = [{ subInOutType: 'IN_REBATE', assetCode: 'USDT', assetNum: '1.8', status: 'completed', createTime: day(2026, 12, 11), extra: { a: 1 } }];
   return Response.json({ result: 'true', error_code: 0, data, ts: 1 });
 };
 const api = (q, key = ENV.TORNEO_ADMIN_KEY) =>
@@ -47,6 +48,9 @@ describe('consultar UID (administración)', () => {
     ]);
     assert.deepEqual(r.total, { volume: 30000, fee: 18, paid: 16.2, discount: 1.8, share: 1.8 });
     assert.deepEqual(r.lbank, { turnover: 30000, fee: 18, payFee: 16.2 });
+    // Movimientos sin filtro de tipo, solo campos sencillos.
+    assert.deepEqual(r.moves, { ok: true, list: [{ subInOutType: 'IN_REBATE', assetCode: 'USDT', assetNum: '1.8', status: 'completed', createTime: day(2026, 12, 11) }] });
+    assert.equal(calls.find(([n]) => n === 'list')[1].subInOutType, undefined);
     // Desde el inicio del día de LBANK de esa fecha y solo futuros.
     const trade = calls.find(([n]) => n === 'user')[1];
     assert.equal(Number(trade.startTime), day(2026, 12, 10));

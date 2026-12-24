@@ -5,13 +5,36 @@
    XZ TRADERS, esté o no registrado en la web. No guarda nada.
    ========================================================================== */
 
-import { lbankGet } from './lbank.js';
+import { LBankError, lbankGet } from './lbank.js';
 import { DAY_MS, dayStart, LBANK_OFFSET_MS } from './history.js';
 import { parseUid } from './member.js';
 
 const USER_INFO_PATH = '/affiliate-api/v2/invite/user/info';
 const TRADE_PATH = '/affiliate-api/v2/trade/user';
 const FUTURES_TOTAL_PATH = '/affiliate-api/v2/future/tradeTotalNew';
+const MONEY_DETAIL_PATH = '/affiliate-api/v2/money/detail/list';
+const MOVES_MAX = 100;
+
+// Movimientos de dinero de su cuenta (entradas y salidas) tal cual los da
+// LBANK, sin filtrar por tipo: así se ve si los reembolsos salen aquí. Solo
+// campos sencillos (texto corto o número) de cada registro.
+function plainRecord(r) {
+  return Object.fromEntries(
+    Object.entries(r && typeof r === 'object' ? r : {})
+      .filter(([, v]) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 80) || typeof v === 'boolean')
+      .slice(0, 20)
+  );
+}
+async function moneyMoves(ask, from, now, options) {
+  try {
+    const data = await lbankGet(MONEY_DETAIL_PATH, { ...ask, userType: 'SELF', startTime: from, endTime: now, start: 0, pageSize: MOVES_MAX }, options);
+    const list = Array.isArray(data) ? data : Array.isArray(data?.resultList) ? data.resultList : Array.isArray(data?.list) ? data.list : [];
+    return { ok: true, list: list.slice(0, MOVES_MAX).map(plainRecord) };
+  } catch (err) {
+    if (!(err instanceof LBankError)) throw err;
+    return { ok: false, error: String(err.message).slice(0, 160) };
+  }
+}
 export const LOOKUP_MAX_DAYS = 90; // lo que LBANK deja pedir de una vez
 export const LOOKUP_SHARE = 0.1; // el 10 % de la comisión
 
@@ -30,7 +53,8 @@ const dateOf = (t) => new Date(t + LBANK_OFFSET_MS).toISOString().slice(0, 10);
 
 /**
  * { ok: true, uid, invited, direct, desde, days: [{ date, volume, fee }],
- *   total: { volume, fee, paid, discount, share }, lbank: { …campos numéricos } }
+ *   total: { volume, fee, paid, discount, share }, lbank: { …campos numéricos },
+ *   moves: { ok, list: [registros de /money/detail/list] } o { ok: false, error } }
  * o { ok: false, code: 'invalid_uid' | 'bad_date' }. Los errores de LBANK se lanzan.
  */
 export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetch }) {
@@ -44,7 +68,7 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
   const invited = info?.inviteResult === true;
   const uid = info?.openId || id.openId || id.numOpenId;
   const base = { ok: true, uid, invited, direct: info?.directInvitation === true, desde: dateOf(from) };
-  if (!invited) return { ...base, days: [], total: null, lbank: {} };
+  if (!invited) return { ...base, days: [], total: null, lbank: {}, moves: null };
   const ask = info.openId ? { openId: info.openId } : id;
   const list = await lbankGet(TRADE_PATH, { ...ask, tradeType: '1', startTime: from, endTime: now }, options);
   const days = (Array.isArray(list) ? list : [])
@@ -55,6 +79,7 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
   const sum = await lbankGet(FUTURES_TOTAL_PATH, { ...ask, userType: 'SELF', startTime: from, endTime: now }, options);
   // Todo lo numérico que devuelve LBANK, por si trae el descuento aparte.
   const lbank = Object.fromEntries(Object.entries(sum && typeof sum === 'object' ? sum : {}).filter(([, v]) => v !== '' && v !== null && Number.isFinite(Number(v))).map(([k, v]) => [k, Number(v)]));
+  const moves = await moneyMoves(ask, from, now, options);
   const dayFee = days.reduce((a, d) => a + d.fee, 0);
   const fee = Number.isFinite(lbank.fee) ? lbank.fee : dayFee;
   const paid = Number.isFinite(lbank.payFee) ? lbank.payFee : null;
@@ -69,5 +94,6 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
       share: round(fee * LOOKUP_SHARE, 4),
     },
     lbank,
+    moves,
   };
 }

@@ -800,6 +800,40 @@
     out.replaceChildren(uidResult(json));
   });
 
+  // Movimientos de su cuenta (/money/detail/list sin filtro de tipo): columnas
+  // las que traiga LBANK; las fechas en ms se enseñan como fecha.
+  function movesTable(m) {
+    const wrap = el('div', 'adm-uid__moves');
+    wrap.append(el('h3', 'adm-uid__h', 'Movimientos de su cuenta (lo que entra y sale)'));
+    if (!m) return wrap;
+    if (!m.ok) {
+      wrap.append(el('p', 'adm-uid__raw', `LBANK no los da sin filtrar por tipo: ${m.error}`));
+      return wrap;
+    }
+    if (!m.list.length) {
+      wrap.append(el('p', 'adm-uid__raw', 'LBANK no devuelve ningún movimiento en esas fechas.'));
+      return wrap;
+    }
+    const keys = [...new Set(m.list.flatMap((x) => Object.keys(x)))];
+    const cell = (k, v) => (v === undefined ? '' : typeof v === 'number' && v > 1e12 && v < 3e12 && /time|date|at$/i.test(k) ? when(v) : String(v));
+    const table = el('table', 'adm-uid__days adm-uid__moves-t');
+    const head = el('tr');
+    keys.forEach((k) => head.append(el('th', '', k)));
+    const thead = el('thead');
+    thead.append(head);
+    const tbody = el('tbody');
+    m.list.forEach((x) => {
+      const row = el('tr');
+      keys.forEach((k) => row.append(el('td', '', cell(k, x[k]))));
+      tbody.append(row);
+    });
+    table.append(thead, tbody);
+    const scroll = el('div', 'adm-uid__scroll');
+    scroll.append(table);
+    wrap.append(scroll, el('p', 'adm-uid__raw', `${m.list.length} movimiento(s)${m.list.length >= 100 ? ' (los 100 primeros)' : ''}.`));
+    return wrap;
+  }
+
   function uidResult(r) {
     const box = el('div', 'adm-uid__out');
     const head = el('div', 'adm-cb__head');
@@ -825,6 +859,7 @@
     // Lo que trae LBANK tal cual, por si el descuento viene en otro campo.
     const extra = Object.entries(r.lbank || {});
     if (extra.length) box.append(el('p', 'adm-uid__raw', `LBANK (resumen tal cual): ${extra.map(([k, v]) => `${k} ${nf4.format(v)}`).join(' · ')}`));
+    box.append(movesTable(r.moves));
     if (!r.days.length) {
       box.append(el('p', 'adm-uid__raw', 'Sin operaciones de futuros en esas fechas.'));
       return box;

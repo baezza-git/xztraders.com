@@ -18070,3 +18070,14 @@ body[data-page="panel"] .page-head + section {
 .adm-uid__days td:last-child {
   color: var(--up);
 }
+.adm-uid__h {
+  margin: 4px 0 8px;
+  color: var(--text);
+  font-size: 15px;
+}
+.adm-uid__scroll {
+  overflow-x: auto;
+}
+.adm-uid__moves-t td {
+  color: var(--text-2) !important;
+}
