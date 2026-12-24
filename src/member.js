@@ -5,9 +5,9 @@
       socio), del mes en curso y del mes anterior.
    ========================================================================== */
 
-import { cashbackStats } from './cashback.js';
+import { CASHBACK_DAYS, cashbackStats } from './cashback.js';
 import { DEFAULT_BASE_URL, LBankError, lbankGet } from './lbank.js';
-import { dayStart, summarize, syncHistory, weekStart } from './history.js';
+import { DAY_MS, dayStart, summarize, syncHistory, weekStart } from './history.js';
 import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
 import { retoWeek } from './reto.js';
 
@@ -20,6 +20,7 @@ const MONEY_DETAIL_PATH = '/affiliate-api/v2/money/detail/list';
 const FILLS_PATH = '/affiliate-api/v2/future/tradePageNew';
 const FUTURES_TOTAL_PATH = '/affiliate-api/v2/future/tradeTotalNew';
 const TODAY_PAGES = 3; // hasta 300 operaciones de hoy; con más, el resumen por horas
+const PAID_RATIO_MS = 30 * 60_000; // la parte pagada de la comisión se vuelve a pedir cada 30 min
 
 /*
  * /trade/user devuelve un registro por día: { statsDate, tradeAmt, feeAmt }.
@@ -167,6 +168,39 @@ export async function todayFutures({ id, now, options }) {
   }
 }
 
+/*
+ * Cashback a la baja: la parte de la comisión que el socio paga de verdad.
+ * feeAmt (/trade/user) y el fee de las operaciones no descuentan bonos de
+ * futuros ni cupones; /future/tradeTotalNew da fee y payFee (lo pagado) de los
+ * días del cashback. Devuelve payFee / fee (0–1). Se guarda 30 min. Sin dato:
+ * 1 si no tiene bono de futuros (reserveAmt de user/info) y 0,5 si lo tiene.
+ */
+export async function paidFeeRatio({ id, uid, info, now, options, store = null }) {
+  const key = `v1/paidfee/${uid}`;
+  let saved = null;
+  try {
+    saved = store ? await store.get(key) : null;
+  } catch {}
+  if (saved && Number.isFinite(saved.ratio) && now - saved.at < PAID_RATIO_MS) return saved.ratio;
+  let ratio = Number.isFinite(saved?.ratio) ? saved.ratio : null;
+  try {
+    const total = await lbankGet(FUTURES_TOTAL_PATH, { ...id, userType: 'SELF', startTime: dayStart(now) - CASHBACK_DAYS * DAY_MS, endTime: now }, options);
+    const fee = Number(total?.fee);
+    const paid = Number(total?.payFee);
+    if (fee > 0 && Number.isFinite(paid)) {
+      ratio = Math.min(1, Math.max(0, paid / fee));
+      try {
+        if (store) await store.set(key, { ratio, at: now });
+      } catch {}
+    } else if (fee === 0) ratio = 1; // sin comisiones en esos días: no hay nada que descontar
+  } catch (err) {
+    if (!(err instanceof LBankError)) throw err;
+    console.warn(`Comisión pagada sin comprobar: ${err.message}`);
+  }
+  if (ratio === null) ratio = Number(info?.reserveAmt) > 0 ? 0.5 : 1;
+  return ratio;
+}
+
 /**
  * Devuelve { ok: true, stats } o { ok: false, code } con code:
  * not_registered | not_direct.
@@ -222,9 +256,10 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
     }
   }
 
+  const paidRatio = await paidFeeRatio({ id: info.openId ? { openId: info.openId } : id, uid, info, now, options, store });
   const totals = summarize(days, now);
   const deposit = await depositStatus({ id, uid, info, options, store, now });
   // Reto semanal «7 días» (src/reto.js): cómo va esta semana, día a día.
   const { estados, hechos } = retoWeek(days, weekStart(now), now);
-  return { ok: true, stats: { since, deposit, deposited: deposit.ok, ...totals, complete, tierId: tierForVolume(totals.lifetime).id, reto: { semana: weekStart(now), estados, hechos }, cashback: cashbackStats(days, fees, now) } };
+  return { ok: true, stats: { since, deposit, deposited: deposit.ok, ...totals, complete, tierId: tierForVolume(totals.lifetime).id, reto: { semana: weekStart(now), estados, hechos }, cashback: cashbackStats(days, fees, now, paidRatio) } };
 }

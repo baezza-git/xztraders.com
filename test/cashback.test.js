@@ -24,14 +24,26 @@ describe('cashback', () => {
     assert.equal(iso(nextPayTime(Date.parse('2026-12-23T03:00:00Z'))), '2026-12-24T03:00:00.000Z');
   });
 
-  it('usa la comisión real de LBANK; si falta, la estima con el 0,06 % y lo marca', () => {
+  it('usa la comisión real de LBANK; si falta, la estima a la baja (0,02 %, maker) y lo marca', () => {
     const now = Date.parse('2026-12-23T13:00:00Z');
     const d21 = lbankDay('2026-12-21');
     const d22 = lbankDay('2026-12-22');
     const old = lbankDay('2026-11-20'); // antes de CASHBACK.start: no cuenta
     const stats = cashbackStats({ [d21]: 1_000_000, [d22]: 500_000, [old]: 9e6 }, { [d21]: 450 }, now);
-    assert.equal(stats.total, 45 + 30);
-    assert.deepEqual(stats.days, [[d22, 500_000, 300, 1], [d21, 1_000_000, 450, 0]]);
+    assert.equal(stats.total, 45 + 10);
+    assert.deepEqual(stats.days, [[d22, 500_000, 100, 1], [d21, 1_000_000, 450, 0]]);
+  });
+
+  it('solo sobre lo que paga de verdad: descuenta bonos y cupones (paidRatio)', () => {
+    const now = Date.parse('2026-12-23T13:00:00Z');
+    const d21 = lbankDay('2026-12-21');
+    // Pagó 450 de comisión, pero un 40 % fue con bono: el cashback va sobre 270.
+    const stats = cashbackStats({ [d21]: 1_000_000 }, { [d21]: 450 }, now, 0.6);
+    assert.equal(stats.total, 27);
+    assert.deepEqual(stats.days, [[d21, 1_000_000, 270, 0]]);
+    // Valores raros: nunca más del 100 % ni menos de 0.
+    assert.equal(cashbackStats({ [d21]: 1_000_000 }, { [d21]: 450 }, now, 3).total, 45);
+    assert.equal(cashbackStats({ [d21]: 1_000_000 }, { [d21]: 450 }, now, -1).total, 0);
   });
 
   it('pagado o pendiente según la hora: el de ayer se paga hoy a las 4:00', () => {

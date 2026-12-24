@@ -58,7 +58,10 @@ function fakeLBank(users, calls = []) {
       const from = (Number(params.pageNo) - 1) * size;
       data = { hasNext: from + size < all.length, resultList: all.slice(from, from + size) };
     } else if (u.pathname.endsWith('/future/tradeTotalNew')) {
-      data = { turnover: String(user?.hourly ?? 0), fee: '0' };
+      // user.paid: parte de la comisión pagada de verdad (sin bonos ni cupones).
+      data = Number(params.startTime) < dayStart(Number(params.endTime))
+        ? { turnover: '1000', fee: user?.paid === undefined ? '0' : '10', payFee: user?.paid === undefined ? '0' : String(10 * user.paid) }
+        : { turnover: String(user?.hourly ?? 0), fee: '0' };
     } else if (u.pathname.endsWith('/trade/user')) {
       const start = Number(params.startTime);
       const end = Number(params.endTime);
@@ -404,6 +407,7 @@ describe('/api', () => {
         ['info', undefined, undefined],
         ['user', '1', String(day(2026, 9, 10))],
         ['tradePageNew', undefined, String(dayStart(NOW))],
+        ['tradeTotalNew', undefined, String(dayStart(NOW) - 62 * DAY_MS)],
         ['total', undefined, undefined],
       ]
     );
@@ -426,6 +430,15 @@ describe('/api', () => {
     const failed = await login('LBA0FAIL', { LBA0FAIL: { since: day(2026, 9, 10), futures: { [day(2026, 10, 3)]: 12_000 }, failFills: true } });
     assert.equal(failed.body.ok, true);
     assert.equal(failed.body.profile.volume.month, 12_000);
+  });
+
+  it('cashback a la baja: solo sobre la comisión pagada de verdad (sin bonos)', async () => {
+    const now = Date.UTC(2026, 11, 15, 12); // con el cashback ya empezado (CASHBACK.start)
+    const fills = [{ turnover: 1000, fee: '0.6', feecurrency: 'USDT' }];
+    const { body } = await login('LBA0BONUS', { LBA0BONUS: { since: day(2026, 11, 1), fills, paid: 0.5 } }, { now });
+    const today = body.profile.cashback.days.find((x) => x.date === dayStart(now));
+    // Hoy: 0,6 de comisión, la mitad con bono → 0,3 × 10 %.
+    assert.equal(today.cashback, 0.03);
   });
 
   it('un registrado sin depósito es XZ SOCIO con todo bloqueado y sin enlaces', async () => {
@@ -553,7 +566,7 @@ describe('/api', () => {
     calls.length = 0;
     const { body } = await login('LBA000BRONZE', users, { store, calls, now: NOW + 3_600_000 });
     assert.equal(body.profile.volume.lifetime, 112_000);
-    assert.equal(calls.length, 3); // registro, volumen y operaciones de hoy
+    assert.equal(calls.length, 4); // registro, volumen, operaciones de hoy y comisión pagada
     assert.equal(Number(calls[1].params.startTime), dayStart(NOW) - DAY_MS);
   });
 
@@ -688,7 +701,7 @@ describe('/api', () => {
     const calls = [];
     await login('LBA000BRONZE', users, { calls, ip: '2.2.2.2' });
     await login('LBA000BRONZE', users, { calls, ip: '2.2.2.2' });
-    assert.equal(calls.length, 4); // registro, volumen, hoy y depósito, solo la primera vez
+    assert.equal(calls.length, 5); // registro, volumen, hoy, comisión pagada y depósito, solo la primera vez
   });
 });
 

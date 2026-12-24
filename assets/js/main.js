@@ -3283,7 +3283,9 @@ const position = (v) => (v?.entry?.puesto ? ordinal(v.entry.puesto) : 'Sin puest
 const CB_TZ = 'Europe/Madrid';
 const CB_RATE = 0.1;
 const CB_FEE = 0.0006; // comisión de taker de futuros de LBANK
-const formatCb = (n) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(n || 0)} USDT`;
+// Siempre a la baja (redondeo hacia abajo): mejor que cobre algo más que algo menos.
+const floorCb = (n) => Math.floor((Number(n) || 0) * 100 + 1e-6) / 100;
+const formatCb = (n) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(floorCb(n))} USDT`;
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 // Día de LBANK (inicio en UTC+8) → «22 dic».
 const cbDay = (ts) => {
@@ -3330,7 +3332,7 @@ function renderCashbackToday(profile) {
   const volume = today?.volume || 0;
   const cashback = today ? today.cashback : volume * CB_FEE * CB_RATE;
   setCb('[data-cb-today-vol]', volume);
-  setCb('[data-cb-today-cb]', cashback, cashback > 0 ? `${today?.estimated ? '≈ ' : ''}+` : '');
+  setCb('[data-cb-today-cb]', cashback, floorCb(cashback) > 0 ? '≈ +' : '');
   setText('[data-cb-today-label]', CB_SOON ? 'Cashback que generarías hoy' : 'Cashback generado hoy');
   const at = profile.checkedAt ? `Datos de LBANK de las ${madridClock(profile.checkedAt)} · ` : '';
   const tail = !volume
@@ -3338,7 +3340,7 @@ function renderCashbackToday(profile) {
     : CB_SOON
       ? 'Con el cashback activo, lo cobrarías cada día a las 4:00.'
       : `Lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}.`;
-  setText('[data-cb-today-note]', `${at}se actualiza cada 10 min. ${tail}`);
+  setText('[data-cb-today-note]', `${at}se actualiza cada 10 min. ${tail} Cashback aproximado y a la baja: el importe exacto lo calcula LBANK.`);
 }
 
 // Inicio: la tarjeta del cashback (lo cobrado hoy, lo que se cobra mañana y el mes).
@@ -3348,9 +3350,9 @@ function renderCashbackPage(profile) {
   renderCashbackToday(profile);
   const cb = profile.cashback || {};
   const now = Date.now();
-  setCb('[data-cb-last]', cb.last?.cashback || 0);
+  setCb('[data-cb-last]', cb.last?.cashback || 0, cb.last ? '≈ ' : '');
   setText('[data-cb-last-note]', cb.last ? `Cobrado ${cbWhen(cb.last.paidAt, now)} · por lo operado el ${cbDay(cb.last.date)}` : 'Aún sin pagos');
-  if (cb.pending) setCb('[data-cb-next]', cb.pending.cashback);
+  if (cb.pending) setCb('[data-cb-next]', cb.pending.cashback, '≈ ');
   else setText('[data-cb-next]', 'En curso');
   setText(
     '[data-cb-next-note]',
@@ -3358,8 +3360,8 @@ function renderCashbackPage(profile) {
       ? `Se ingresa ${cbWhen(cb.pending.paidAt, now)}`
       : `Lo que operes hasta ${cbWhen(cbOpenDay(now).closeAt, now)} lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}`
   );
-  setCb('[data-cb-month]', cb.month);
-  setCb('[data-cb-total]', cb.total);
+  setCb('[data-cb-month]', cb.month, cb.month > 0 ? '≈ ' : '');
+  setCb('[data-cb-total]', cb.total, cb.total > 0 ? '≈ ' : '');
   setText('[data-cb-total-note]', cb.start ? `Desde el ${cbDay(cb.start)}` : '');
 
   const table = document.querySelector('[data-cb-table]');
@@ -3381,14 +3383,14 @@ function renderCashbackPage(profile) {
     };
     tr.append(
       cell(cbDay(d.date)),
-      cell(`${d.estimated ? '≈ ' : ''}+${formatCb(d.cashback)}`, '', 'is-up'),
+      cell(`≈ +${formatCb(d.cashback)}`, '', 'is-up'),
       cell(d.paid ? 'Pagado' : 'Pendiente', cbWhen(d.paidAt, now), d.paid ? '' : 'cb-pending'),
       cell(formatVol(d.volume))
     );
     tbody.append(tr);
   }
   table.replaceChildren(thead, tbody);
-  setText('[data-cb-note]', cb.estimated ? '≈ Estimado con tu volumen: LBANK aún no ha mandado el dato exacto de ese día.' : '');
+  setText('[data-cb-note]', '≈ Aproximado y a la baja: el 10 % de la comisión que pagas de verdad (sin bonos ni cupones). El importe exacto lo calcula y lo paga LBANK.');
   renderCashbackCalc();
 }
 
@@ -3401,8 +3403,8 @@ try {
 // Calculadora (Cashback y portada): margen × apalancamiento × 2 × operaciones × 0,06 % × 10 %.
 function renderCashbackCalc() {
   const day = cbCalc.margin * cbCalc.lev * 2 * cbCalc.trades * CB_FEE * CB_RATE;
-  setText('[data-cb-day]', `+${formatCb(day)}`);
-  setText('[data-cb-30]', `+${formatCb(day * 30)}`);
+  setText('[data-cb-day]', `≈ +${formatCb(day)}`);
+  setText('[data-cb-30]', `≈ +${formatCb(day * 30)}`);
   setText('[data-cb-trades-out]', String(cbCalc.trades));
   const range = document.querySelector('[data-cb-trades]');
   if (range) range.value = String(cbCalc.trades);
