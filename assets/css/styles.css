@@ -17076,3 +17076,121 @@ body[data-page="panel"] .page-head + section {
     justify-content: center;
   }
 }
+
+/* Cashback destacado en verde, arriba del todo del menú (cashbackLink en main.js) */
+.side__cb,
+.mmenu__cb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(34, 201, 138, 0.5);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(34, 201, 138, 0.24), rgba(34, 201, 138, 0.06));
+  box-shadow: 0 0 22px rgba(34, 201, 138, 0.14);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.side__cb {
+  margin: 2px 0 10px;
+  padding: 9px 10px;
+}
+
+.mmenu__cb {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+}
+
+.side__cb:hover,
+.mmenu__cb:hover,
+.side__cb[aria-current="page"],
+.mmenu__cb[aria-current="page"] {
+  border-color: var(--up);
+  background: linear-gradient(135deg, rgba(34, 201, 138, 0.34), rgba(34, 201, 138, 0.1));
+  box-shadow: 0 0 26px rgba(34, 201, 138, 0.26);
+}
+
+.side__cb-icon,
+.mmenu__cb-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--up);
+  color: #04150d;
+}
+
+.mmenu__cb-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.side__cb-icon svg,
+.mmenu__cb-icon svg {
+  width: 18px;
+  height: 18px;
+  color: #04150d;
+}
+
+.side__cb-text,
+.mmenu__cb-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.side__cb-text strong,
+.mmenu__cb-text strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mmenu__cb-text strong {
+  font-size: 15.5px;
+}
+
+.side__cb-text small,
+.mmenu__cb-text small {
+  overflow: hidden;
+  color: rgba(187, 247, 220, 0.8);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mmenu__cb-text small {
+  font-size: 12.5px;
+}
+
+.side__cb-title,
+.mmenu__cb-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.side__cb-badge,
+.mmenu__cb-badge {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid rgba(34, 201, 138, 0.5);
+  border-radius: 999px;
+  background: rgba(34, 201, 138, 0.16);
+  color: var(--up);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.side__cb-lock,
+.mmenu__cb-lock {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: rgba(245, 245, 248, 0.6);
+}

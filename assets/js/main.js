@@ -652,9 +652,9 @@ const SIDE_GROUPS = [
   // Gana dinero: lo que paga dinero real (torneo en USDT y bonos de LBANK).
   ...(TOURNAMENT_ON
     ? [
-        [MONEY_GROUP, ['cashback', 'torneos', 'beneficios']],
+        [MONEY_GROUP, ['torneos', 'beneficios']],
       ]
-    : [['Ganar', ['cashback', 'beneficios']]]),
+    : [['Ganar', ['beneficios']]]),
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo', 'miedo']],
 ];
@@ -712,6 +712,29 @@ function sideLink(href, label, iconId, { current = false, external = false, hot 
   return a;
 }
 
+// Cashback, destacado en verde arriba del todo del menú (escritorio y «Más» en móvil).
+function cashbackLink(page, cls) {
+  const tab = MEMBER_TABS.find((t) => t.page === 'cashback');
+  const a = el('a', cls);
+  a.href = tab.href;
+  if (page === 'cashback') a.setAttribute('aria-current', 'page');
+  const ico = el('span', `${cls}-icon`);
+  ico.append(icon(tab.icon));
+  const text = el('span', `${cls}-text`);
+  const title = el('span', `${cls}-title`);
+  title.append(el('strong', '', tab.label));
+  const locked = pageLocked('cashback');
+  if (tab.soon && !locked) title.append(el('span', `${cls}-badge`, 'PRONTO'));
+  text.append(title, el('small', '', tab.soon ? 'Cada día en USDT' : 'Cobra cada día en USDT'));
+  a.append(ico, text);
+  if (locked) {
+    const lock = icon('i-lock');
+    lock.setAttribute('class', `${cls}-lock`);
+    a.append(lock);
+  }
+  return a;
+}
+
 function buildSide(page) {
   const { locked } = depositState();
   const side = el('aside', 'side');
@@ -729,6 +752,7 @@ function buildSide(page) {
   brand.append(tile, name);
 
   const nav = el('nav', 'side__nav');
+  nav.append(cashbackLink(page, 'side__cb'));
   const step = nextStep();
   if (step) nav.append(stepCard(step, 'side'));
   for (const [title, pages] of SIDE_GROUPS) {
@@ -819,11 +843,11 @@ const MOBILE_GROUPS = TOURNAMENT_ON
   ? [
       ['Estrategia', ['estrategia', 'academia']],
       [MONEY_GROUP, ['torneos', 'beneficios']],
-      ['Tu progreso', ['cashback', 'indicadores']],
+      ['Tu progreso', ['indicadores']],
     ]
   : [
       ['Estrategia', ['estrategia', 'academia']],
-      ['Tu progreso', ['cashback', 'indicadores', 'beneficios']],
+      ['Tu progreso', ['indicadores', 'beneficios']],
     ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping Japonés → Japonés).
@@ -949,6 +973,7 @@ function buildMobileMenu(page) {
   eye.append(icon('i-eye'));
   head.append(avatar, who, eye, closeButton());
   more.append(head);
+  more.append(cashbackLink(page, 'mmenu__cb'));
   const step = nextStep();
   if (step) more.append(stepCard(step, 'mmenu'));
   else if (locked) more.append(depositNote());
