@@ -590,6 +590,74 @@
     $('[data-adm-ex]').replaceChildren(...out);
   }
 
+  // ---------- Comprobar el 10 % (GET /api/admin/kickback) ----------
+
+  const KB_API = `${BASE}/kickback`;
+  const KB_KEY = 'xz_adm_cambio';
+  const kbForm = $('[data-adm-kb]');
+  const kbWhen = (ms) => new Date(ms).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  const part = (v) => (v == null ? '—' : `${nf.format(v)} %`);
+  try {
+    kbForm.cambio.value = localStorage.getItem(KB_KEY) || '';
+  } catch {}
+
+  async function loadKickback() {
+    const msg = $('[data-adm-kb-msg]');
+    const btn = kbForm.querySelector('button');
+    const local = kbForm.cambio.value;
+    try {
+      localStorage.setItem(KB_KEY, local);
+    } catch {}
+    const ms = local ? new Date(local).getTime() : NaN;
+    btn.disabled = true;
+    msg.hidden = false;
+    msg.textContent = 'Mirando las operaciones en LBANK…';
+    const json = await fetch(`${KB_API}${Number.isFinite(ms) ? `?cambio=${ms}` : ''}`, { headers: { Authorization: `Bearer ${store.get()}` } })
+      .then((res) => res.json())
+      .catch(() => ({ code: 'unavailable' }));
+    btn.disabled = false;
+    if (expired(json)) return;
+    if (!json.ok) {
+      msg.textContent = ERRORS[json.code] || 'LBANK no ha respondido. Prueba otra vez en un minuto.';
+      return;
+    }
+    msg.hidden = true;
+    renderKickback(json.kickback);
+  }
+
+  function renderKickback(k) {
+    const out = [];
+    const v = k.veredicto;
+    if (v) {
+      const box = el('div', `adm-kb__verdict is-${v.clave}`);
+      box.append(el('strong', '', v.texto));
+      out.push(box);
+    }
+    const info = `${nf.format(k.ops || 0)} operaciones de tu equipo desde el ${kbWhen(k.desde)}${k.mas ? ' (hay más; se miran las últimas 600)' : ''}.${k.sinComision ? ` ${nf.format(k.sinComision)} aún sin comisión enlazada: LBANK la añade en unos minutos.` : ''}`;
+    out.push(el('p', 'adm-st__legend', info));
+    const rows = k.socios || [];
+    if (rows.length) {
+      const reg = (r) => (r.registro ? new Date(r.registro).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Europe/Madrid' }) : '—');
+      const ratio = (a) => (a?.length ? a.join(' / ') : '—');
+      const tbl = k.cambio
+        ? table(
+            ['UID', 'Registro', 'Antiguo', 'Ops antes', 'Tu parte antes', 'Ops después', 'Tu parte después', '% de LBANK antes → después'],
+            rows.map((r) => [r.uid, reg(r), r.antiguo == null ? '—' : r.antiguo ? 'Sí' : 'No (nuevo)', nf.format(r.opsAntes), part(r.parteAntes), nf.format(r.opsDespues), part(r.parteDespues), `${ratio(r.ratioAntes)} → ${ratio(r.ratioDespues)}`]),
+          )
+        : table(
+            ['UID', 'Registro', 'Ops', 'Tu parte (primeras)', 'Tu parte (últimas)', '% de LBANK', 'Baja desde'],
+            rows.map((r) => [r.uid, reg(r), nf.format(r.ops), part(r.parteInicio), part(r.parteFinal), ratio(r.ratios), r.cambioDetectado ? kbWhen(r.cambioDetectado) : '—']),
+          );
+      out.push(card('Socio a socio', tbl, el('p', 'adm-st__legend', 'Tu parte: lo que te llega de cada operación dividido por la comisión que pagó el socio. «% de LBANK»: el porcentaje que pone LBANK en cada operación (no dice de quién es; por eso se compara con tu parte).')));
+    }
+    if (k.errores?.length) out.push(el('p', 'adm-st__empty', `No han llegado: ${k.errores.map((e) => e.split(':')[0]).join(', ')}. Prueba otra vez en un minuto.`));
+    $('[data-adm-kb-out]').replaceChildren(...out);
+  }
+  kbForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    loadKickback();
+  });
+
   document.querySelectorAll('[data-adm-st-day]').forEach((b) =>
     b.addEventListener('click', () => {
       stDay = b.dataset.admStDay;

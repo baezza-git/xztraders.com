@@ -57,6 +57,33 @@ export function resetAfiliados() {
   Object.assign(state, { owner: null, ownerAt: 0, team: null, teamAt: 0, result: null, at: 0, pending: null });
 }
 
+// El dueño de la clave (24 h) y el equipo (10 min), compartidos con src/kickback.js.
+export async function cachedOwner(get, cfg, now) {
+  if (state.owner && now - state.ownerAt < OWNER_CACHE_MS) return state.owner;
+  const owner = parseUid((await get('/affiliate-api/v2/userInfo/apiKeyToUid', { apiKey: cfg.apiKey }))?.openId);
+  if (owner) {
+    state.owner = owner;
+    state.ownerAt = now;
+  }
+  return owner;
+}
+
+export async function cachedTeam(get, now) {
+  if (state.team && now - state.teamAt < TEAM_CACHE_MS) return { members: state.team, more: false };
+  const members = [];
+  let more = false;
+  for (let p = 0; p < TEAM_PAGES; p++) {
+    const page = await get('/affiliate-api/v2/invite/user/team/list', { start: p * 100, pageSize: 100 });
+    const list = Array.isArray(page) ? page : [];
+    members.push(...list);
+    more = list.length === 100 && p === TEAM_PAGES - 1;
+    if (list.length < 100) break;
+  }
+  state.team = members;
+  state.teamAt = now;
+  return { members, more };
+}
+
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function exchangeStats({ env, accounts, fetchImpl = fetch, now = Date.now(), sleep = realSleep, clock = Date.now, fresh = false }) {
@@ -101,20 +128,16 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
     }
   };
 
-  let owner = state.owner && now - state.ownerAt < OWNER_CACHE_MS ? state.owner : null;
+  let owner;
+  try {
+    owner = await cachedOwner(get, cfg, now);
+  } catch (err) {
+    out.errores.push(`dueño de la clave: ${errText(err)}`);
+    return out;
+  }
   if (!owner) {
-    try {
-      owner = parseUid((await get('/affiliate-api/v2/userInfo/apiKeyToUid', { apiKey: cfg.apiKey }))?.openId);
-    } catch (err) {
-      out.errores.push(`dueño de la clave: ${errText(err)}`);
-      return out;
-    }
-    if (!owner) {
-      out.errores.push('dueño de la clave: LBANK no lo dice');
-      return out;
-    }
-    state.owner = owner;
-    state.ownerAt = now;
+    out.errores.push('dueño de la clave: LBANK no lo dice');
+    return out;
   }
   const ownerId = String(owner.openId || owner.numOpenId);
   const days = lastDays(now);
@@ -122,20 +145,7 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
 
   // Equipo y registros.
   await part('equipo', async () => {
-    let members = state.team && now - state.teamAt < TEAM_CACHE_MS ? state.team : null;
-    let more = false;
-    if (!members) {
-      members = [];
-      for (let p = 0; p < TEAM_PAGES; p++) {
-        const page = await get('/affiliate-api/v2/invite/user/team/list', { start: p * 100, pageSize: 100 });
-        const list = Array.isArray(page) ? page : [];
-        members.push(...list);
-        more = list.length === 100 && p === TEAM_PAGES - 1;
-        if (list.length < 100) break;
-      }
-      state.team = members;
-      state.teamAt = now;
-    }
+    const { members, more } = await cachedTeam(get, now);
     const uidOf = (m) => String(m?.openId || m?.numOpenId || '').toUpperCase();
     const team = members.filter((m) => uidOf(m) && uidOf(m) !== ownerId.toUpperCase());
     const web = new Set(all.filter((a) => a.exchange === 'lbank' && a.uid).map((a) => String(a.uid).toUpperCase()));

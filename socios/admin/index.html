@@ -52,6 +52,7 @@
             <p class="adm-side__group">Socios</p>
             <a href="#cashback" data-adm-tab>Cashback <span class="adm-side__badge" data-adm-side-cb hidden></span></a>
             <a href="#uid" data-adm-tab>Consultar UID</a>
+            <a href="#reparto" data-adm-tab>Comprobar el 10&nbsp;%</a>
             <button class="adm-side__out" type="button" data-adm-logout>Salir de la administración</button>
           </nav>
           <div class="adm-panes">
@@ -107,6 +108,22 @@
             </form>
             <p class="adm-msg" data-adm-uid-msg hidden></p>
             <div data-adm-uid-out></div>
+          </div>
+        </section>
+
+        <!-- ¿El 10 % devuelto con tu código vale para todos? (src/kickback.js) -->
+        <section class="dash-sec" id="reparto">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Comprobar el 10&nbsp;%</h2>
+            </div>
+            <p class="dash-sub">¿El 10&nbsp;% que devuelves con tu código de LBANK vale también para los que ya estaban registrados? Se mira en sus operaciones reales: de cada una, qué parte de la comisión te llega a ti. Si a los socios antiguos les baja después del cambio (por ejemplo del 80 al 70&nbsp;%), vale para todos. Las operaciones salen a los 1-2 minutos.</p>
+            <form class="adm-actions adm-uid" data-adm-kb>
+              <label class="adm-select">¿Cuándo cambiaste el código? <input class="adm-uid__input" name="cambio" type="datetime-local" /></label>
+              <button class="btn" type="submit">Comprobar</button>
+            </form>
+            <p class="adm-msg" data-adm-kb-msg hidden></p>
+            <div class="adm-st" data-adm-kb-out></div>
           </div>
         </section>
           </div>
