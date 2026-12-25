@@ -23,6 +23,7 @@ function fakeFetch(url) {
   // El dueño, dos directos y uno de un subafiliado.
   if (path.endsWith('trade_with_deduction')) return Promise.resolve(ok(p.start === '0' ? [{ openId: 'LBA0OWNER', turnover: '99999' }, { openId: 'LBA0DIRECTO', turnover: '10000.5' }, { openId: 'LBA0OTRO', turnover: '2000' }, { openId: 'LBA0SUB', turnover: '50000' }] : []));
   if (path.endsWith('details/trade')) return Promise.resolve(ok(p.start === '0' ? [{ openId: 'LBA0DIRECTO', coin: 'usdt', commission: '3.2' }, { openId: 'LBA0OTRO', coin: 'usdt', commission: '0.8' }, { openId: 'LBA0OTRO', coin: 'btc', commission: '1' }, { openId: 'LBA0SUB', coin: 'usdt', commission: '9' }, { openId: 'LBA0OWNER', coin: 'usdt', commission: '40' }] : []));
+  if (path.endsWith('unsettled')) return Promise.resolve(ok(p.start === '0' ? [{ openId: 'LBA0DIRECTO', coin: 'usdt', fee: '2', returnCommission: '1.4' }, { openId: 'LBA0SUB', coin: 'usdt', fee: '5', returnCommission: '3' }, { openId: 'LBA0OWNER', coin: 'usdt', fee: '9', returnCommission: '6' }] : []));
   if (path.endsWith('stats/symbol/list')) return Promise.resolve(ok([{ usdtAmount: '5' }, { usdtAmount: '1.5' }]));
   if (path.endsWith('inviteAccountList')) return Promise.resolve(bx({ list: [{ uid: 111, directInvitation: true }, { uid: 222, directInvitation: false }] }));
   if (path.endsWith('commissionDataList')) {
@@ -69,6 +70,29 @@ describe('revenue (admin)', () => {
     const before = calls.length;
     await get('?dias=1');
     assert.equal(calls.length, before);
+  });
+
+  it('hoy: lo que LBANK aún no ha pagado de tus directos; BingX, sin dato hasta mañana', async () => {
+    const { revenue: r } = await get('?periodo=hoy');
+    assert.equal(r.periodo, 'hoy');
+    assert.deepEqual([r.lbank.comision, r.lbank.volumen, r.lbank.operaron], [1.4, null, 1]);
+    assert.deepEqual([r.bingx.comision, r.bingx.volumen, r.bingx.sinDatos], [null, null, true]);
+    assert.deepEqual(r.total, { volumen: null, comision: 1.4, completo: false });
+    assert.ok(!calls.some(([path]) => path.endsWith('trade_with_deduction')));
+  });
+
+  it('este mes: del día 1 (hora de China) hasta ayer; el día 1, sin días cerrados', async () => {
+    const { revenue: r } = await get('?periodo=mes');
+    assert.equal(r.periodo, 'mes');
+    assert.equal(r.desde, Date.UTC(2026, 11, 1) - 8 * 3_600_000);
+    assert.equal(r.hasta, dayStart(NOW) - 1);
+    assert.equal(r.lbank.volumen, 12000.5);
+    resetState();
+    calls = [];
+    const day1 = Date.UTC(2026, 11, 1, 2); // 1 dic, 10:00 en China
+    const r1 = await handleApi(new Request('https://xztraders-socios.netlify.app/api/admin/revenue?periodo=mes', { headers: { Origin: 'https://xztraders.com', Authorization: `Bearer ${createSession({ adm: 1, acc: 'acc-1' }, `${ENV.SESSION_SECRET}:admin`, day1, 8)}` } }), ENV, { now: day1, fetchImpl: fakeFetch, sleep: async () => {} }).then((x) => x.json());
+    assert.deepEqual([r1.revenue.total.volumen, r1.revenue.total.comision], [0, 0]);
+    assert.equal(calls.length, 0);
   });
 
   it('si BingX no manda la comisión, no enseña un 0 falso', async () => {

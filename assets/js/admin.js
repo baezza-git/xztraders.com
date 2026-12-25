@@ -603,70 +603,97 @@
     $('[data-adm-ex]').replaceChildren(...out);
   }
 
-  // ---------- Revenue (GET /api/admin/revenue?dias=1|7|30) ----------
+  // ---------- Revenue (GET /api/admin/revenue?periodo=hoy|1|7|mes|30) ----------
 
   const RV_API = `${BASE}/revenue`;
-  let rvDays = 30;
+  let rvPeriod = 'mes';
   let rvBusy = false;
   const rvUsdt = (n) => (n == null ? '—' : `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} USDT`);
   const rvVol = (n) => (n == null ? '—' : `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n)} USDT`);
+  const rvDay = (ms) => new Date(ms + 8 * 3_600_000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const rvParts = (r) => [['LBANK', r.lbank], ['BingX', r.bingx]].filter(([, p]) => p?.configurado);
+  // La comisión de un exchange, o por qué no la hay.
+  const rvCom = (p) => (p.comisionOk === false ? '— (no la da)' : p.sinDatos ? '— (mañana)' : rvUsdt(p.comision));
+  const fetchRv = (periodo) =>
+    fetch(`${RV_API}?periodo=${periodo}`, { headers: { Authorization: `Bearer ${store.get()}` } })
+      .then((res) => res.json())
+      .catch(() => ({ code: 'unavailable' }));
 
+  // Arriba, siempre: la comisión de hoy y la de este mes. Debajo, el periodo elegido.
+  // Una consulta tras otra (LBANK limita las consultas por segundo).
   async function loadRevenue() {
     if (rvBusy) return;
     rvBusy = true;
     const msg = $('[data-adm-rv-msg]');
     msg.hidden = false;
     msg.textContent = 'Pidiendo los datos a LBANK y BingX…';
-    const json = await fetch(`${RV_API}?dias=${rvDays}`, { headers: { Authorization: `Bearer ${store.get()}` } })
-      .then((res) => res.json())
-      .catch(() => ({ code: 'unavailable' }));
+    const got = {};
+    for (const periodo of [...new Set(['hoy', 'mes', rvPeriod])]) {
+      const json = await fetchRv(periodo);
+      if (expired(json)) return (rvBusy = false);
+      got[periodo] = json;
+    }
     rvBusy = false;
-    if (expired(json)) return;
-    if (!json.ok) {
-      msg.textContent = ERRORS[json.code] || 'No han respondido. Prueba otra vez en un minuto.';
+    const sel = got[rvPeriod];
+    if (!sel.ok) {
+      msg.textContent = ERRORS[sel.code] || 'No han respondido. Prueba otra vez en un minuto.';
       return;
     }
     msg.hidden = true;
-    renderRevenue(json.revenue);
+    renderRevenue(got.hoy.ok ? got.hoy.revenue : null, got.mes.ok ? got.mes.revenue : null, sel.revenue);
   }
 
-  function renderRevenue(r) {
-    const day = (ms) => new Date(ms + 8 * 3_600_000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const range = r.dias === 1 ? `ayer, ${day(r.desde)}` : `del ${day(r.desde)} al ${day(r.hasta)}`;
-    const parts = [['LBANK', r.lbank], ['BingX', r.bingx]].filter(([, p]) => p?.configurado);
+  function rvLabel(r) {
+    if (r.periodo === 'hoy') return 'hoy (aún sin pagar)';
+    if (r.periodo === 'mes') return r.hasta < r.desde ? 'este mes (aún sin días cerrados)' : `este mes, del ${rvDay(r.desde)} al ${rvDay(r.hasta)}`;
+    return r.dias === 1 ? `ayer, ${rvDay(r.desde)}` : `del ${rvDay(r.desde)} al ${rvDay(r.hasta)}`;
+  }
+
+  function renderRevenue(hoy, mes, r) {
     const out = [];
+    const split = (x) => rvParts(x).map(([n, p]) => `${n} ${rvCom(p)}`).join(' · ');
     out.push(
       card(
-        `Total LBANK + BingX · ${range}`,
+        'Tu comisión',
         kpis([
-          ['Volumen total', rvVol(r.total.volumen), parts.map(([n, p]) => `${n} ${rvVol(p.volumen)}`).join(' · ')],
-          ['Comisión total', rvUsdt(r.total.comision), parts.map(([n, p]) => `${n} ${p.comisionOk === false ? '—' : rvUsdt(p.comision)}`).join(' · '), r.total.comision ? 'up' : ''],
+          ['Hoy', hoy ? rvUsdt(hoy.total.comision) : '—', hoy ? `Aún sin pagar · ${split(hoy)}` : 'No ha llegado', hoy?.total.comision ? 'up' : ''],
+          ['Este mes', mes ? rvUsdt(mes.total.comision) : '—', mes ? `${mes.hasta < mes.desde ? 'Sin días cerrados' : `Del ${rvDay(mes.desde)} al ${rvDay(mes.hasta)}`} · ${split(mes)}` : 'No ha llegado', mes?.total.comision ? 'up' : ''],
         ]),
-        r.total.completo ? null : el('p', 'adm-st__empty', 'Falta algún dato (mira abajo): el total puede ser más alto.'),
+        el('p', 'adm-st__legend', '«Hoy»: lo que LBANK aún no te ha pagado de tus directos (antes de las 3:00 incluye también lo de ayer) y lo que BingX ya haya dado de hoy (si aún nada, pone «mañana»). «Este mes»: días cerrados, hasta ayer.'),
       ),
     );
+    const parts = rvParts(r);
+    if (!parts.length) {
+      $('[data-adm-rv-out]').replaceChildren(el('p', 'adm-st__empty', 'No hay claves de LBANK ni de BingX en el servidor.'));
+      return;
+    }
+    const hasVol = r.total.volumen != null;
     out.push(
       card(
-        'Por exchange',
+        `LBANK + BingX · ${rvLabel(r)}`,
+        kpis([
+          ...(hasVol ? [['Volumen total', rvVol(r.total.volumen), parts.map(([n, p]) => `${n} ${rvVol(p.volumen)}`).join(' · ')]] : []),
+          ['Comisión total', rvUsdt(r.total.comision), split(r), r.total.comision ? 'up' : ''],
+        ]),
+        r.total.completo ? null : el('p', 'adm-st__empty', 'Falta algún dato (mira abajo): el total puede ser más alto.'),
         table(
           ['Exchange', 'Volumen', 'Comisión generada', 'Directos que operaron'],
           [
-            ...parts.map(([n, p]) => [n, rvVol(p.volumen), p.comisionOk === false ? '— (BingX no la da)' : rvUsdt(p.comision), nf.format(p.operaron || 0)]),
-            ['Total', rvVol(r.total.volumen), rvUsdt(r.total.comision), nf.format(parts.reduce((s, [, p]) => s + (p.operaron || 0), 0))],
+            ...parts.map(([n, p]) => [n, rvVol(p.volumen), rvCom(p), p.sinDatos ? '—' : nf.format(p.operaron || 0)]),
+            ['Total', rvVol(r.total.volumen), rvUsdt(r.total.comision), nf.format(parts.reduce((t, [, p]) => t + (p.operaron || 0), 0))],
           ],
         ),
         r.lbank?.comisionTotal != null ? el('p', 'adm-st__legend', `Para comparar: en esos días LBANK te ha pagado en total ${rvUsdt(r.lbank.comisionTotal)} (con tus subafiliados y el spot).`) : null,
-        el('p', 'adm-st__legend', 'Solo tus invitados directos. LBANK: volumen de futuros y la comisión que generan sus operaciones. BingX: volumen y comisión de cada invitado directo. Días de LBANK (hora de China); LBANK y BingX dan cada día al día siguiente.'),
+        el('p', 'adm-st__legend', 'Solo tus invitados directos (sin subafiliados ni tus operaciones). LBANK: volumen de futuros y la comisión que generan sus operaciones. BingX: volumen y comisión de cada invitado directo. Días de LBANK (hora de China).'),
         ...parts.filter(([, p]) => p.errores?.length).map(([n, p]) => el('p', 'adm-st__empty', `${n}: no han llegado ${p.errores.map((e) => e.split(':')[0]).join(', ')}. Prueba otra vez en un minuto.`)),
       ),
     );
-    if (!parts.length) out.splice(0, out.length, el('p', 'adm-st__empty', 'No hay claves de LBANK ni de BingX en el servidor.'));
     $('[data-adm-rv-out]').replaceChildren(...out);
   }
 
   document.querySelectorAll('[data-adm-rv-days]').forEach((b) =>
     b.addEventListener('click', () => {
-      rvDays = Number(b.dataset.admRvDays);
+      rvPeriod = b.dataset.admRvDays;
       document.querySelectorAll('[data-adm-rv-days]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       loadRevenue();
     }),

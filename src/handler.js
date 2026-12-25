@@ -13,7 +13,7 @@
      POST /api/perfil  { accion: 'alias' | 'foto' | 'clave', … } → cambia el perfil
      GET  /api/admin/estadisticas?dia=hoy|ayer → estadísticas en directo (src/informe.js, liveStats)
      GET  /api/admin/kickback?cambio=ms  → ¿el 10 % devuelto con tu código vale para todos? (src/kickback.js)
-     GET  /api/admin/revenue?dias=1|7|30 → volumen y comisión de tus directos en LBANK y BingX (src/revenue.js)
+     GET  /api/admin/revenue?periodo=hoy|1|7|mes|30 → volumen y comisión de tus directos en LBANK y BingX (src/revenue.js)
      GET  /api/admin/exchange            → registros, volumen y comisiones del equipo en LBANK y BingX (src/afiliados.js)
      POST /api/admin/login { email, password } → sesión de administración (solo la cuenta master)
      GET  /api/admin/cashback → solicitudes de cashback (sesión de administración)
@@ -983,13 +983,14 @@ async function kickbackAdmin(request, env, ctx) {
   return json({ ok: true, kickback: data }, 200);
 }
 
-// GET /api/admin/revenue?dias=1|7|30 (sesión de administración): volumen y
+// GET /api/admin/revenue?periodo=hoy|1|7|mes|30 (sesión de administración): volumen y
 // comisión de tus invitados directos en LBANK y BingX y la suma (src/revenue.js).
 async function revenueAdmin(request, env, ctx) {
   const denied = await adminGate(request, env, ctx);
   if (denied) return denied;
-  const dias = Number(new URL(request.url).searchParams.get('dias')) || 30;
-  const data = await revenue({ env, dias, fetchImpl: ctx.fetchImpl, now: ctx.now, ...(ctx.sleep ? { sleep: ctx.sleep } : {}) });
+  const q = new URL(request.url).searchParams;
+  const periodo = q.get('periodo') || q.get('dias') || '30';
+  const data = await revenue({ env, periodo, fetchImpl: ctx.fetchImpl, now: ctx.now, ...(ctx.sleep ? { sleep: ctx.sleep } : {}) });
   for (const ex of ['lbank', 'bingx']) if (data[ex]?.errores?.length) log('aviso', 'admin_revenue', { exchange: ex, errores: data[ex].errores });
   return json({ ok: true, revenue: data }, 200);
 }
