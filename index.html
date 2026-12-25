@@ -43,9 +43,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="assets/css/styles.min.css?v=20261225d" />
+    <link rel="stylesheet" href="assets/css/styles.min.css?v=20261225e" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="assets/js/main.min.js?v=20261225d" defer></script>
+    <script src="assets/js/main.min.js?v=20261225e" defer></script>
     <script type="module" src="assets/js/beams.js"></script>
   </head>
 
@@ -335,40 +335,73 @@
       </section>
 
       <!-- Exchanges partner: por qué LBANK y por qué BingX, con su registro guiado -->
-      <section class="lp-sec" id="exchanges">
+      <section class="lp-sec lp-sec--ex" id="exchanges">
         <div class="container">
           <header class="lp-head reveal">
             <p class="eyebrow">Exchanges partner</p>
             <h2 class="title title--xl">Opera donde <span class="shine">operamos nosotros.</span></h2>
-            <p class="lead">LBANK y BingX son los exchanges partner de XZ TRADERS. Abre tu cuenta en uno de los dos con nuestro enlace y entras gratis al área de socios.</p>
+            <p class="lead">LBANK y BingX son los exchanges partner de XZ TRADERS. Elige el tuyo, abre la cuenta con nuestro enlace y entra gratis.</p>
           </header>
+          <ul class="lp-why" aria-label="Por qué operamos en LBANK y BingX">
+            <li class="lp-why__item reveal">
+              <span class="lp-why__ic"><svg aria-hidden="true"><use href="#i-shield" /></svg></span>
+              <h3 class="lp-why__t">Partners oficiales</h3>
+              <p>Tenemos acuerdo con los dos. Por eso tu acceso es gratis y en LBANK te devolvemos el 10&nbsp;%.</p>
+            </li>
+            <li class="lp-why__item reveal">
+              <span class="lp-why__ic"><svg aria-hidden="true"><use href="#i-indicator" /></svg></span>
+              <h3 class="lp-why__t">Aquí operamos</h3>
+              <p>La estrategia, los indicadores y las señales de XZ TRADERS, aplicados en estos exchanges.</p>
+            </li>
+            <li class="lp-why__item reveal">
+              <span class="lp-why__ic"><svg aria-hidden="true"><use href="#i-lock" /></svg></span>
+              <h3 class="lp-why__t">Tu dinero es tuyo</h3>
+              <p>Se queda en tu cuenta del exchange. Nosotros nunca lo tocamos.</p>
+            </li>
+            <li class="lp-why__item reveal">
+              <span class="lp-why__ic"><svg aria-hidden="true"><use href="#i-sparkles" /></svg></span>
+              <h3 class="lp-why__t">Todo gratis</h3>
+              <p>Área de socios, academia y comunidad sin pagar nada.</p>
+            </li>
+          </ul>
           <div class="lp-ex">
-            <article class="lp-ex__card reveal">
-              <p class="lp-ex__tag">Partner de XZ TRADERS</p>
-              <h3 class="lp-ex__name">LBANK</h3>
-              <p class="lp-ex__lead">El único con <strong>10&nbsp;% de cashback</strong> diario con nosotros.</p>
-              <ul class="lp-ex__list">
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>10&nbsp;% de cashback.</strong> Te devolvemos el 10&nbsp;% de la comisión de cada operación de futuros, cada día.</span></li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Desde 2015.</strong> Uno de los exchanges con más recorrido.</span></li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Muchas criptos.</strong> Futuros y spot con cientos de monedas, también las nuevas.</span></li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>App en el móvil.</strong> Opera desde la app de LBANK, en iPhone y Android.</span></li>
-              </ul>
-              <a class="btn btn--lg btn--block" href="/empezar/?ex=lbank">Registrarme en LBANK <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            <article class="lp-ex__card lp-ex__card--lbank reveal">
+              <figure class="lp-ex__art"><img src="/assets/img/ex-lbank.svg" alt="Futuros en el móvil con un 10 % de cashback" width="480" height="240" loading="lazy" decoding="async" /></figure>
+              <div class="lp-ex__body">
+                <p class="lp-ex__tag">Partner de XZ TRADERS</p>
+                <h3 class="lp-ex__name">LBANK</h3>
+                <p class="lp-ex__lead">Opera futuros y <strong>cobra un 10&nbsp;% cada día</strong>.</p>
+                <ul class="lp-ex__chips"><li>10&nbsp;% de cashback</li><li>Desde 2015</li><li>Cientos de criptos</li></ul>
+                <ul class="lp-ex__list">
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Te devolvemos el 10&nbsp;%.</strong> De la comisión de cada operación de futuros. Cada día a las 4:00, en tu cuenta. Solo con XZ TRADERS.</span></li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Más de 10 años en cripto.</strong> Opera desde 2015: uno de los exchanges con más recorrido.</span></li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Las monedas nuevas, antes.</strong> Futuros y spot con cientos de criptos, también las que acaban de salir.</span></li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Todo desde el móvil.</strong> App de LBANK en iPhone y Android, para operar donde estés.</span></li>
+                </ul>
+                <a class="btn btn--lg btn--block" href="/empezar/?ex=lbank">Empezar gratis con LBANK <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+              </div>
             </article>
-            <article class="lp-ex__card reveal">
-              <p class="lp-ex__tag">Partner de XZ TRADERS</p>
-              <h3 class="lp-ex__name">BingX</h3>
-              <p class="lp-ex__lead">Conocido por su <strong>copy trading</strong>.</p>
-              <ul class="lp-ex__list">
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Copy trading.</strong> Puedes copiar las operaciones de otros traders desde tu cuenta.</span></li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Prueba de reservas.</strong> Publica cada mes cuánto guarda de cada moneda de sus clientes.</span></li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Desde 2018.</strong> Millones de usuarios en todo el mundo.</span></li>
-                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>App en el móvil.</strong> Opera desde la app de BingX, en iPhone y Android.</span></li>
-              </ul>
-              <a class="btn btn--lg btn--block" href="/empezar/?ex=bingx">Registrarme en BingX <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            <article class="lp-ex__card lp-ex__card--bingx reveal">
+              <figure class="lp-ex__art"><img src="/assets/img/ex-bingx.svg" alt="Copy trading y prueba de reservas" width="480" height="240" loading="lazy" decoding="async" /></figure>
+              <div class="lp-ex__body">
+                <p class="lp-ex__tag">Partner de XZ TRADERS</p>
+                <h3 class="lp-ex__name">BingX</h3>
+                <p class="lp-ex__lead"><strong>Copia a traders top</strong> con un clic.</p>
+                <ul class="lp-ex__chips"><li>Copy trading</li><li>Prueba de reservas</li><li>Desde 2018</li></ul>
+                <ul class="lp-ex__list">
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Copy trading.</strong> Copia las operaciones de otros traders desde tu cuenta, sin estar delante de la pantalla.</span></li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Transparente.</strong> Publica cada mes su prueba de reservas: cuánto guarda de cada moneda de sus clientes.</span></li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Millones de usuarios.</strong> Desde 2018, con traders de todo el mundo.</span></li>
+                <li><svg aria-hidden="true"><use href="#i-check" /></svg><span><strong>Fácil de usar.</strong> App sencilla en iPhone y Android, ideal también si empiezas.</span></li>
+                </ul>
+                <a class="btn btn--lg btn--block" href="/empezar/?ex=bingx">Empezar gratis con BingX <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+              </div>
             </article>
           </div>
-          <p class="lp-ex__common reveal"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Con los dos tienes lo mismo en XZ TRADERS: la estrategia, los indicadores, las señales y la academia. Gratis, con 100&nbsp;USDT o USDC en tu cuenta, que siguen siendo tuyos.</span></p>
+          <div class="lp-ex__band reveal">
+            <p><strong>Con los dos tienes todo XZ TRADERS gratis:</strong> la estrategia, los indicadores, las señales y la academia. Solo necesitas 100&nbsp;USDT o USDC en tu cuenta, que siguen siendo tuyos.</p>
+            <a class="btn btn--lg" href="/empezar/">Empezar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></a>
+          </div>
           <p class="lp-ex__fine">Operar con futuros tiene riesgo y puedes perder dinero. Esto no es una recomendación de inversión.</p>
         </div>
       </section>

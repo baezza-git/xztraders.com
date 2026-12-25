@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" role="img" aria-label="App de futuros con 10 % de cashback">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14122a"/><stop offset="1" stop-color="#07110d"/></linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c98a" stop-opacity=".35"/><stop offset="1" stop-color="#22c98a" stop-opacity="0"/></linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ff0b6"/><stop offset="1" stop-color="#17a36f"/></linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#22c98a" stop-opacity=".45"/><stop offset="1" stop-color="#22c98a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="480" height="240" rx="18" fill="url(#bg)"/>
+  <g stroke="#ffffff" stroke-opacity=".05"><path d="M0 60h480M0 120h480M0 180h480M96 0v240M192 0v240M288 0v240M384 0v240"/></g>
+  <circle cx="360" cy="96" r="110" fill="url(#halo)"/>
+  <!-- Móvil con velas -->
+  <g transform="translate(70 26)">
+    <rect width="150" height="214" rx="22" fill="#0b0b14" stroke="#ffffff" stroke-opacity=".16" stroke-width="2"/>
+    <rect x="58" y="10" width="34" height="6" rx="3" fill="#ffffff" fill-opacity=".14"/>
+    <text x="16" y="42" fill="#fafafa" font-family="Geist, system-ui, sans-serif" font-size="13" font-weight="700">BTCUSDT</text>
+    <text x="16" y="58" fill="#22c98a" font-family="Geist, system-ui, sans-serif" font-size="10" font-weight="600">Futuros perpetuos</text>
+    <path d="M14 168 L38 150 L58 156 L80 128 L100 134 L122 104 L138 110 L138 200 L14 200 Z" fill="url(#glow)"/>
+    <path d="M14 168 L38 150 L58 156 L80 128 L100 134 L122 104 L138 110" fill="none" stroke="#22c98a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g stroke-linecap="round">
+      <path d="M26 112v34" stroke="#22c98a" stroke-width="1.5"/><rect x="22" y="120" width="8" height="18" rx="1.5" fill="#22c98a"/>
+      <path d="M46 104v30" stroke="#f0506e" stroke-width="1.5"/><rect x="42" y="110" width="8" height="16" rx="1.5" fill="#f0506e"/>
+      <path d="M66 92v36" stroke="#22c98a" stroke-width="1.5"/><rect x="62" y="98" width="8" height="22" rx="1.5" fill="#22c98a"/>
+      <path d="M86 80v30" stroke="#22c98a" stroke-width="1.5"/><rect x="82" y="86" width="8" height="18" rx="1.5" fill="#22c98a"/>
+      <path d="M106 86v26" stroke="#f0506e" stroke-width="1.5"/><rect x="102" y="90" width="8" height="14" rx="1.5" fill="#f0506e"/>
+      <path d="M126 66v32" stroke="#22c98a" stroke-width="1.5"/><rect x="122" y="72" width="8" height="20" rx="1.5" fill="#22c98a"/>
+    </g>
+  </g>
+  <!-- Moneda de cashback -->
+  <g transform="translate(300 52)">
+    <circle cx="60" cy="60" r="56" fill="url(#coin)"/>
+    <circle cx="60" cy="60" r="45" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="2" stroke-dasharray="3 5"/>
+    <text x="60" y="58" text-anchor="middle" fill="#04261a" font-family="Geist, system-ui, sans-serif" font-size="30" font-weight="800">10%</text>
+    <text x="60" y="80" text-anchor="middle" fill="#04261a" font-family="Geist, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">CASHBACK</text>
+  </g>
+  <g fill="#5ff0b6"><path d="M268 60l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M440 168l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill-opacity=".7"/></g>
+  <g transform="translate(286 190)">
+    <rect width="150" height="30" rx="15" fill="#22c98a" fill-opacity=".14" stroke="#22c98a" stroke-opacity=".5"/>
+    <text x="75" y="20" text-anchor="middle" fill="#5ff0b6" font-family="Geist, system-ui, sans-serif" font-size="12" font-weight="700">Cada día a las 4:00</text>
+  </g>
+</svg>

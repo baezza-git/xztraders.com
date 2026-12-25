@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" role="img" aria-label="Copy trading y prueba de reservas">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141433"/><stop offset="1" stop-color="#0a0a16"/></linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#8b7bff" stop-opacity=".45"/><stop offset="1" stop-color="#8b7bff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3a8ff"/><stop offset="1" stop-color="#6a57f5"/></linearGradient>
+  </defs>
+  <rect width="480" height="240" rx="18" fill="url(#bg)"/>
+  <g stroke="#ffffff" stroke-opacity=".05"><path d="M0 60h480M0 120h480M0 180h480M96 0v240M192 0v240M288 0v240M384 0v240"/></g>
+  <circle cx="150" cy="120" r="120" fill="url(#halo)"/>
+  <!-- Copy trading: un trader y dos que copian -->
+  <g font-family="Geist, system-ui, sans-serif">
+    <g transform="translate(40 46)">
+      <rect width="176" height="58" rx="14" fill="#0b0b18" stroke="#8b7bff" stroke-opacity=".6" stroke-width="1.5"/>
+      <circle cx="30" cy="29" r="15" fill="#8b7bff"/><circle cx="30" cy="25" r="5" fill="#0b0b18"/><path d="M21 37c2-5 16-5 18 0" fill="#0b0b18"/>
+      <text x="54" y="25" fill="#fafafa" font-size="12" font-weight="700">Trader top</text>
+      <text x="54" y="42" fill="#22c98a" font-size="12" font-weight="700">Long BTC ▲</text>
+    </g>
+    <path d="M128 106 C128 130 110 132 96 146" fill="none" stroke="#8b7bff" stroke-width="2" stroke-dasharray="4 4"/>
+    <path d="M128 106 C128 130 150 132 168 146" fill="none" stroke="#8b7bff" stroke-width="2" stroke-dasharray="4 4"/>
+    <g transform="translate(24 150)">
+      <rect width="120" height="48" rx="12" fill="#0b0b18" stroke="#ffffff" stroke-opacity=".14"/>
+      <circle cx="24" cy="24" r="11" fill="#22c98a" fill-opacity=".85"/>
+      <text x="42" y="21" fill="#fafafa" font-size="11" font-weight="700">Tú</text>
+      <text x="42" y="35" fill="#a4a4b0" font-size="10">Copiando</text>
+    </g>
+    <g transform="translate(152 150)">
+      <rect width="120" height="48" rx="12" fill="#0b0b18" stroke="#ffffff" stroke-opacity=".14"/>
+      <circle cx="24" cy="24" r="11" fill="#f5c451" fill-opacity=".85"/>
+      <text x="42" y="21" fill="#fafafa" font-size="11" font-weight="700">Otro trader</text>
+      <text x="42" y="35" fill="#a4a4b0" font-size="10">Copiando</text>
+    </g>
+  </g>
+  <!-- Prueba de reservas -->
+  <g transform="translate(322 40)">
+    <path d="M60 0 L118 22 V78 C118 120 90 146 60 160 C30 146 2 120 2 78 V22 Z" fill="url(#shield)"/>
+    <path d="M60 14 L106 31 V78 C106 112 84 133 60 145 C36 133 14 112 14 78 V31 Z" fill="none" stroke="#ffffff" stroke-opacity=".4" stroke-width="1.5"/>
+    <path d="M38 80 L54 96 L84 64" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(316 196)" font-family="Geist, system-ui, sans-serif">
+    <rect width="134" height="30" rx="15" fill="#8b7bff" fill-opacity=".16" stroke="#8b7bff" stroke-opacity=".55"/>
+    <text x="67" y="20" text-anchor="middle" fill="#c9c1ff" font-size="12" font-weight="700">Reservas cada mes</text>
+  </g>
+  <g fill="#c9c1ff"><path d="M300 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M452 120l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill-opacity=".7"/></g>
+</svg>
