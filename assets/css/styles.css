@@ -17111,3 +17111,20 @@ body[data-page="panel"] .page-head + section {
     font-size: 9px;
   }
 }
+
+.adm-kb__verdict {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  line-height: 1.5;
+}
+
+.adm-kb__verdict.is-todos,
+.adm-kb__verdict.is-detectado {
+  border-color: var(--up);
+}
+
+.adm-kb__verdict.is-nuevos,
+.adm-kb__verdict.is-mixto {
+  border-color: #f5c451;
+}
