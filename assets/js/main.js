@@ -622,6 +622,8 @@ const MEMBER_TABS = [
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
   { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles' },
+  // Exchanges partner: LBANK y BingX (initExchangesPage marca el del socio).
+  { page: 'exchanges', href: '/socios/exchanges/', label: 'Exchanges', icon: 'i-shield' },
   // Mi perfil (alias, foto y contraseña): fuera de las pestañas; se llega desde el
   // socio de abajo del menú lateral, la foto de arriba y el menú «Más».
   { page: 'perfil', href: '/socios/perfil/', label: 'Mi perfil', icon: 'i-user', off: true },
@@ -663,7 +665,7 @@ const SIDE_GROUPS = [
   // Operar: los gráficos con nuestros indicadores (1 minuto y 1 hora).
   ['Operar', ['tradingview', 'intradia']],
   // Ganar: los bonos de LBANK.
-  ['Ganar', ['beneficios']],
+  ['Ganar', ['beneficios', 'exchanges']],
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo']],
 ];
@@ -674,6 +676,7 @@ const PAGE_META = {
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   cashback: ['Cashback', 'El 10 % de la comisión de cada operación, pagado cada día a las 4:00'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
+  exchanges: ['Exchanges', 'LBANK y BingX, los exchanges partner de XZ TRADERS'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   intradia: ['Intradía 1H', 'El indicador XZ TRADERS Señales en 1 hora y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
@@ -840,7 +843,7 @@ const MARKET_HINTS = {
 };
 const MOBILE_GROUPS = [
   ['Estrategia', ['estrategia', 'academia']],
-  ['Tu progreso', ['indicadores', 'beneficios']],
+  ['Tu progreso', ['indicadores', 'beneficios', 'exchanges']],
 ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping Japonés → Japonés).
@@ -3763,6 +3766,16 @@ function renderCashbackRequest(state, { error } = {}) {
   const msg = box.querySelector('[data-cb-req-msg]');
   msg.hidden = !error;
   msg.textContent = error ? CB_REQ_ERRORS[error] || 'No se ha podido enviar. Prueba en un momento.' : '';
+}
+
+// Exchanges: en la tarjeta de su exchange, «Tu exchange» y el botón de operar.
+function initExchangesPage() {
+  const card = document.querySelector(`[data-ex-card="${IS_BINGX ? 'bingx' : 'lbank'}"]`);
+  if (!card) return;
+  card.classList.add('is-mine');
+  setText(`[data-ex-card="${IS_BINGX ? 'bingx' : 'lbank'}"] [data-ex-tag]`, 'Tu exchange');
+  setText(`[data-ex-card="${IS_BINGX ? 'bingx' : 'lbank'}"] [data-ex-label]`, `Operar en ${IS_BINGX ? 'BingX' : 'LBANK'}`);
+  card.querySelector('[data-ex-btn]').href = LINKS[IS_BINGX ? 'bingx-trade' : 'trade'];
 }
 
 function initCashbackPage() {
@@ -7216,6 +7229,7 @@ if (PAGE === 'panel') {
   initDashboard();
 } else if (PAGE === 'indicadores') initIndicatorsPage();
 else if (PAGE === 'cashback' && !GATED) initCashbackPage();
+else if (PAGE === 'exchanges') initExchangesPage();
 else {
   initSessionNav();
   initLogin();

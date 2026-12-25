@@ -17224,3 +17224,8 @@ body[data-page="panel"] .page-head + section {
     padding: 20px;
   }
 }
+
+/* Exchanges (área de socios): el del socio, con borde verde */
+.lp-ex__card.is-mine {
+  border-color: color-mix(in srgb, var(--up) 55%, var(--border));
+}
