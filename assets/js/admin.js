@@ -595,8 +595,6 @@
   const KB_API = `${BASE}/kickback`;
   const KB_KEY = 'xz_adm_cambio';
   const kbForm = $('[data-adm-kb]');
-  const kbWhen = (ms) => new Date(ms).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-  const part = (v) => (v == null ? '—' : `${nf.format(v)} %`);
   try {
     kbForm.cambio.value = localStorage.getItem(KB_KEY) || '';
   } catch {}
@@ -633,22 +631,21 @@
       box.append(el('strong', '', v.texto));
       out.push(box);
     }
-    const info = `${nf.format(k.ops || 0)} operaciones de tu equipo desde el ${kbWhen(k.desde)}${k.mas ? ' (hay más; se miran las últimas 600)' : ''}.${k.sinComision ? ` ${nf.format(k.sinComision)} aún sin comisión enlazada: LBANK la añade en unos minutos.` : ''}`;
-    out.push(el('p', 'adm-st__legend', info));
     const rows = k.socios || [];
     if (rows.length) {
       const reg = (r) => (r.registro ? new Date(r.registro).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Europe/Madrid' }) : '—');
-      const ratio = (a) => (a?.length ? a.join(' / ') : '—');
-      const tbl = k.cambio
-        ? table(
-            ['UID', 'Registro', 'Antiguo', 'Ops antes', 'Tu parte antes', 'Ops después', 'Tu parte después', '% de LBANK antes → después'],
-            rows.map((r) => [r.uid, reg(r), r.antiguo == null ? '—' : r.antiguo ? 'Sí' : 'No (nuevo)', nf.format(r.opsAntes), part(r.parteAntes), nf.format(r.opsDespues), part(r.parteDespues), `${ratio(r.ratioAntes)} → ${ratio(r.ratioDespues)}`]),
-          )
-        : table(
-            ['UID', 'Registro', 'Ops', 'Tu parte (primeras)', 'Tu parte (últimas)', '% de LBANK', 'Baja desde'],
-            rows.map((r) => [r.uid, reg(r), nf.format(r.ops), part(r.parteInicio), part(r.parteFinal), ratio(r.ratios), r.cambioDetectado ? kbWhen(r.cambioDetectado) : '—']),
-          );
-      out.push(card('Socio a socio', tbl, el('p', 'adm-st__legend', 'Tu parte: lo que te llega de cada operación dividido por la comisión que pagó el socio. «% de LBANK»: el porcentaje que pone LBANK en cada operación (no dice de quién es; por eso se compara con tu parte).')));
+      const usd = (n) => (n == null ? '—' : `${nf.format(n)} $`);
+      const gets = (r) => (!k.hayDespues ? 'Mañana' : !r.feeDespues ? 'No ha operado' : r.recibeDespues > 0 ? 'Sí' : 'No');
+      out.push(
+        card(
+          'Socio a socio',
+          table(
+            ['UID', 'Registro', 'Antiguo', 'Operaciones antes / después', 'Comisión pagada antes', 'Recibió antes', 'Comisión pagada después', 'Recibió después', '¿Le llega el 10 %?', 'Pendiente (2 días)'],
+            rows.map((r) => [r.uid, reg(r), r.antiguo == null ? '—' : r.antiguo ? 'Sí' : 'No (nuevo)', `${nf.format(r.opsAntes)} / ${nf.format(r.opsDespues)}`, usd(r.feeAntes), usd(r.recibeAntes), k.hayDespues ? usd(r.feeDespues) : '—', k.hayDespues ? usd(r.recibeDespues) : '—', gets(r), r.pendientePct == null ? '—' : `${usd(r.pendiente)} (${nf.format(r.pendientePct)} %)`]),
+          ),
+          el('p', 'adm-st__legend', `«Antes»: los 3 días de LBANK anteriores al cambio. «Recibió»: la comisión que LBANK le ha dado a ese socio (un socio normal recibe 0; si le llega tu 10 %, recibe algo). Sale al día siguiente de operar. «Pendiente»: lo que LBANK aún no ha pagado de sus operaciones de los 2 últimos días, y qué % es de su comisión: si cambia de un día para otro, es que ha cambiado el reparto.`),
+        ),
+      );
     }
     if (k.errores?.length) out.push(el('p', 'adm-st__empty', `No han llegado: ${k.errores.map((e) => e.split(':')[0]).join(', ')}. Prueba otra vez en un minuto.`));
     $('[data-adm-kb-out]').replaceChildren(...out);
