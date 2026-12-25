@@ -1,23 +1,21 @@
-/* Revenue (administración, GET /api/admin/revenue?periodo=hoy|1|7|mes|30): volumen y
-   comisión de tus invitados DIRECTOS en LBANK y BingX (sin los de tus
-   subafiliados ni tus propias operaciones), y la suma de los dos, en USDT.
-   Días cerrados: de hace N días (o del día 1 del mes) hasta ayer (días de
-   LBANK, hora de China). «Hoy»: LBANK, la comisión aún sin pagar de cada
-   directo (/commission/unsettled); BingX, sus filas de hoy si ya las da.
+/* Revenue (administración, GET /api/admin/revenue?periodo=hoy|1|7|mes|30):
+   el volumen de tus invitados DIRECTOS (sin los de tus subafiliados ni tus
+   propias operaciones) y la comisión que te PAGAN LBANK y BingX, y la suma
+   de los dos, en USDT. Días cerrados: de hace N días (o del día 1 del mes)
+   hasta ayer (días de LBANK, hora de China).
 
    LBANK (doc. Affiliate API V2.9):
    - Directos: /invite/user/team/list con directInvitation (src/afiliados.js).
-   - Volumen: /commission/details/trade_with_deduction sin UID (todo el
-     equipo, por usuario; máx. 30 días; hasta ayer): turnover de los directos.
-   - Comisión: /commission/details/trade (tradeType 1, por usuario): la
-     comisión que generan las operaciones de cada directo, en USDT/USDC.
-   - Para comparar: /commission/stats/symbol/list del dueño = todo lo que te
-     ha pagado LBANK en esos días (con subafiliados).
-   BingX: /reward/commissionDataList por invitado y día (ventanas de 7 días)
-   y solo los UID con directInvitation de /account/inviteAccountList:
-   tradingVolume (o swapTradingVolume) y commissionVolume (o
-   swapCommissionVolume).
-   Se guarda 10 minutos por periodo (son datos del día anterior). */
+   - Volumen: /commission/details/trade_with_deduction sin UID (por usuario;
+     máx. 30 días; hasta ayer): turnover de los directos.
+   - Comisión: /commission/stats/symbol/list del dueño (tradeType 10,
+     usdtAmount) = lo que te ha pagado LBANK. LBANK no la separa por directos.
+   - Hoy: /commission/unsettled = lo que aún no te ha pagado (sin volumen).
+   BingX: /reward/commissionDataList por invitado y día (ventanas de 7 días):
+   commissionVolume (o swapCommissionVolume) de todos = lo que te paga;
+   tradingVolume (o swapTradingVolume) solo de los UID con directInvitation
+   de /account/inviteAccountList.
+   Se guarda 10 minutos por periodo (2 minutos «hoy»). */
 import { lbankGet } from './lbank.js';
 import { readConfig } from './member.js';
 import { bingxConfig, bingxGet, hasBingx } from './bingx.js';
@@ -94,7 +92,7 @@ export async function revenue({ env, periodo = '30', fetchImpl = fetch, now = Da
 async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde, hasta, hoy, empty }) {
   const cfg = readConfig(env);
   if (!cfg.apiKey || !cfg.secretKey) return { configurado: false };
-  const out = { configurado: true, volumen: 0, comision: 0, operaron: 0, comisionTotal: null, errores: [] };
+  const out = { configurado: true, volumen: 0, comision: 0, operaron: 0, errores: [] };
   if (empty) return out;
   const get = async (path, params) => {
     if (clock() > deadline) throw new Error('sin tiempo (vuelve a cargar en un momento)');
@@ -125,13 +123,13 @@ async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
   }
   const isDirect = (r) => direct.has(String(r?.openId || '').toUpperCase());
   if (hoy) {
-    // Hoy: la comisión que LBANK aún no ha pagado de cada directo (/commission/unsettled:
-    // lo de hoy y, antes de las 10:00 de China, también lo de ayer). Sin volumen.
+    // Hoy: lo que LBANK aún no te ha pagado (/commission/unsettled, como «Comisión por
+    // cobrar» de Estadísticas: lo de hoy y, antes de las 10:00 de China, también lo de ayer). Sin volumen.
     out.volumen = null;
     try {
-      const rows = (await pages('/affiliate-api/v2/commission/unsettled', { tradeType: '1' })).filter(isDirect).filter((r) => STABLE.test(String(r.coin || 'usdt')));
+      const rows = (await pages('/affiliate-api/v2/commission/unsettled', { tradeType: '1' })).filter((r) => STABLE.test(String(r.coin || 'usdt')));
       out.comision = money(rows.reduce((t, r) => t + num(r.returnCommission), 0));
-      out.operaron = new Set(rows.filter((r) => num(r.fee) > 0 || num(r.returnCommission) > 0).map((r) => r.openId)).size;
+      out.operaron = new Set(rows.filter(isDirect).filter((r) => num(r.fee) > 0 || num(r.returnCommission) > 0).map((r) => r.openId)).size;
     } catch (err) {
       out.comision = null;
       out.errores.push(`comisión de hoy: ${errText(err)}`);
@@ -145,17 +143,13 @@ async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
   } catch (err) {
     out.errores.push(`volumen: ${errText(err)}`);
   }
-  try {
-    const rows = (await pages('/affiliate-api/v2/commission/details/trade', { tradeType: '1', startTime: desde, endTime: hasta })).filter(isDirect);
-    out.comision = money(rows.filter((r) => STABLE.test(String(r.coin || 'usdt'))).reduce((s, r) => s + num(r.commission), 0));
-  } catch (err) {
-    out.errores.push(`comisión: ${errText(err)}`);
-  }
+  // Lo que te ha pagado LBANK (spot y futuros, en USDT), como «Tu comisión» de Estadísticas.
   try {
     const rows = await get('/affiliate-api/v2/commission/stats/symbol/list', { ...owner, tradeType: '10', startTime: desde, endTime: hasta, start: 0, pageSize: 100 });
-    out.comisionTotal = money((Array.isArray(rows) ? rows : []).reduce((s, r) => s + num(r.usdtAmount), 0));
+    out.comision = money((Array.isArray(rows) ? rows : []).reduce((s, r) => s + num(r.usdtAmount), 0));
   } catch (err) {
-    out.errores.push(`comisión total: ${errText(err)}`);
+    out.comision = null;
+    out.errores.push(`comisión: ${errText(err)}`);
   }
   return out;
 }
@@ -185,14 +179,16 @@ async function bingxRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
         const data = await bingxGet('/openApi/agent/v1/reward/commissionDataList', { startTime: from, endTime: to, pageIndex: page, pageSize: 100 }, { ...opts, fetchImpl, now: clock() });
         const list = Array.isArray(data?.list) ? data.list : [];
         for (const r of list) {
-          if (!direct.has(String(r.uid))) continue;
           rows++;
-          const vol = num(has(r, 'tradingVolume') ? r.tradingVolume : r.swapTradingVolume);
-          out.volumen += vol;
+          // La comisión que te paga BingX, de todos tus invitados.
           if (has(r, 'commissionVolume') || has(r, 'swapCommissionVolume')) {
             withCommission++;
             out.comision += num(has(r, 'commissionVolume') ? r.commissionVolume : r.swapCommissionVolume);
           }
+          // El volumen, solo de tus directos.
+          if (!direct.has(String(r.uid))) continue;
+          const vol = num(has(r, 'tradingVolume') ? r.tradingVolume : r.swapTradingVolume);
+          out.volumen += vol;
           if (vol > 0) active.add(String(r.uid));
         }
         if (list.length < 100) break;

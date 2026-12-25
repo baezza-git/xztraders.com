@@ -654,12 +654,12 @@
     const split = (x) => rvParts(x).map(([n, p]) => `${n} ${rvCom(p)}`).join(' · ');
     out.push(
       card(
-        'Tu comisión',
+        'Lo que te pagan',
         kpis([
           ['Hoy', hoy ? rvUsdt(hoy.total.comision) : '—', hoy ? `Aún sin pagar · ${split(hoy)}` : 'No ha llegado', hoy?.total.comision ? 'up' : ''],
           ['Este mes', mes ? rvUsdt(mes.total.comision) : '—', mes ? `${mes.hasta < mes.desde ? 'Sin días cerrados' : `Del ${rvDay(mes.desde)} al ${rvDay(mes.hasta)}`} · ${split(mes)}` : 'No ha llegado', mes?.total.comision ? 'up' : ''],
         ]),
-        el('p', 'adm-st__legend', '«Hoy»: lo que LBANK aún no te ha pagado de tus directos (antes de las 3:00 incluye también lo de ayer) y lo que BingX ya haya dado de hoy (si aún nada, pone «mañana»). «Este mes»: días cerrados, hasta ayer.'),
+        el('p', 'adm-st__legend', '«Hoy»: lo que LBANK aún no te ha pagado (antes de las 3:00 incluye también lo de ayer) y lo que BingX ya haya dado de hoy (si aún nada, pone «mañana»). «Este mes»: días cerrados, hasta ayer.'),
       ),
     );
     const parts = rvParts(r);
@@ -673,18 +673,17 @@
         `LBANK + BingX · ${rvLabel(r)}`,
         kpis([
           ...(hasVol ? [['Volumen total', rvVol(r.total.volumen), parts.map(([n, p]) => `${n} ${rvVol(p.volumen)}`).join(' · ')]] : []),
-          ['Comisión total', rvUsdt(r.total.comision), split(r), r.total.comision ? 'up' : ''],
+          ['Te han pagado', rvUsdt(r.total.comision), split(r), r.total.comision ? 'up' : ''],
         ]),
         r.total.completo ? null : el('p', 'adm-st__empty', 'Falta algún dato (mira abajo): el total puede ser más alto.'),
         table(
-          ['Exchange', 'Volumen', 'Comisión generada', 'Directos que operaron'],
+          ['Exchange', 'Volumen de tus directos', 'Comisión que te pagan', 'Directos que operaron'],
           [
             ...parts.map(([n, p]) => [n, rvVol(p.volumen), rvCom(p), p.sinDatos ? '—' : nf.format(p.operaron || 0)]),
             ['Total', rvVol(r.total.volumen), rvUsdt(r.total.comision), nf.format(parts.reduce((t, [, p]) => t + (p.operaron || 0), 0))],
           ],
         ),
-        r.lbank?.comisionTotal != null ? el('p', 'adm-st__legend', `Para comparar: en esos días LBANK te ha pagado en total ${rvUsdt(r.lbank.comisionTotal)} (con tus subafiliados y el spot).`) : null,
-        el('p', 'adm-st__legend', 'Solo tus invitados directos (sin subafiliados ni tus operaciones). LBANK: volumen de futuros y la comisión que generan sus operaciones. BingX: volumen y comisión de cada invitado directo. Días de LBANK (hora de China).'),
+        el('p', 'adm-st__legend', 'Volumen: solo tus invitados directos (sin subafiliados ni tus operaciones). Comisión: lo que te paga cada exchange en total (LBANK, spot y futuros; no la separa por directos). Días de LBANK (hora de China).'),
         ...parts.filter(([, p]) => p.errores?.length).map(([n, p]) => el('p', 'adm-st__empty', `${n}: no han llegado ${p.errores.map((e) => e.split(':')[0]).join(', ')}. Prueba otra vez en un minuto.`)),
       ),
     );

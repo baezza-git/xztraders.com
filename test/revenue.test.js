@@ -49,13 +49,15 @@ describe('revenue (admin)', () => {
     assert.equal(calls.length, 0);
   });
 
-  it('solo los directos, sin el dueño ni los subafiliados, y la suma de los dos', async () => {
+  it('volumen de los directos (sin el dueño ni los subafiliados) y la comisión que te pagan; y la suma', async () => {
     const { revenue: r } = await get('?dias=30');
     assert.equal(r.dias, 30);
     assert.deepEqual([r.desde, r.hasta], [dayStart(NOW) - 30 * DAY_MS, dayStart(NOW) - 1]);
-    assert.deepEqual([r.lbank.volumen, r.lbank.comision, r.lbank.operaron, r.lbank.comisionTotal, r.lbank.errores], [12000.5, 4, 2, 6.5, []]);
-    assert.deepEqual([r.bingx.volumen, r.bingx.comision, r.bingx.operaron, r.bingx.comisionOk, r.bingx.errores], [3000, 1.25, 1, true, []]);
-    assert.deepEqual(r.total, { volumen: 15000.5, comision: 5.25, completo: true });
+    // LBANK: lo que te ha pagado (stats/symbol/list). BingX: la comisión de todos tus invitados.
+    assert.deepEqual([r.lbank.volumen, r.lbank.comision, r.lbank.operaron, r.lbank.errores], [12000.5, 6.5, 2, []]);
+    assert.deepEqual([r.bingx.volumen, r.bingx.comision, r.bingx.operaron, r.bingx.comisionOk, r.bingx.errores], [3000, 5.25, 1, true, []]);
+    assert.deepEqual(r.total, { volumen: 15000.5, comision: 11.75, completo: true });
+    assert.ok(!calls.some(([path]) => path.endsWith('details/trade')));
     // LBANK hasta ayer (máx. 30 días); BingX en ventanas de 7 días.
     const twd = calls.find(([path]) => path.endsWith('trade_with_deduction'))[1];
     assert.deepEqual([Number(twd.startTime), Number(twd.endTime)], [r.desde, r.hasta]);
@@ -72,12 +74,12 @@ describe('revenue (admin)', () => {
     assert.equal(calls.length, before);
   });
 
-  it('hoy: lo que LBANK aún no ha pagado de tus directos; BingX, sin dato hasta mañana', async () => {
+  it('hoy: lo que LBANK aún no te ha pagado; BingX, sin dato hasta mañana', async () => {
     const { revenue: r } = await get('?periodo=hoy');
     assert.equal(r.periodo, 'hoy');
-    assert.deepEqual([r.lbank.comision, r.lbank.volumen, r.lbank.operaron], [1.4, null, 1]);
+    assert.deepEqual([r.lbank.comision, r.lbank.volumen, r.lbank.operaron], [10.4, null, 1]);
     assert.deepEqual([r.bingx.comision, r.bingx.volumen, r.bingx.sinDatos], [null, null, true]);
-    assert.deepEqual(r.total, { volumen: null, comision: 1.4, completo: false });
+    assert.deepEqual(r.total, { volumen: null, comision: 10.4, completo: false });
     assert.ok(!calls.some(([path]) => path.endsWith('trade_with_deduction')));
   });
 
