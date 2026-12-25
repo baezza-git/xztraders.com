@@ -17247,34 +17247,6 @@ body[data-page="panel"] .page-head + section {
   line-height: 1.5;
 }
 
-/* Llamada final */
-.lp-ex__band {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-top: 20px;
-  padding: 22px 24px;
-  border: 1px solid color-mix(in srgb, var(--up) 35%, var(--border));
-  border-radius: var(--radius);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--up) 12%, var(--surface)), var(--surface) 70%);
-}
-
-.lp-ex__band p {
-  margin: 0;
-  max-width: 640px;
-  color: var(--text-2);
-  line-height: 1.5;
-}
-
-.lp-ex__band strong {
-  color: var(--text);
-}
-
-.lp-ex__band .btn {
-  flex: none;
-}
-
 @media (max-width: 960px) {
   .lp-why {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -17365,12 +17337,6 @@ body[data-page="panel"] .page-head + section {
 
   .lp-why__item {
     padding: 14px;
-  }
-
-  .lp-ex__band {
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
   }
 }
 
