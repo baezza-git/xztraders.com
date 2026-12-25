@@ -17240,3 +17240,14 @@ body[data-page="panel"] .page-head + section {
     display: none;
   }
 }
+
+/* Registro: aviso de cuenta nueva obligatoria */
+.su-need--warn {
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 196, 81, 0.35);
+  border-radius: 12px;
+  background: rgba(245, 196, 81, 0.07);
+}
+.su-need--warn svg {
+  color: #f5c451;
+}
