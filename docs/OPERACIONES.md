@@ -21,7 +21,7 @@ Las horas de Netlify van en UTC. En Madrid son +1 h en invierno y +2 h en verano
 
 | Hora (Madrid, invierno) | Tarea | Archivo | Qué hace |
 | --- | --- | --- | --- |
-| 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario»). Antes pregunta al exchange por el UID de los registros de los 2 últimos días (`checkNewUids`: hasta 12, uno cada 2,5 s, 15 s como mucho): en «Registros ayer» sale ✓ Validado, ✓ Validado · con depósito, ✗ No es referido, ✗ Referido de otro o Sin comprobar (si no dio tiempo, lo que vio la revisión de correos) |
+| 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `informe-job.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario»). Antes pregunta al exchange por el UID de los registros de los 2 últimos días (`checkNewUids`: hasta 12, uno cada 2,5 s, 60 s como mucho): en «Registros ayer» sale ✓ Validado, ✓ Validado · con depósito, ✗ No es referido, ✗ Referido de otro o Sin comprobar (si no dio tiempo, lo que vio la revisión de correos) |
 | 17:07 | **Revisión de socios y emails automáticos** (1.ª pasada) | `correos-cron.mjs` → `correos-job.mjs` → `src/correos.js` | Revisa con el exchange cada cuenta confirmada, apunta su fase y manda el email que le toque |
 | 18:07 | **Revisión de socios** (2.ª pasada) | Los mismos | Solo revisa las cuentas que no dio tiempo a ver en la primera |
 | Siempre | **Contadores** | `src/estadisticas.js` | Cada visita, registro, entrada, email y error suma en la tabla `estadisticas` |
@@ -85,8 +85,10 @@ Dónde verlos: Netlify → proyecto `xztraders-socios` → Logs → Functions �
 | `correos_sin_tiempo` | correos-job | aviso | Quedaron cuentas sin revisar |
 | `correos_apagado` | correos-job | aviso | `CORREOS_OFF` está puesto |
 | `correos_sin_clave`, `correos_sin_config` | correos-job | aviso / error | Llamada sin la clave interna, o faltan Supabase o Resend |
-| `informe_enviado` | informe-cron | info / aviso | Informe mandado (`dia`, `socios`, `alertas`) |
-| `informe_fallo`, `informe_sin_destino`, `informe_sin_config` | informe-cron | error | No se pudo mandar, falta `REPORT_TO`, o faltan Supabase o Resend |
+| `informe_cron` | informe-cron | info / error | El cron lanzó el informe (`estado` 202 = bien) |
+| `informe_enviado` | informe-job | info / aviso | Informe mandado (`dia`, `socios`, `alertas`) |
+| `informe_fallo`, `informe_sin_destino`, `informe_sin_config` | informe-job | error | No se pudo mandar, falta `REPORT_TO`, o faltan Supabase o Resend |
+| `informe_sin_clave` | informe-job | aviso | Llamada sin la clave interna |
 | `api_error` | api | error | Respuesta 5xx (`ruta`, `estado`) |
 | `api_inesperado` | api | error | Excepción no prevista (`error`) |
 | `baja`, `alta` | api | info | Un socio se dio de baja o volvió a apuntarse (`cuenta`) |

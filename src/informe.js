@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Informe diario por email (netlify/functions/informe-cron.mjs, cada mañana
+   Informe diario por email (netlify/functions/informe-cron.mjs → informe-job.mjs, cada mañana
    a las 08:37 de Madrid en invierno, 09:37 en verano) con los datos del día
    anterior: socios y fases, cambios de fase, registros, visitas, emails
    enviados, salud de las tareas automáticas y errores. Se manda a REPORT_TO
@@ -7,6 +7,7 @@
    Datos: la tabla socios (cuentas) y la tabla estadisticas (contadores).
    ========================================================================== */
 
+import { createHmac } from 'node:crypto';
 import { madridDay } from './estadisticas.js';
 import { EXCHANGES } from './tiers.js';
 import { cashbackSummary, cashbackWorkbook } from './solicitudes.js';
@@ -280,11 +281,13 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
   };
 }
 
-// Junta todo y lo manda (lo llama informe-cron.mjs).
+// Clave de la función de fondo (la lanza solo el cron).
+export const reportJobKey = (env) => createHmac('sha256', String(env.SESSION_SECRET || '')).update('informe-job').digest('base64url');
+
 // Pregunta al exchange por los UID de los registros de ayer (y de hoy, por si
-// acaso), uno cada pauseMs por el límite de LBANK y con un tope de tiempo: la
-// función programada tiene 30 s. Lo que no dé tiempo sale con la tarea de correos.
-export async function checkNewUids(all, { check, now, budgetMs = 15_000, pauseMs = 2_500, sleep = (t) => new Promise((r) => setTimeout(r, t)), clock = () => Date.now() }) {
+// acaso), uno cada pauseMs por el límite de LBANK y con un tope de tiempo
+// (va en la función de fondo informe-job.mjs). Lo que no dé tiempo sale con la tarea de correos.
+export async function checkNewUids(all, { check, now, budgetMs = 60_000, pauseMs = 2_500, sleep = (t) => new Promise((r) => setTimeout(r, t)), clock = () => Date.now() }) {
   const out = {};
   if (!check) return out;
   const since = now - 2 * DAY - 3_600_000;
@@ -308,6 +311,7 @@ export async function checkNewUids(all, { check, now, budgetMs = 15_000, pauseMs
   return out;
 }
 
+// Junta todo y lo manda (lo llama informe-job.mjs).
 export async function sendReport({ env, accounts, stats, mailer, check = null, now = Date.now() }) {
   const { day } = reportDay(now);
   const days = [];
