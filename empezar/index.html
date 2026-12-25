@@ -26,9 +26,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224y" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261224z" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261224y" defer></script>
+    <script src="/assets/js/main.min.js?v=20261224z" defer></script>
   </head>
 
   <body data-page="empezar" class="access-page su-page">
@@ -123,78 +123,55 @@
           </header>
           <ol class="su-progress" data-su-progress hidden aria-hidden="true">
             <li><span></span>Exchange</li>
-            <li><span></span>UID</li>
-            <li><span></span>Cuenta</li>
-            <li><span></span>Email</li>
+            <li><span></span>Tus datos</li>
+            <li><span></span>Listo</li>
           </ol>
 
-          <!-- 0 · Bienvenida: lo que consigue -->
+          <!-- 0 · Lo que gana -->
           <div class="su-step" data-su-step="0">
-            <p class="su-eyebrow"><span class="live-dot" aria-hidden="true"></span>Gratis · en 2 minutos</p>
-            <h1 class="su-title" id="su-title-0" tabindex="-1">Opera con un plan. <span class="shine">Gratis.</span></h1>
-            <p class="su-lead">Sin cuotas ni suscripciones. Esto es lo que te llevas:</p>
+            <p class="su-eyebrow"><span class="live-dot" aria-hidden="true"></span>Gratis · 2 minutos</p>
+            <h1 class="su-title" id="su-title-0" tabindex="-1">Esto es <span class="shine">lo que ganas.</span></h1>
             <ul class="su-gains su-gains--card">
+              <li><span class="su-gains__ico su-gains__ico--money"><svg aria-hidden="true"><use href="#i-cashback" /></svg></span><span><strong>10&nbsp;% de cashback cada día</strong><small>De tus comisiones en LBANK</small></span></li>
               <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-target" /></svg></span><span><strong>Estrategia Scalping Japonés</strong><small>Entrada, take profit y stop loss</small></span></li>
               <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-indicator" /></svg></span><span><strong>8 indicadores XZ</strong><small>En TradingView</small></span></li>
-              <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-academy" /></svg></span><span><strong>Academia y grupo VIP</strong><small>Desde cero, con señales</small></span></li>
-              <li><span class="su-gains__ico su-gains__ico--money"><svg aria-hidden="true"><use href="#i-cashback" /></svg></span><span><strong>Cashback cada día</strong><small>El 10 % de tus comisiones en LBANK</small></span></li>
+              <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-academy" /></svg></span><span><strong>Academia y señales VIP</strong><small>Desde cero</small></span></li>
             </ul>
-            <p class="su-need"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Solo necesitas una cuenta en <strong>LBANK o BingX</strong> con nuestro enlace y <strong>100 USDT</strong> de depósito, que siguen siendo tuyos.</span></p>
-            <button type="button" class="btn btn--lg btn--block su-cta" data-su-next>Empezar gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
-            <p class="su-fine">¿Ya eres socio? <a class="link" href="/acceso/">Entrar</a></p>
+            <button type="button" class="btn btn--lg btn--block su-cta" data-su-next>Lo quiero gratis <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <p class="su-fine">Sin cuotas · ¿Ya eres socio? <a class="link" href="/acceso/">Entrar</a></p>
           </div>
 
           <!-- 1 · Cuenta en el exchange con el enlace -->
           <div class="su-step" data-su-step="1" hidden>
-            <h2 class="su-title" tabindex="-1">Abre tu cuenta con nuestro enlace</h2>
-            <p class="su-lead">Es lo que te hace socio. Elige tu exchange:</p>
+            <h2 class="su-title" tabindex="-1">Abre tu cuenta</h2>
+            <p class="su-lead">Con nuestro enlace. Tardas 1 minuto.</p>
             <div class="su-ex" role="radiogroup" aria-label="Exchange">
               <button type="button" role="radio" aria-checked="true" class="is-on" data-su-ex="lbank">
                 <span class="su-ex__tag">Recomendado</span>
                 <strong>LBANK</strong>
-                <small>+ cashback diario</small>
+                <small>+10&nbsp;% de cashback</small>
               </button>
               <button type="button" role="radio" aria-checked="false" data-su-ex="bingx">
                 <strong>BingX</strong>
-                <small>Estrategia e indicadores</small>
+                <small>Copy trading</small>
               </button>
             </div>
             <a class="btn btn--lg btn--block su-cta su-join" href="https://www.lbank.com/ref/XZTRADERS" target="_blank" rel="noopener" data-su-join><span data-su-join-label>Crear cuenta en LBANK</span> <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
-            <ul class="su-tips">
-              <li><svg aria-hidden="true"><use href="#i-check" /></svg>Con tu email o tu móvil, en 1 minuto.</li>
-              <li><svg aria-hidden="true"><use href="#i-check" /></svg>Vuelve a esta pestaña: seguimos donde lo dejaste.</li>
-            </ul>
-            <details class="su-faq">
-              <summary><span>¿Ya tienes cuenta en <span data-su-exname>LBANK</span>?</span><svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
-              <p>Solo vale si la creaste con nuestro enlace. Si no, crea una nueva con otro email: tarda un minuto.</p>
-            </details>
-            <button type="button" class="btn btn--ghost btn--lg btn--block su-done" data-su-next>Ya tengo mi cuenta <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <button type="button" class="btn btn--ghost btn--lg btn--block su-done" data-su-next>Ya la tengo <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <p class="su-fine">Vale si la abriste con nuestro enlace.</p>
           </div>
 
-          <!-- 2 · UID -->
+          <!-- 2 · Tus datos: UID, email y contraseña -->
           <form class="su-step" data-su-step="2" hidden novalidate>
-            <h2 class="su-title" tabindex="-1">Copia tu UID</h2>
-            <p class="su-lead">Tu número de cuenta en <span data-su-exname>LBANK</span>. Con él vemos que vienes con nuestro enlace.</p>
-            <ol class="su-how">
-              <li><b>1</b><span>Abre la app de <strong data-su-exname>LBANK</strong></span></li>
-              <li><b>2</b><span>Toca tu <strong>perfil</strong>, arriba a la izquierda</span></li>
-              <li><b>3</b><span>Copia el <strong>UID</strong> <span data-su-uidfmt>(empieza por LBA)</span></span></li>
-            </ol>
+            <h2 class="su-title" tabindex="-1">Último paso</h2>
             <div class="acc-field">
               <label class="access-form__label" for="su-uid" data-su-uidlabel>Tu UID de LBANK</label>
               <div class="su-uid">
                 <input class="access-form__input" id="su-uid" name="uid" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="LBA3232332" required />
                 <button type="button" class="su-paste" data-su-paste hidden><svg aria-hidden="true"><use href="#i-paste" /></svg>Pegar</button>
               </div>
-              <p class="su-hint" data-su-uidhint aria-live="polite"></p>
+              <p class="su-hint" data-su-uidhint aria-live="polite">En la app: tu perfil → UID</p>
             </div>
-            <button class="btn btn--lg btn--block su-cta" type="submit">Continuar <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
-          </form>
-
-          <!-- 3 · Cuenta de socio -->
-          <form class="su-step" data-su-step="3" hidden novalidate>
-            <h2 class="su-title" tabindex="-1">Crea tu acceso de socio</h2>
-            <p class="su-lead">Con tu email y una contraseña entras a tu panel desde cualquier sitio.</p>
             <div class="acc-field">
               <label class="access-form__label" for="su-email">Email</label>
               <input class="access-form__input access-form__input--text" id="su-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@email.com" required />
@@ -205,27 +182,20 @@
                 <input class="access-form__input access-form__input--text" id="su-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Mínimo 8 caracteres" required />
                 <button type="button" class="acc-pw__eye" data-su-eye aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true"><use href="#i-eye" /></svg></button>
               </div>
-              <p class="su-hint" data-su-pwhint>Mínimo 8 caracteres</p>
+              <p class="su-hint" data-su-pwhint></p>
             </div>
-            <button class="btn btn--lg btn--block su-cta login__submit" type="submit"><span class="login__spinner" aria-hidden="true"></span><span>Crear mi cuenta gratis</span> <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
-            <p class="su-fine">Te mandamos un email para activarla · <a class="link" href="/privacidad/">Privacidad</a></p>
+            <button class="btn btn--lg btn--block su-cta login__submit" type="submit"><span class="login__spinner" aria-hidden="true"></span><span>Entrar gratis</span> <svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <p class="su-fine"><a class="link" href="/privacidad/">Privacidad</a></p>
           </form>
 
-          <!-- 4 · Email enviado y lo que viene -->
-          <div class="su-step" data-su-step="4" hidden>
+          <!-- 3 · Email enviado -->
+          <div class="su-step" data-su-step="3" hidden>
             <span class="su-mail" aria-hidden="true"><svg><use href="#i-mail" /></svg></span>
-            <h2 class="su-title" tabindex="-1">Revisa tu email</h2>
-            <p class="su-lead">Te hemos mandado un enlace a <strong data-su-email>tu email</strong>. Ábrelo y entras a tu panel.</p>
+            <h2 class="su-title" tabindex="-1">¡Ya casi! Mira tu email</h2>
+            <p class="su-lead">Abre el enlace que te mandamos a <strong data-su-email>tu email</strong> y entras.</p>
             <a class="btn btn--lg btn--block su-cta" href="#" target="_blank" rel="noopener" data-su-inbox hidden><span data-su-inbox-label>Abrir mi correo</span> <svg aria-hidden="true"><use href="#i-arrow-up" /></svg></a>
             <p class="su-fine su-fine--row">¿No llega? Mira en Spam · <button type="button" class="su-link" data-su-resend>Reenviar</button> · <button type="button" class="su-link" data-su-edit>Cambiar email</button></p>
-            <div class="su-after">
-              <p class="su-after__title">Y en tu panel, en 2 pasos:</p>
-              <ol>
-                <li><b>1</b><span><strong>Deposita 100 USDT o USDC</strong><small>Siguen siendo tuyos. Se abre la estrategia, la academia, el grupo VIP y las herramientas.</small></span></li>
-                <li><b>2</b><span><strong>Haz tu primera operación de futuros</strong><small>Y se activan los 8 indicadores XZ.</small></span></li>
-                <li data-su-lbank><b>+</b><span><strong>Solicita tu cashback</strong><small>El 10 % de tus comisiones, cada día.</small></span></li>
-              </ol>
-            </div>
+            <p class="su-need"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Luego deposita <strong>100&nbsp;USDT</strong> en tu exchange y se abre todo. Siguen siendo tuyos.</span></p>
           </div>
 
           <div class="login__result su-result" id="su-result" role="status" aria-live="polite"></div>
@@ -233,32 +203,15 @@
         </section>
 
         <!-- Escritorio: lo que consigue, siempre a la vista -->
-        <aside class="su-side" aria-label="Lo que consigues gratis">
-          <p class="su-side__kicker">Todo esto, gratis</p>
-          <ol class="su-unlock">
-            <li>
-              <p class="su-unlock__when"><span>1</span>Al depositar 100 USDT</p>
-              <ul>
-                <li><svg aria-hidden="true"><use href="#i-target" /></svg>Estrategia Scalping Japonés</li>
-                <li><svg aria-hidden="true"><use href="#i-academy" /></svg>Academia desde cero</li>
-                <li><svg aria-hidden="true"><use href="#i-chat" /></svg>Grupo VIP con señales</li>
-                <li><svg aria-hidden="true"><use href="#i-whale" /></svg>Ballenas, liquidaciones, noticias y más</li>
-              </ul>
-            </li>
-            <li>
-              <p class="su-unlock__when"><span>2</span>Con tu primera operación</p>
-              <ul>
-                <li><svg aria-hidden="true"><use href="#i-indicator" /></svg>8 indicadores XZ en TradingView</li>
-              </ul>
-            </li>
-            <li class="su-unlock--money">
-              <p class="su-unlock__when"><span>+</span>En LBANK</p>
-              <ul>
-                <li><svg aria-hidden="true"><use href="#i-cashback" /></svg>10 % de tus comisiones, cada día</li>
-              </ul>
-            </li>
-          </ol>
-          <p class="su-side__fine">Sin cuotas. Los 100 USDT siguen en tu cuenta. El trading tiene riesgo.</p>
+        <aside class="su-side" aria-label="Lo que ganas gratis">
+          <p class="su-side__kicker">Lo que ganas, gratis</p>
+          <ul class="su-gains">
+            <li><span class="su-gains__ico su-gains__ico--money"><svg aria-hidden="true"><use href="#i-cashback" /></svg></span><span><strong>10&nbsp;% de cashback cada día</strong><small>En LBANK</small></span></li>
+            <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-target" /></svg></span><span><strong>Estrategia Scalping Japonés</strong></span></li>
+            <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-indicator" /></svg></span><span><strong>8 indicadores XZ</strong></span></li>
+            <li><span class="su-gains__ico"><svg aria-hidden="true"><use href="#i-academy" /></svg></span><span><strong>Academia y señales VIP</strong></span></li>
+          </ul>
+          <p class="su-side__fine">Sin cuotas. Con 100&nbsp;USDT en tu cuenta, que siguen siendo tuyos. El trading tiene riesgo.</p>
         </aside>
       </div>
     </main>

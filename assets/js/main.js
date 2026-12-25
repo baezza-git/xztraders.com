@@ -6980,22 +6980,29 @@ function initSignup() {
   const back = card.querySelector('[data-su-back]');
   const count = card.querySelector('[data-su-count]');
   const progress = card.querySelector('[data-su-progress]');
+  // Un solo formulario: UID, email y contraseña.
   const uidForm = card.querySelector('[data-su-step="2"]');
-  const accForm = card.querySelector('[data-su-step="3"]');
+  const accForm = uidForm;
   const uidInput = uidForm.elements.uid;
   const uidHint = card.querySelector('[data-su-uidhint]');
-  const STEP_NAMES = ['bienvenida', 'exchange', 'uid', 'datos', 'enviado'];
+  // Embudo (src/handler.js FUNNEL_STEPS): «uid» al llegar al formulario, «datos» con un UID válido.
+  const STEP_NAMES = ['bienvenida', 'exchange', 'uid', 'enviado'];
+  const LAST = 3;
 
   let state = { step: 0, ex: 'lbank', uid: '', email: '' };
   try {
     const saved = JSON.parse(localStorage.getItem(SIGNUP_KEY));
-    if (saved && Date.now() - saved.at < SIGNUP_DAYS * 86_400_000) state = { ...state, ...saved };
+    if (saved && Date.now() - saved.at < SIGNUP_DAYS * 86_400_000) {
+      // Guardado con los 4 pasos de antes (UID y datos separados).
+      if (saved.v !== 2) saved.step = [0, 1, 2, 2, 3][saved.step] ?? 0;
+      state = { ...state, ...saved };
+    }
   } catch {}
   const wanted = new URLSearchParams(location.search).get('ex');
   if (wanted === 'lbank' || wanted === 'bingx') state.ex = wanted;
   const save = () => {
     try {
-      localStorage.setItem(SIGNUP_KEY, JSON.stringify({ step: state.step, ex: state.ex, uid: state.uid, email: state.email, joined: state.joined, at: Date.now() }));
+      localStorage.setItem(SIGNUP_KEY, JSON.stringify({ v: 2, step: state.step, ex: state.ex, uid: state.uid, email: state.email, joined: state.joined, at: Date.now() }));
     } catch {}
   };
   const exName = () => (state.ex === 'bingx' ? 'BingX' : 'LBANK');
@@ -7014,9 +7021,7 @@ function initSignup() {
     join.href = bingx ? LINKS.bingx : LINKS.lbank;
     setText('[data-su-join-label]', `Crear cuenta en ${exName()}`);
     setText('[data-su-uidlabel]', `Tu UID de ${exName()}`);
-    setText('[data-su-uidfmt]', bingx ? '(solo números)' : '(empieza por LBA)');
     uidInput.placeholder = bingx ? '1234567890' : 'LBA3232332';
-    card.querySelectorAll('[data-su-lbank]').forEach((n) => (n.hidden = bingx));
     validateUid(false);
     save();
   };
@@ -7033,7 +7038,7 @@ function initSignup() {
 
   // Paso visible, barra de progreso y botón atrás. El paso 0 no cuenta.
   const show = (n, { push = true, focus = true } = {}) => {
-    state.step = Math.max(0, Math.min(4, n));
+    state.step = Math.max(0, Math.min(LAST, n));
     steps.forEach((s) => {
       const on = Number(s.dataset.suStep) === state.step;
       s.hidden = !on;
@@ -7045,12 +7050,12 @@ function initSignup() {
     });
     card.dataset.step = String(state.step);
     const inFlow = state.step > 0;
-    back.hidden = !inFlow || state.step === 4;
+    back.hidden = !inFlow || state.step === LAST;
     count.hidden = !inFlow;
     progress.hidden = !inFlow;
-    count.textContent = `Paso ${state.step} de 4`;
+    count.textContent = `Paso ${state.step} de ${LAST}`;
     progress.querySelectorAll('li').forEach((li, i) => {
-      li.classList.toggle('is-done', i + 1 < state.step || state.step === 4);
+      li.classList.toggle('is-done', i + 1 < state.step || state.step === LAST);
       li.classList.toggle('is-on', i + 1 === state.step);
     });
     clearResult();
@@ -7058,7 +7063,7 @@ function initSignup() {
     const submit = steps[state.step].querySelector('button[type="submit"]');
     if (submit) submit.before(result);
     else steps[state.step].after(result);
-    if (state.step === 4) renderSent();
+    if (state.step === LAST) renderSent();
     save();
     trackFunnel(STEP_NAMES[state.step]);
     if (push) history.pushState({ su: state.step }, '', location.pathname + location.search);
@@ -7092,10 +7097,12 @@ function initSignup() {
   });
 
   // UID: limpio (sin espacios, en mayúsculas) y comprobado mientras escribe.
+  const UID_WHERE = 'En la app: tu perfil → UID';
   function validateUid(strict) {
     const uid = uidInput.value.replace(/\s+/g, '').toUpperCase();
     if (uidInput.value !== uid) uidInput.value = uid;
     const ok = SIGNUP_UID[state.ex].test(uid);
+    if (ok && state.step === 2) trackFunnel('datos');
     uidHint.classList.toggle('is-ok', ok);
     uidHint.textContent = ok
       ? '✓ Formato correcto'
@@ -7105,7 +7112,7 @@ function initSignup() {
             ? 'El UID de BingX son solo números.'
             : 'El UID de LBANK empieza por LBA, p. ej. LBA3232332.'
           : 'Pega aquí tu UID para seguir.'
-        : '';
+        : UID_WHERE;
     uidHint.classList.toggle('is-bad', !ok && strict);
     return ok ? uid : null;
   }
@@ -7123,23 +7130,13 @@ function initSignup() {
       }
     });
   }
-  uidForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const uid = validateUid(true);
-    // El aviso va debajo del campo (validateUid), sin repetirlo en un recuadro.
-    if (!uid) return uidInput.focus();
-    state.uid = uid;
-    show(3);
-    if (!accForm.elements.email.value) accForm.elements.email.focus({ preventScroll: true });
-  });
-
   // Contraseña: ver u ocultar y la pista de 8 caracteres.
   const pw = accForm.elements.password;
   const pwHint = card.querySelector('[data-su-pwhint]');
   pw.addEventListener('input', () => {
     const ok = pw.value.length >= 8;
     pwHint.classList.toggle('is-ok', ok);
-    pwHint.textContent = ok ? '✓ Contraseña válida' : `Mínimo 8 caracteres${pw.value ? ` (llevas ${pw.value.length})` : ''}`;
+    pwHint.textContent = ok ? '✓ Contraseña válida' : pw.value ? `Mínimo 8 caracteres (llevas ${pw.value.length})` : '';
   });
   card.querySelector('[data-su-eye]').addEventListener('click', (e) => {
     const b = e.currentTarget;
@@ -7153,11 +7150,13 @@ function initSignup() {
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   accForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const uid = validateUid(true);
+    if (!uid) return uidInput.focus();
+    state.uid = uid;
     const email = accForm.elements.email.value.trim().toLowerCase();
     accForm.elements.email.value = email;
     if (!EMAIL.test(email)) return fail('email_invalid'), accForm.elements.email.focus();
     if (pw.value.length < 8) return fail('password_short'), pw.focus();
-    if (!SIGNUP_UID[state.ex].test(state.uid)) return show(2);
     const submit = accForm.querySelector('button[type="submit"]');
     submit.disabled = true;
     accForm.classList.add('is-loading');
@@ -7167,14 +7166,14 @@ function initSignup() {
     accForm.classList.remove('is-loading');
     if (!data.ok) {
       if (data.code === 'invalid_uid') {
-        show(2);
+        uidInput.focus();
         return fail('invalid_uid');
       }
       return fail(data.code);
     }
     state.email = email;
     pw.value = '';
-    show(4);
+    show(LAST);
   });
 
   // Email enviado: botón a su bandeja, reenviar (una vez por minuto) y cambiar el email.
@@ -7188,11 +7187,10 @@ function initSignup() {
       a.href = inbox[2];
       setText('[data-su-inbox-label]', inbox[1]);
     }
-    card.querySelectorAll('[data-su-lbank]').forEach((n) => (n.hidden = state.ex === 'bingx'));
   }
   const resend = card.querySelector('[data-su-resend]');
   resend.addEventListener('click', async () => {
-    if (!state.email) return show(3);
+    if (!state.email) return show(2);
     resend.disabled = true;
     const data = await accountPost(API.reenviar, { email: state.email });
     if (!data.ok) {
@@ -7207,7 +7205,7 @@ function initSignup() {
   });
   card.querySelector('[data-su-edit]').addEventListener('click', () => {
     accForm.elements.email.value = state.email;
-    show(3);
+    show(2);
   });
 
   // Arranque: el exchange guardado (o el del enlace ?ex=) y el paso donde lo dejó.
@@ -7215,7 +7213,7 @@ function initSignup() {
   accForm.elements.email.value = state.email || '';
   if (state.joined) card.classList.add('is-joined');
   setExchange(state.ex);
-  const start = wanted && state.step === 0 ? 1 : state.step === 3 && !state.uid ? 2 : state.step;
+  const start = wanted && state.step === 0 ? 1 : state.step;
   history.replaceState({ su: start }, '', location.pathname + location.search);
   show(start, { push: false, focus: false });
 }

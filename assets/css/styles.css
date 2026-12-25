@@ -17229,3 +17229,14 @@ body[data-page="panel"] .page-head + section {
 .lp-ex__card.is-mine {
   border-color: color-mix(in srgb, var(--up) 55%, var(--border));
 }
+
+/* Registro, escritorio: en la primera pantalla la lista ya está en la tarjeta; sin la columna de al lado */
+@media (min-width: 960px) {
+  .su:has(.su-card[data-step='0']) {
+    grid-template-columns: minmax(0, 470px);
+    width: min(470px, 100%);
+  }
+  .su:has(.su-card[data-step='0']) .su-side {
+    display: none;
+  }
+}
