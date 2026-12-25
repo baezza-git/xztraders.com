@@ -74,6 +74,7 @@
     });
     if (scroll) document.querySelector('.adm-layout')?.scrollIntoView({ block: 'start' });
     if (pane.id === 'estadisticas' && $('[data-adm-content]') && !$('[data-adm-content]').hidden) loadStats();
+    if (pane.id === 'revenue' && store.get()) loadRevenue();
   }
   // Los enlaces internos (#pagos-volumen…) también cambian de sección.
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -356,7 +357,7 @@
 
   const card = (title, ...children) => {
     const box = el('section', 'adm-st__card');
-    box.append(el('h3', 'adm-st__h', title), ...children);
+    box.append(el('h3', 'adm-st__h', title), ...children.filter(Boolean));
     return box;
   };
   const kpis = (items) => {
@@ -601,6 +602,75 @@
     }
     $('[data-adm-ex]').replaceChildren(...out);
   }
+
+  // ---------- Revenue (GET /api/admin/revenue?dias=1|7|30) ----------
+
+  const RV_API = `${BASE}/revenue`;
+  let rvDays = 30;
+  let rvBusy = false;
+  const rvUsdt = (n) => (n == null ? '—' : `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} USDT`);
+  const rvVol = (n) => (n == null ? '—' : `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n)} USDT`);
+
+  async function loadRevenue() {
+    if (rvBusy) return;
+    rvBusy = true;
+    const msg = $('[data-adm-rv-msg]');
+    msg.hidden = false;
+    msg.textContent = 'Pidiendo los datos a LBANK y BingX…';
+    const json = await fetch(`${RV_API}?dias=${rvDays}`, { headers: { Authorization: `Bearer ${store.get()}` } })
+      .then((res) => res.json())
+      .catch(() => ({ code: 'unavailable' }));
+    rvBusy = false;
+    if (expired(json)) return;
+    if (!json.ok) {
+      msg.textContent = ERRORS[json.code] || 'No han respondido. Prueba otra vez en un minuto.';
+      return;
+    }
+    msg.hidden = true;
+    renderRevenue(json.revenue);
+  }
+
+  function renderRevenue(r) {
+    const day = (ms) => new Date(ms + 8 * 3_600_000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const range = r.dias === 1 ? `ayer, ${day(r.desde)}` : `del ${day(r.desde)} al ${day(r.hasta)}`;
+    const parts = [['LBANK', r.lbank], ['BingX', r.bingx]].filter(([, p]) => p?.configurado);
+    const out = [];
+    out.push(
+      card(
+        `Total LBANK + BingX · ${range}`,
+        kpis([
+          ['Volumen total', rvVol(r.total.volumen), parts.map(([n, p]) => `${n} ${rvVol(p.volumen)}`).join(' · ')],
+          ['Comisión total', rvUsdt(r.total.comision), parts.map(([n, p]) => `${n} ${p.comisionOk === false ? '—' : rvUsdt(p.comision)}`).join(' · '), r.total.comision ? 'up' : ''],
+        ]),
+        r.total.completo ? null : el('p', 'adm-st__empty', 'Falta algún dato (mira abajo): el total puede ser más alto.'),
+      ),
+    );
+    out.push(
+      card(
+        'Por exchange',
+        table(
+          ['Exchange', 'Volumen', 'Comisión generada', 'Directos que operaron'],
+          [
+            ...parts.map(([n, p]) => [n, rvVol(p.volumen), p.comisionOk === false ? '— (BingX no la da)' : rvUsdt(p.comision), nf.format(p.operaron || 0)]),
+            ['Total', rvVol(r.total.volumen), rvUsdt(r.total.comision), nf.format(parts.reduce((s, [, p]) => s + (p.operaron || 0), 0))],
+          ],
+        ),
+        r.lbank?.comisionTotal != null ? el('p', 'adm-st__legend', `Para comparar: en esos días LBANK te ha pagado en total ${rvUsdt(r.lbank.comisionTotal)} (con tus subafiliados y el spot).`) : null,
+        el('p', 'adm-st__legend', 'Solo tus invitados directos. LBANK: volumen de futuros y la comisión que generan sus operaciones. BingX: volumen y comisión de cada invitado directo. Días de LBANK (hora de China); LBANK y BingX dan cada día al día siguiente.'),
+        ...parts.filter(([, p]) => p.errores?.length).map(([n, p]) => el('p', 'adm-st__empty', `${n}: no han llegado ${p.errores.map((e) => e.split(':')[0]).join(', ')}. Prueba otra vez en un minuto.`)),
+      ),
+    );
+    if (!parts.length) out.splice(0, out.length, el('p', 'adm-st__empty', 'No hay claves de LBANK ni de BingX en el servidor.'));
+    $('[data-adm-rv-out]').replaceChildren(...out);
+  }
+
+  document.querySelectorAll('[data-adm-rv-days]').forEach((b) =>
+    b.addEventListener('click', () => {
+      rvDays = Number(b.dataset.admRvDays);
+      document.querySelectorAll('[data-adm-rv-days]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      loadRevenue();
+    }),
+  );
 
   // ---------- Comprobar el 10 % (GET /api/admin/kickback) ----------
 

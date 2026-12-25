@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261225a" />
-    <script src="/assets/js/admin.js?v=20261225a" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261225b" />
+    <script src="/assets/js/admin.js?v=20261225b" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -50,6 +50,7 @@
             <p class="adm-side__group">Resumen</p>
             <a href="#estadisticas" data-adm-tab>Estadísticas <span class="adm-side__live" aria-hidden="true"></span></a>
             <p class="adm-side__group">Socios</p>
+            <a href="#revenue" data-adm-tab>Revenue</a>
             <a href="#cashback" data-adm-tab>Cashback <span class="adm-side__badge" data-adm-side-cb hidden></span></a>
             <a href="#uid" data-adm-tab>Consultar UID</a>
             <a href="#reparto" data-adm-tab>Comprobar el 10&nbsp;%</a>
@@ -74,6 +75,25 @@
             <p class="adm-msg" data-adm-st-msg hidden></p>
             <div class="adm-st adm-st--ex" data-adm-ex></div>
             <div class="adm-st" data-adm-st></div>
+          </div>
+        </section>
+
+        <!-- Revenue: volumen y comisión de tus directos en LBANK y BingX (src/revenue.js) -->
+        <section class="dash-sec" id="revenue">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Revenue</h2>
+            </div>
+            <p class="dash-sub">El volumen y la comisión de tus invitados directos en cada exchange, y la suma de los dos. Sin tus subafiliados ni tus propias operaciones. Días cerrados, hasta ayer.</p>
+            <div class="adm-actions">
+              <div class="adm-st__seg" role="group" aria-label="Periodo">
+                <button type="button" data-adm-rv-days="1" aria-pressed="false">Ayer</button>
+                <button type="button" data-adm-rv-days="7" aria-pressed="false">7 días</button>
+                <button type="button" data-adm-rv-days="30" aria-pressed="true">30 días</button>
+              </div>
+            </div>
+            <p class="adm-msg" data-adm-rv-msg hidden></p>
+            <div class="adm-st" data-adm-rv-out></div>
           </div>
         </section>
 

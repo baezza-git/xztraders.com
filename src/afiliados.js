@@ -85,6 +85,26 @@ export async function cachedTeam(get, now) {
   return { members, more };
 }
 
+// Invitados de BingX (10 min de caché), compartidos con src/revenue.js.
+export async function cachedBingxTeam(env, { fetchImpl, now, sleep, clock, deadline }) {
+  if (state.bxTeam && now - state.bxTeamAt < TEAM_CACHE_MS) return state.bxTeam;
+  const list = [];
+  let lastUid;
+  for (let page = 1; page <= 10; page++) {
+    if (clock() > deadline) throw new Error('sin tiempo');
+    await sleep(PACE_MS);
+    const params = { pageIndex: page, pageSize: 200, ...(lastUid ? { lastUid } : {}) };
+    const data = await bingxGet('/openApi/agent/v1/account/inviteAccountList', params, { ...bingxConfig(env), fetchImpl, now: clock() });
+    const items = Array.isArray(data?.list) ? data.list : [];
+    list.push(...items);
+    if (items.length < 200) break;
+    lastUid = items.at(-1)?.uid;
+  }
+  state.bxTeam = list;
+  state.bxTeamAt = now;
+  return list;
+}
+
 // Registros de un exchange: totales, por día (hora de España) y las listas de hoy y ayer.
 // people: [{ uid, at, directo, kyc, deposito, opero }]
 export function registrations(people, all, exchange, now) {
@@ -277,23 +297,7 @@ async function bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
   }
   // Invitados (todos, sin fechas; 10 minutos de caché): registros como en LBANK.
   try {
-    let list = state.bxTeam && now - state.bxTeamAt < TEAM_CACHE_MS ? state.bxTeam : null;
-    if (!list) {
-      list = [];
-      let lastUid;
-      for (let page = 1; page <= 10; page++) {
-        if (clock() > deadline) throw new Error('sin tiempo');
-        await sleep(PACE_MS);
-        const params = { pageIndex: page, pageSize: 200, ...(lastUid ? { lastUid } : {}) };
-        const data = await bingxGet('/openApi/agent/v1/account/inviteAccountList', params, { ...bingxConfig(env), fetchImpl, now: clock() });
-        const items = Array.isArray(data?.list) ? data.list : [];
-        list.push(...items);
-        if (items.length < 200) break;
-        lastUid = items.at(-1)?.uid;
-      }
-      state.bxTeam = list;
-      state.bxTeamAt = now;
-    }
+    const list = await cachedBingxTeam(env, { fetchImpl, now, sleep, clock, deadline });
     const people = list
       .map((m) => ({ uid: String(m?.uid ?? ''), at: num(m?.registerDateTime) || null, directo: Boolean(m?.directInvitation), kyc: Boolean(m?.kycResult), deposito: Boolean(m?.deposit), opero: Boolean(m?.trade) }))
       .filter((m) => m.uid);
