@@ -672,7 +672,7 @@ const PAGE_META = {
   perfil: ['Mi perfil', 'Tu alias, tu foto y tu contraseña'],
   estrategia: ['Scalping Japonés', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
-  cashback: ['Cashback', 'Lo que te devuelve cada operación, pagado cada día a las 4:00'],
+  cashback: ['Cashback', 'El 10 % de la comisión de cada operación, pagado cada día a las 4:00'],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   intradia: ['Intradía 1H', 'El indicador XZ TRADERS Señales en 1 hora y el gráfico de TradingView'],
