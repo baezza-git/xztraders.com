@@ -525,8 +525,35 @@
     return box;
   }
 
+  // Registros en LBANK y BingX juntos: cifras y la lista de hoy y ayer.
+  function registrationsCard(x) {
+    const parts = [['LBANK', x.lbank], ['BingX', x.bingx]].filter(([, p]) => p?.configurado && p.equipo);
+    if (!parts.length) return null;
+    const sum = (k) => parts.reduce((s, [, p]) => s + (p.equipo[k] || 0), 0);
+    const split = (k) => (parts.length > 1 ? parts.map(([n, p]) => `${n} ${nf.format(p.equipo[k] || 0)}`).join(' · ') : '');
+    const rows = parts
+      .flatMap(([n, p]) => [...(p.registrosHoy || []).map((m) => ({ ...m, ex: n, hoy: true })), ...(p.registrosAyer || []).map((m) => ({ ...m, ex: n, hoy: false }))])
+      .sort((a, b) => (b.at || 0) - (a.at || 0));
+    const yes = (v) => (v ? 'Sí' : 'No');
+    return card(
+      'Registros en los exchanges',
+      kpis([
+        ['Hoy', sum('hoy'), split('hoy'), sum('hoy') ? 'up' : ''],
+        ['Ayer', sum('ayer'), split('ayer')],
+        ['En 7 días', sum('nuevos7'), split('nuevos7')],
+        ['En 30 días', sum('nuevos30'), split('nuevos30')],
+      ]),
+      rows.length
+        ? table(['Cuándo', 'Exchange', 'UID', 'Invitado', 'KYC', 'Depósito', 'Ha operado', 'En la web'], rows.map((m) => [`${m.hoy ? 'Hoy' : 'Ayer'} ${m.at ? hour(m.at).slice(0, 5) : ''}`, m.ex, m.uid, m.directo ? 'Directo' : 'Indirecto', yes(m.kyc), yes(m.deposito), yes(m.opero), yes(m.web)]))
+        : el('p', 'adm-st__empty', 'Nadie se ha registrado hoy ni ayer con tus enlaces.'),
+      el('p', 'adm-st__legend', 'Cuentas abiertas en el exchange con tu enlace o tu código (hora de España). «En la web»: si ya tiene cuenta en xztraders.com con ese UID.'),
+    );
+  }
+
   function renderExchange(x) {
     const out = [];
+    const reg = registrationsCard(x);
+    if (reg) out.push(reg);
     const lb = x.lbank;
     if (lb?.configurado) {
       const eq = lb.equipo;
@@ -535,12 +562,7 @@
       const ayer = dias.at(-2);
       const items = [];
       if (eq) {
-        items.push(
-          ['Registros hoy', eq.hoy, `ayer ${nf.format(eq.ayer)}`, eq.hoy ? 'up' : ''],
-          ['Registros en 7 días', eq.nuevos7],
-          ['Registros en 30 días', eq.nuevos30],
-          ['Equipo total', eq.total, `${nf.format(eq.directos)} directos · ${nf.format(eq.conDeposito)} con depósito`],
-        );
+        items.push(['Equipo total', eq.total, `${nf.format(eq.directos)} directos · ${nf.format(eq.conDeposito)} con depósito`]);
       }
       if (lb.hoyOk && hoy) items.push(['Volumen hoy', usd(hoy.vol), `de tu equipo, por horas cerradas${hoy.tuVol ? ` · tú: ${usd(hoy.tuVol)}` : ''}`]);
       if (lb.volumenOk && ayer) items.push(['Volumen ayer', usd(ayer.vol), `comisiones de trading: ${usd(ayer.fee)}`]);
@@ -558,17 +580,6 @@
       }
       if (lb.errores?.length) parts.push(el('p', 'adm-st__empty', `No han llegado: ${lb.errores.map((e) => e.split(':')[0]).join(', ')}. Se reintenta solo.`));
       out.push(card(`Tu equipo en LBANK · ${hour(x.actualizado).slice(0, 5)}`, ...parts));
-      if (lb.registrosHoy) {
-        const list = lb.registrosHoy;
-        out.push(
-          card(
-            `Registros en LBANK hoy (${eq?.hoy ?? list.length})`,
-            list.length
-              ? table(['Hora', 'UID', 'Invitado', 'KYC', 'Depósito', 'En la web'], list.map((m) => [m.at ? hour(m.at).slice(0, 5) : '—', m.uid, m.directo ? 'Directo' : 'Indirecto', m.kyc ? 'Sí' : 'No', m.deposito ? 'Sí' : 'No', m.web ? 'Sí' : 'No']))
-              : el('p', 'adm-st__empty', 'Nadie se ha registrado hoy con tu enlace todavía.'),
-          ),
-        );
-      }
     }
     const bx = x.bingx;
     if (bx?.configurado) {
@@ -580,11 +591,12 @@
             ['Volumen hoy', usd(dias.at(-1).vol), 'de tus invitados'],
             ['Volumen ayer', usd(dias.at(-2)?.vol || 0)],
             ['Invitados que operan', bx.operan, 'en 14 días'],
+            ...(bx.equipo ? [['Equipo total', bx.equipo.total, `${nf.format(bx.equipo.directos)} directos · ${nf.format(bx.equipo.conDeposito)} con depósito`]] : []),
           ]),
           exChart(dias, false),
         );
       }
-      if (bx.errores?.length) parts.push(el('p', 'adm-st__empty', 'BingX no ha respondido. Se reintenta solo.'));
+      if (bx.errores?.length) parts.push(el('p', 'adm-st__empty', `No han llegado: ${bx.errores.map((e) => e.split(':')[0]).join(', ')}. Se reintenta solo.`));
       out.push(card('Tu equipo en BingX', ...parts));
     }
     $('[data-adm-ex]').replaceChildren(...out);

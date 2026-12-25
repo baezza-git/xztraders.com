@@ -52,6 +52,13 @@ function fakeFetch(url) {
       ]));
     case '/affiliate-api/v2/commission/unsettled':
       return Promise.resolve(ok([{ openId: 'LBA0HOY2', coin: 'usdt', returnCommission: '0.75' }, { openId: 'LBA0AYER', coin: 'usdt', returnCommission: '0.5' }]));
+    case '/openApi/agent/v1/account/inviteAccountList':
+      assert.equal(p.pageSize, '200');
+      return Promise.resolve(new Response(JSON.stringify({ code: 0, data: { total: 3, list: [
+        { uid: 12345678, registerDateTime: NOW - 3_600_000, directInvitation: true, kycResult: true, deposit: false, trade: false },
+        { uid: 87654321, registerDateTime: NOW - 10 * DAY_MS, directInvitation: true, kycResult: true, deposit: true, trade: true },
+        { uid: 11112222, registerDateTime: NOW - 400 * DAY_MS, directInvitation: false, kycResult: false, deposit: false, trade: false },
+      ] } }), { status: 200 }));
     case '/openApi/agent/v1/reward/commissionDataList':
       return Promise.resolve(new Response(JSON.stringify({ code: 0, data: { list: [
         { uid: 111, commissionTime: TODAY - DAY_MS, swapTradingVolume: '7000' },
@@ -72,6 +79,7 @@ describe('datos de afiliado (admin)', () => {
     calls = [];
     fail = new Set();
     accounts = memoryAccounts();
+    await accounts.insert({ email: 'bx@example.com', pass_hash: 'x', exchange: 'bingx', uid: '12345678', verified: true, created_at: new Date(NOW).toISOString() });
     await accounts.insert({ email: 'hoy2@example.com', pass_hash: 'x', exchange: 'lbank', uid: 'LBA0HOY2', verified: true, created_at: new Date(NOW).toISOString() });
   });
 
@@ -110,6 +118,11 @@ describe('datos de afiliado (admin)', () => {
     // BingX: volumen por día y cuántos operan.
     assert.equal(bingx.dias.find((d) => d.dia === exchangeDay(TODAY - DAY_MS)).vol, 10000);
     assert.equal(bingx.operan, 2);
+    // BingX: registros de sus invitados.
+    assert.deepEqual(bingx.errores, []);
+    assert.deepEqual([bingx.equipo.total, bingx.equipo.hoy, bingx.equipo.nuevos30, bingx.equipo.conDeposito], [3, 1, 2, 1]);
+    assert.deepEqual(bingx.registrosHoy.map((m) => [m.uid, m.web, m.kyc]), [['12345678', true, true]]);
+    assert.equal(bingx.registros.length, 14);
   });
 
   it('una parte que falla no tumba las demás, y se guarda 3 minutos', async () => {

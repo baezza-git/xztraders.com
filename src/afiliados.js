@@ -18,7 +18,8 @@
    - /commission/unsettled (futuros): la comisión que LBANK aún no ha pagado
      (registros de los 2 últimos días; paga al día siguiente).
    BingX: /reward/commissionDataList sin UID → volumen de futuros de todos los
-   invitados por día.
+   invitados por día; /account/inviteAccountList (páginas de 200) → todos los
+   invitados con registerDateTime (ms), kycResult, deposit y trade: registros.
 
    Los días del exchange son los de LBANK y BingX (hora de China, UTC+8).
    Solo lee. Cada parte que falla va a `errores` y no tumba las demás.
@@ -52,9 +53,9 @@ const STABLE = /^(usdt|usdc)$/i;
 // Fecha (AAAA-MM-DD) del día de LBANK que contiene `ms`.
 export const exchangeDay = (ms) => new Date(dayStart(ms) + LBANK_OFFSET_MS).toISOString().slice(0, 10);
 
-const state = { owner: null, ownerAt: 0, team: null, teamAt: 0, result: null, at: 0, pending: null };
+const state = { owner: null, ownerAt: 0, team: null, teamAt: 0, bxTeam: null, bxTeamAt: 0, result: null, at: 0, pending: null };
 export function resetAfiliados() {
-  Object.assign(state, { owner: null, ownerAt: 0, team: null, teamAt: 0, result: null, at: 0, pending: null });
+  Object.assign(state, { owner: null, ownerAt: 0, team: null, teamAt: 0, bxTeam: null, bxTeamAt: 0, result: null, at: 0, pending: null });
 }
 
 // El dueño de la clave (24 h) y el equipo (10 min), compartidos con src/kickback.js.
@@ -84,6 +85,35 @@ export async function cachedTeam(get, now) {
   return { members, more };
 }
 
+// Registros de un exchange: totales, por día (hora de España) y las listas de hoy y ayer.
+// people: [{ uid, at, directo, kyc, deposito, opero }]
+export function registrations(people, all, exchange, now) {
+  const web = new Set(all.filter((a) => a.exchange === exchange && a.uid).map((a) => String(a.uid).toUpperCase()));
+  const today = madridDay(now);
+  const yesterday = madridDay(now - DAY_MS);
+  const perDay = {};
+  for (const m of people) if (m.at) perDay[madridDay(m.at)] = (perDay[madridDay(m.at)] || 0) + 1;
+  const withWeb = (m) => ({ ...m, web: web.has(m.uid) });
+  const newest = (dia) => people.filter((m) => m.at && madridDay(m.at) === dia).sort((a, b) => b.at - a.at).slice(0, LIST_MAX).map(withWeb);
+  return {
+    equipo: {
+      total: people.length,
+      directos: people.filter((m) => m.directo).length,
+      kyc: people.filter((m) => m.kyc).length,
+      conDeposito: people.filter((m) => m.deposito).length,
+      operaron: people.filter((m) => m.opero).length,
+      enLaWeb: people.filter((m) => web.has(m.uid)).length,
+      hoy: perDay[today] || 0,
+      ayer: perDay[yesterday] || 0,
+      nuevos7: people.filter((m) => m.at >= now - 7 * DAY_MS).length,
+      nuevos30: people.filter((m) => m.at >= now - 30 * DAY_MS).length,
+    },
+    registros: Array.from({ length: EX_DAYS }, (_, i) => madridDay(now - (EX_DAYS - 1 - i) * DAY_MS)).map((dia) => ({ dia, n: perDay[dia] || 0 })),
+    registrosHoy: newest(today),
+    registrosAyer: newest(yesterday),
+  };
+}
+
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function exchangeStats({ env, accounts, fetchImpl = fetch, now = Date.now(), sleep = realSleep, clock = Date.now, fresh = false }) {
@@ -92,7 +122,7 @@ export async function exchangeStats({ env, accounts, fetchImpl = fetch, now = Da
   state.pending = (async () => {
     const all = accounts ? await accounts.all().catch(() => []) : [];
     const deadline = clock() + BUDGET_MS;
-    const [lbank, bingx] = await Promise.all([lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }), bingxPart({ env, fetchImpl, now, sleep, clock, deadline })]);
+    const [lbank, bingx] = await Promise.all([lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }), bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline })]);
     const result = { actualizado: now, dia: exchangeDay(now), lbank, bingx };
     state.result = result;
     state.at = now;
@@ -146,41 +176,11 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
   // Equipo y registros.
   await part('equipo', async () => {
     const { members, more } = await cachedTeam(get, now);
-    const uidOf = (m) => String(m?.openId || m?.numOpenId || '').toUpperCase();
-    const team = members.filter((m) => uidOf(m) && uidOf(m) !== ownerId.toUpperCase());
-    const web = new Set(all.filter((a) => a.exchange === 'lbank' && a.uid).map((a) => String(a.uid).toUpperCase()));
-    const today = madridDay(now);
-    const ago = (d) => now - d * DAY_MS;
-    const at = (m) => num(m?.createTime);
-    const perDay = {};
-    for (const m of team) if (at(m)) perDay[madridDay(at(m))] = (perDay[madridDay(at(m))] || 0) + 1;
-    const madridDays = Array.from({ length: EX_DAYS }, (_, i) => madridDay(now - (EX_DAYS - 1 - i) * DAY_MS));
-    const person = (m) => ({
-      uid: uidOf(m),
-      at: at(m) || null,
-      directo: Boolean(m.directInvitation),
-      kyc: Number(m.kycStatus) === 1,
-      deposito: Boolean(m.deposit),
-      opero: Boolean(m.transaction),
-      web: web.has(uidOf(m)),
-    });
-    const newest = (list) => list.sort((a, b) => at(b) - at(a)).slice(0, LIST_MAX).map(person);
-    out.equipo = {
-      total: team.length,
-      directos: team.filter((m) => m.directInvitation).length,
-      kyc: team.filter((m) => Number(m.kycStatus) === 1).length,
-      conDeposito: team.filter((m) => m.deposit).length,
-      operaron: team.filter((m) => m.transaction).length,
-      enLaWeb: team.filter((m) => web.has(uidOf(m))).length,
-      hoy: perDay[today] || 0,
-      ayer: perDay[madridDay(now - DAY_MS)] || 0,
-      nuevos7: team.filter((m) => at(m) >= ago(7)).length,
-      nuevos30: team.filter((m) => at(m) >= ago(30)).length,
-      incompleto: more,
-    };
-    out.registros = madridDays.map((dia) => ({ dia, n: perDay[dia] || 0 }));
-    out.registrosHoy = newest(team.filter((m) => at(m) && madridDay(at(m)) === today));
-    out.registrosAyer = newest(team.filter((m) => at(m) && madridDay(at(m)) === madridDay(now - DAY_MS)));
+    const people = members
+      .map((m) => ({ uid: String(m?.openId || m?.numOpenId || '').toUpperCase(), at: num(m?.createTime) || null, directo: Boolean(m.directInvitation), kyc: Number(m.kycStatus) === 1, deposito: Boolean(m.deposit), opero: Boolean(m.transaction) }))
+      .filter((m) => m.uid && m.uid !== ownerId.toUpperCase());
+    Object.assign(out, registrations(people, all, 'lbank', now));
+    out.equipo.incompleto = more;
   });
 
   // Volumen y comisiones de trading por día (hasta ayer), sin el dueño.
@@ -250,7 +250,7 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
   return out;
 }
 
-async function bingxPart({ env, fetchImpl, now, sleep, clock, deadline }) {
+async function bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
   if (!hasBingx(env)) return { configurado: false };
   const out = { configurado: true, errores: [] };
   try {
@@ -274,6 +274,32 @@ async function bingxPart({ env, fetchImpl, now, sleep, clock, deadline }) {
     out.operan = active.size;
   } catch (err) {
     out.errores.push(`volumen: ${errText(err)}`);
+  }
+  // Invitados (todos, sin fechas; 10 minutos de caché): registros como en LBANK.
+  try {
+    let list = state.bxTeam && now - state.bxTeamAt < TEAM_CACHE_MS ? state.bxTeam : null;
+    if (!list) {
+      list = [];
+      let lastUid;
+      for (let page = 1; page <= 10; page++) {
+        if (clock() > deadline) throw new Error('sin tiempo');
+        await sleep(PACE_MS);
+        const params = { pageIndex: page, pageSize: 200, ...(lastUid ? { lastUid } : {}) };
+        const data = await bingxGet('/openApi/agent/v1/account/inviteAccountList', params, { ...bingxConfig(env), fetchImpl, now: clock() });
+        const items = Array.isArray(data?.list) ? data.list : [];
+        list.push(...items);
+        if (items.length < 200) break;
+        lastUid = items.at(-1)?.uid;
+      }
+      state.bxTeam = list;
+      state.bxTeamAt = now;
+    }
+    const people = list
+      .map((m) => ({ uid: String(m?.uid ?? ''), at: num(m?.registerDateTime) || null, directo: Boolean(m?.directInvitation), kyc: Boolean(m?.kycResult), deposito: Boolean(m?.deposit), opero: Boolean(m?.trade) }))
+      .filter((m) => m.uid);
+    Object.assign(out, registrations(people, all, 'bingx', now));
+  } catch (err) {
+    out.errores.push(`registros: ${errText(err)}`);
   }
   return out;
 }
