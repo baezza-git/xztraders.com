@@ -1,15 +1,13 @@
 # xztraders.com
 
-Web de **XZ TRADERS**: la portada pública (xztraders.com) y el área de socios (xztraders.com/socios/). Antes estaba en socios.xztraders.com, que ahora solo redirige aquí (repositorio `socios.xztraders.com`).
+Web de **XZ TRADERS**: la portada pública (xztraders.com) y el área de socios (xztraders.com/socios/). El socio se registra en LBANK o BingX con el enlace de XZ TRADERS, crea su cuenta en la web (email, contraseña y UID) y, con su depósito y su volumen de futuros, desbloquea herramientas, niveles y el cashback del 10 % de la comisión (LBANK).
 
-Área de socios de **XZ TRADERS**. El usuario entra con su UID de LBANK y, según su **volumen de trading mensual en futuros**, desbloquea ventajas: grupo VIP, indicadores, mentoría con Baezza…
-
-Diseño de XZ TRADERS (negro, platino y violeta, tarjeta 3D en el hero) y misma forma de comprobar el UID que indicador.xztraders.com.
+> **Documentación organizada:** empieza por [`CLAUDE.md`](CLAUDE.md) (reglas y forma de trabajar) y [`docs/README.md`](docs/README.md) (índice: arquitectura, negocio, publicar, pruebas, operación diaria e historial). Este README es el detalle del producto.
 
 Dos piezas:
 
-- **Web**: estática, publicada en **GitHub Pages** con el dominio `xztraders.com`. La portada (pública, de venta) es `index.html`; el área de socios está en `socios/` (Inicio en `socios/index.html` y cada pestaña en `socios/<pestaña>/`, como `socios/ranking/`). `assets/` es común.
-- **API** (`netlify/functions/`, `src/`): función de **Netlify** en `https://xztraders-socios.netlify.app`. Llama a la API de afiliados de LBANK, porque su clave no puede estar en la página.
+- **Web**: estática, publicada en **GitHub Pages** con el dominio `xztraders.com` (rama `main`). La portada es `index.html`; el área de socios está en `socios/` (Inicio en `socios/index.html` y cada pestaña en `socios/<pestaña>/`). `assets/` es común.
+- **API** (`netlify/functions/`, `src/`): funciones de **Netlify** en `https://xztraders-socios.netlify.app`. Habla con LBANK, BingX, Supabase y Resend, porque sus claves no pueden estar en la página.
 
 ## Niveles y objetivos del mes
 
@@ -96,36 +94,7 @@ Para cambiarlos:
 
 ## Estructura
 
-```
-index.html                 Portada (pública) de venta: «Te pagamos por operar» y la estrategia exclusiva de scalping japonés (sección #estrategia, imagen assets/img/scalping-japones.webp: el indicador XZ Scalping sobre las velas reales de BTC de test/fixtures, una operación cerrada en TP). Lo primero, registrarse en LBANK con el enlace de XZ TRADERS (LINKS.lbank); cómo empezar en 3 pasos, herramientas, niveles y FAQ. «Acceso socios» (arriba) y /#entrar abren el acceso con el UID en una ventana. Si el UID no está registrado, el aviso lleva a registrarse en LBANK
-socios/index.html          Inicio (/socios/): nivel y tarjeta de socio, tareas, tus herramientas y el grupo VIP (sin premios)
-socios/ventajas/index.html Ya no existe: redirige a /socios/indicadores/ (enlaces antiguos)
-socios/premios/index.html  Redirección a /socios/ (la pestaña Premios se quitó del menú y los premios ya no salen en la web de socios)
-socios/admin/index.html    Administración (/socios/admin/): solicitudes de cashback y Consultar UID
-socios/torneos/index.html  Redirige al Inicio de socios (el torneo ya no existe)
-socios/beneficios/index.html Bonos (/socios/beneficios/): bonos de LBANK y la tarjeta VISA (#visa). Para añadir un bono, copia un <article class="offer">
-recompensas/, indicadores/, como-funciona/, tarjeta/  Páginas antiguas: redirigen a la nueva (para no romper enlaces)
-assets/css/styles.css      Estilos de xztraders.com + "Área de socios" al final
-assets/js/main.js          Enlaces, formulario del UID, panel del socio y animaciones
-assets/js/session-redirect.js  Con la sesión abierta, la portada lleva directamente al panel
-assets/js/member-guard.js  Sin sesión, las páginas de socio (panel, indicadores, beneficios…) llevan a la portada
-assets/js/beams.js         Fondo animado del hero (three.js; si no hay WebGL se usa el fondo CSS)
-assets/img/, fonts/, vendor/three/   Igual que en xztraders.com
-CNAME                      Dominio de GitHub Pages (xztraders.com)
-_config.yml                Qué NO publica GitHub Pages (el código de la API)
-netlify/functions/api.mjs  Función de Netlify: toda la API (/api/login, /api/me, /api/cashback, /api/admin/…)
-netlify/static/            Página mínima de xztraders-socios.netlify.app
-src/
-  handler.js               Petición → respuesta (rutas, límite por IP, caché, sesión)
-  member.js                Registrado con el enlace + volumen (total, mes y mes anterior)
-  history.js               Historial diario de volumen: tramos de 90 días y caché en Netlify Blobs
-  tiers.js                 Niveles, ventajas y panel del socio
-  blobs.js                 Netlify Blobs para las funciones
-  session.js               Token de sesión firmado (HMAC-SHA256)
-  lbank.js                 Cliente firmado de la API de afiliados (el mismo que el indicador)
-scripts/check-uid.mjs      Prueba la conexión con LBANK desde tu ordenador
-test/                      Tests (npm test)
-```
+El mapa completo (páginas, rutas de la API, módulos de `src/`, tablas y almacenes) está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ## Cuentas de socio (email y contraseña)
 
@@ -216,26 +185,21 @@ Los enlaces tienen que empezar por `https://`. Los enlaces públicos (LBANK y tu
 ## Probar en local
 
 ```bash
-cp .env.example .env              # rellena tus claves (.env no se sube al repo)
-npm run check-uid -- LBA32323     # llama a LBANK de verdad y muestra la respuesta
-npm run dev                       # web + API en http://localhost:8888 (Netlify CLI)
-npm test                          # tests con LBANK simulado
+npm test                          # pruebas (sin internet: LBANK, Supabase y Resend simulados)
+npm run build                     # .min de main.js y styles.css (después de tocarlos)
+node scripts/api-local.mjs        # API local en memoria en http://localhost:8787
+python3 -m http.server 8766       # la web en http://localhost:8766
+npm run check-uid -- LBA32323     # con .env (cp .env.example .env): llama a LBANK de verdad
 ```
+
+Cómo probar la web en el navegador con Playwright: [`docs/PRUEBAS.md`](docs/PRUEBAS.md).
 
 ## Publicar
 
-### API en Netlify
+Paso a paso (web en `main`, API en Netlify a mano, base de datos en Supabase, comprobación y volver atrás): [`docs/PUBLICAR.md`](docs/PUBLICAR.md).
 
-Proyecto `xztraders-socios` (`https://xztraders-socios.netlify.app`), con las variables de entorno de arriba ya configuradas. Para que se despliegue solo con cada push: en Netlify, *Project configuration → Build & deploy → Link repository* y elige este repositorio y la rama `main`.
-
-### Web en GitHub Pages
-
-Igual que xztraders.com:
-
-1. En GitHub, *Settings → Pages → Build and deployment → Source*: **Deploy from a branch**, rama `main`, carpeta `/ (root)`.
-2. Cada push a `main` publica la web en un minuto. `_config.yml` deja fuera el código de la API (`src/`, `netlify/`, `test/`…).
-3. En *Settings → Pages → Custom domain*, `xztraders.com` con *Enforce HTTPS*.
-4. En Openprovider, en la zona DNS de `xztraders.com`, crea un registro **CNAME** `socios` → `baezza-git.github.io`.
+- **Web (GitHub Pages):** cada push a `main` publica en 1 o 2 minutos. `_config.yml` deja fuera el código de la API.
+- **API (Netlify, proyecto `xztraders-socios`):** no está conectada a git; se publica a mano (`docs/PUBLICAR.md`, paso B). El build ejecuta `npm test`.
 
 ## Seguridad
 

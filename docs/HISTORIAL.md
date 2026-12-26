@@ -1,0 +1,46 @@
+# Historial y pendientes
+
+Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada cambio publicado, con una línea por cambio.
+
+## Pendientes
+
+| Cuándo | Qué | Notas |
+| --- | --- | --- |
+| **27-12-2026, desde las 03:00 de Madrid** | El dueño mira «Comprobar el 10 %» (admin) y manda una captura | Con eso se decide cómo evitar pagar dos veces el 10 % (si el código de LBANK ya lo aplica a todos) |
+| **Desde el 28-12-2026** | Quitar la medición de frescura | Borrar `src/frescura.js`, `netlify/functions/frescura-cron.mjs` y `frescura-job.mjs`, `test/frescura.test.js`, `supabase/frescura.sql`; `drop table public.frescura`; publicar en Netlify. Antes, mirar las conclusiones (la tarea programada `trig_01FAfCVbQ4ZFmKfSKja2YzkE` las analiza el 26-12) |
+| Desde el 28-12-2026 | Comprobar que el informe avisa si la vigilancia no se ejecutó | `VIGILANCIA_DESDE` en `src/informe.js` |
+
+## Tareas programadas de Claude
+
+| Id | Qué |
+| --- | --- |
+| `trig_0125P9CBCUdrQ2jbsaLiY4e7` | Revisión diaria de fallos, a las 09:13 de Madrid. Solo revisa y avisa. Si hay un arreglo, lo deja en una rama `claude/arreglo-AAAAMMDD` sin publicar |
+| `trig_01FAfCVbQ4ZFmKfSKja2YzkE` | Análisis de la medición de frescura (26-12-2026, 20:00 UTC) |
+
+## Cambios publicados (lo más nuevo arriba)
+
+| Fecha | Cambio |
+| --- | --- |
+| 26-12-2026 | `docs/` y `supabase/` se publicaban en xztraders.com (sin secretos): ahora `_config.yml` los excluye, junto con `CLAUDE.md` y `.github`, y hay una prueba |
+| 26-12-2026 | Documentación para Claude: `CLAUDE.md` y `docs/` (arquitectura, publicar, pruebas, negocio, historial) y `scripts/api-local.mjs` |
+| 26-12-2026 | Registros completos (`log()` en todo el servidor, cada petición, cada email, errores de la web en `/api/error`, tabla `registros`), `/api/salud`, vigilancia cada hora con email, vigilancia de GitHub cada 30 min, cabeceras de seguridad, pruebas de seguridad y CI (v=20261226c) |
+| 26-12-2026 | Inicio: la tarjeta de cashback, lo primero (v=20261226b) |
+| 26-12-2026 | Área de socios con menos texto (v=20261226a) |
+| 26-12-2026 | Registro sin «Recomendado» ni exchange elegido de entrada; BingX sin copy trading (v=20261225f) |
+| 26-12-2026 | Portada con un 42 % menos de palabras |
+| 25-12-2026 | Exchanges con marketing, solo en el área privada (v=20261225e) |
+| 25-12-2026 | Revenue en admin: comisión que te pagan, de hoy y del mes (v=20261225b–d). El dueño comprobó que «cuadran bien» |
+| 25-12-2026 | Registro en 3 pasos y aviso de que hay que abrir cuenta nueva con el enlace |
+| 25-12-2026 | Exchanges (portada y socios), registros de los exchanges en admin |
+| 25-12-2026 | Cashback: fuera el «próximamente»; se recalca que es el 10 % de la comisión |
+| 25-12-2026 | «Comprobar el 10 %» en admin (`src/kickback.js`) |
+| 25-12-2026 | Informe diario en una función de fondo (antes llegaba dos veces) |
+| 24-12-2026 | Admin: estadísticas en directo, equipo en el exchange, Consultar UID, acceso con la cuenta master |
+| 24-12-2026 | Fuera el torneo, la racha, el premio por operar, el ranking y Miedo y codicia |
+| 24-12-2026 | Mi perfil (alias, foto y contraseña) |
+| 24-12-2026 | Cashback por solicitud (botón, aprobación en admin y Excel diario), siempre a la baja |
+| 24-12-2026 | Registro guiado `/empezar/` con el embudo medido |
+| 23-12-2026 | Informe diario, contadores, emails automáticos por fase, app web, navegación instantánea, web más rápida (`.min`) |
+| 23-12-2026 | Cuentas con email y contraseña (Supabase + Resend) y política de privacidad |
+
+Para más detalle: `git log --format="%ad %s" --date=short`.

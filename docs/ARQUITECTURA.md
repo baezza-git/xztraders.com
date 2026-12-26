@@ -1,0 +1,177 @@
+# Arquitectura
+
+Cómo está hecho xztraders.com: las piezas, cada archivo y cómo se hablan.
+
+## 1. Piezas
+
+```
+Navegador ──► xztraders.com (GitHub Pages, rama main) ── HTML + main.min.js + styles.min.css
+    │
+    └── fetch / sendBeacon ──► xztraders-socios.netlify.app/api/* (Netlify Functions)
+                                  │
+                                  ├─► LBANK (API de afiliados)  ─ ¿es socio?, depósito, volumen, comisión
+                                  ├─► BingX (API de agentes)     ─ lo mismo para socios de BingX
+                                  ├─► Supabase (REST)            ─ cuentas, contadores, registros
+                                  ├─► Resend                     ─ emails
+                                  ├─► Netlify Blobs              ─ cachés, límites, fotos, vigilancia
+                                  └─► OKX, Bitstamp, Watcher Guru ─ datos de mercado
+```
+
+- La web y la API están en **dominios distintos**: la API responde con CORS a `xztraders.com` y a `ALLOWED_ORIGINS`. La sesión es un token firmado que la web guarda en `localStorage` (`xz_socio`) y manda en `Authorization: Bearer`. No usa cookies.
+- **GitHub Pages** publica la raíz de `main`, salvo lo que excluye `_config.yml` (`src`, `netlify`, `scripts`, `test`…).
+- **Netlify** publica `netlify/static` (una página mínima) y las funciones de `netlify/functions`. `netlify.toml` lleva las cabeceras de seguridad y el comando de build (`npm test`).
+
+## 2. Web (GitHub Pages)
+
+### Páginas
+
+Cada página tiene `<body data-page="…">`, y `main.js` arranca lo suyo según ese valor (`PAGE`, al final del archivo).
+
+| Ruta | `data-page` | Qué es |
+| --- | --- | --- |
+| `/` (`index.html`) | `inicio` | Portada pública de venta: qué tienes, cashback 10 %, exchanges, FAQ (7) y calculadora de cashback |
+| `/empezar/` | `empezar` | Registro guiado en 3 pasos: elegir exchange → abrir cuenta con el enlace → UID + email + contraseña. `?ex=lbank\|bingx` preselecciona |
+| `/acceso/` | `acceso` | Entrar, registrarse, verificar el email (`#verificar=`), cambiar la contraseña (`#restablecer=`) |
+| `/baja/` | `baja` | Darse de baja de los emails automáticos |
+| `/privacidad/` | `privacidad` | Política de privacidad, sin datos del titular |
+| `/socios/` | `panel` | **Inicio** del área de socios. Arriba, la tarjeta de cashback (`[data-hcb]`); luego tareas, nivel y herramientas |
+| `/socios/cashback/` | `cashback` | Cashback 10 % (solo LBANK): solicitar, estado, hoy en directo y días |
+| `/socios/exchanges/` | `exchanges` | LBANK y BingX, con el marketing (imágenes `assets/img/ex-*.svg`) |
+| `/socios/indicadores/` | `indicadores` | Los 8 indicadores de TradingView |
+| `/socios/beneficios/` | `beneficios` | Bonos de LBANK y tarjeta VISA |
+| `/socios/notificaciones/` | `notificaciones` | Grupo Señales (bot de Telegram) |
+| `/socios/academia/` | `academia` | Vídeos (la lista viene de `/api/academia`) |
+| `/socios/estrategia/` | `estrategia` | Scalping Japonés |
+| `/socios/tradingview/`, `/socios/intradia/` | `tradingview`, `intradia` | Scalping 1 min e Intradía 1 H (indicadores calculados en la API) |
+| `/socios/volumen/`, `/socios/fibonacci/`, `/socios/ema/` | … | Herramientas de gráfico |
+| `/socios/liquidaciones/`, `/socios/ballenas/`, `/socios/ciclo/`, `/socios/noticias/`, `/socios/calendario/` | … | Mercado |
+| `/socios/perfil/` | `perfil` | Alias, foto y contraseña |
+| `/socios/admin/` | `admin` | Administración (solo la cuenta master). Usa `assets/js/admin.js` |
+| `socios/{logros,miedo,premios,ranking,reto-10k,torneos,ventajas}/` | — | **Solo redirecciones** de funciones quitadas |
+
+### JavaScript y CSS
+
+| Archivo | Qué hace |
+| --- | --- |
+| `assets/js/main.js` → `main.min.js` | Toda la web (unas 7.300 líneas). Arriba: `LINKS` (enlaces de referido), `API` (rutas) y el reporte de errores de la web. `SIDE_GROUPS` y `PAGE_META` definen el menú. Al final, el arranque por `PAGE` |
+| `assets/js/admin.js` | La administración (sin minificar) |
+| `assets/js/session-redirect.js` | Con la sesión abierta, la portada lleva al panel |
+| `assets/js/member-guard.js` | Sin sesión, las páginas de socio llevan a `/acceso/` |
+| `assets/js/beams.js`, `beams-scene.js` | Fondo 3D de la portada (three.js en `assets/vendor/`) |
+| `assets/css/styles.css` → `styles.min.css` | Todos los estilos. El área de socios va al final. Clases por bloque: `.lp-*` portada, `.dash-*` panel, `.hcb*` cashback de Inicio, `.cb-*` cashback, `.su-*` registro… |
+| `scripts/build.mjs` | `npm run build`: minifica JS y CSS |
+
+Funciones de `main.js` que conviene conocer:
+- `renderDashboard(profile)`: pinta Inicio. Se llama al cargar y cada 5 min (`keepFresh`).
+- `renderHomeCashback` / `loadHomeCashback`: tarjeta de cashback de Inicio.
+- Ayudas del cashback: `cbCachedState`/`cbSaveState` (localStorage `xz_cb_estado`), `cbSince`, `cbActive`, `formatCb`, `floorCb`, `cbWhen`, `cashbackApi`.
+- `initSignup`: registro guiado. `state.ex` empieza vacío. `[data-su-ex-need]` se oculta hasta elegir exchange. `SIGNUP_UID` valida el formato del UID.
+- `applyDepositGate(PAGE)`: bloquea las herramientas sin depósito (`GATED`).
+- `initVisit`: visitas (`POST /api/visita`). El reporte de errores manda `POST /api/error` (arriba del archivo).
+
+## 3. API (Netlify)
+
+### Funciones
+
+| Archivo | Cuándo | Qué hace |
+| --- | --- | --- |
+| `netlify/functions/api.mjs` | Cada petición a `/api/*` | Llama a `handleApi` (`src/handler.js`) con los almacenes de Blobs y `saveLogs: true`. Límite de 120 peticiones por minuto por IP en el CDN |
+| `correos-cron.mjs` → `correos-job.mjs` | 16:07 y 17:07 UTC | Revisión de socios y emails automáticos (`src/correos.js`). La tarea larga va en segundo plano (hasta 15 min) |
+| `informe-cron.mjs` → `informe-job.mjs` | 07:37 UTC | Informe diario (`src/informe.js`) |
+| `vigilancia-cron.mjs` | Cada hora, en el minuto :23 | Vigilancia (`src/vigilancia.js`). A las 04 UTC borra los registros de más de 30 días |
+| `frescura-cron.mjs` → `frescura-job.mjs` | Cada 2 min, hasta el 28-12-2026 | Medición temporal (`src/frescura.js`) |
+
+Las tareas en segundo plano solo se ejecutan con una clave HMAC derivada de `SESSION_SECRET` (`mailJobKey`, `reportJobKey`, `frescuraKey`).
+
+### Rutas (`src/handler.js`, función `route`)
+
+| Ruta | Método | Para qué |
+| --- | --- | --- |
+| `/api/login` | POST | Entrar `{email,password}`; `{uid}` solo actualiza el panel abierto |
+| `/api/registro`, `/api/verificar`, `/api/reenviar`, `/api/olvido`, `/api/restablecer`, `/api/cambiar-uid` | POST | Cuentas (`src/cuentas.js`) |
+| `/api/me` | GET | Panel del socio (`buildProfile`, `src/tiers.js`) |
+| `/api/cashback` | GET, POST | Estado y solicitud del cashback (`src/solicitudes.js`). BingX → `lbank_only` |
+| `/api/perfil` | GET, POST | Alias, foto y contraseña (`src/perfil.js`) |
+| `/api/logros`, `/api/academia` | GET | Logros (sin uso en el menú) y vídeos |
+| `/api/mercado/{mapa,scalping,intradia,noticias,ciclo,ballenas}` | GET | Datos de mercado (con caché) |
+| `/api/visita` | POST | Visitas y pasos del registro (contadores) |
+| `/api/error` | POST | Errores de JavaScript de la web → `web_error` |
+| `/api/salud` | GET | Salud: `{ok, servicios:{api,config,base_datos,correo}, ts}`; 503 si algo falla |
+| `/api/baja` | POST | Baja o alta de los emails automáticos (enlace firmado) |
+| `/api/admin/login` | POST | Sesión de administración (solo la cuenta `master`) |
+| `/api/admin/cashback` | GET, POST | Lista y aprobación de solicitudes |
+| `/api/admin/uid` | GET | Consultar un UID de LBANK (`src/consulta.js`) |
+| `/api/admin/estadisticas` | GET | Estadísticas en directo (`liveStats`) |
+| `/api/admin/exchange` | GET | Registros y equipo en LBANK y BingX (`src/afiliados.js`) |
+| `/api/admin/kickback` | GET | «Comprobar el 10 %» (`src/kickback.js`) |
+| `/api/admin/revenue` | GET | Revenue: volumen de los directos y comisión que te pagan (`src/revenue.js`) |
+
+Todas las respuestas llevan `nosniff`, `X-Frame-Options: DENY`, `no-store` y HSTS. Los errores nunca devuelven detalles.
+
+### Módulos de `src/`
+
+| Módulo | Qué hace |
+| --- | --- |
+| `handler.js` | Rutas, CORS, sesión, límites, cachés, salud y errores de la web |
+| `session.js` | Token HMAC-SHA256 (`createSession`, `readSession`, `readBearer`) |
+| `cuentas.js` | Cuentas en Supabase (`supabaseAccounts`, `memoryAccounts` para pruebas), contraseñas scrypt, emails de verificación y contraseña (`resendMailer`) |
+| `member.js`, `lbank.js`, `history.js` | ¿Es socio de LBANK?, depósito, volumen (historial en Blobs), firma de LBANK |
+| `bingx.js` | Lo mismo para BingX |
+| `tiers.js` | Niveles (`TIERS`), ventajas (`BENEFITS`), depósito mínimo (100 USDT/USDC) y el panel (`buildProfile`) |
+| `cashback.js` | Cálculo del 10 % de la comisión por día de LBANK y cuándo se paga |
+| `solicitudes.js` | Estados de la solicitud de cashback (`cashbackState`, `adminRow`) |
+| `correos.js` | Fases del socio y emails automáticos |
+| `informe.js` | Informe diario y estadísticas en directo; `xlsx.js` hace el Excel |
+| `estadisticas.js` | Contadores diarios (`track`, `supabaseStats`, `memoryStats`, `madridDay`) |
+| `log.js` | Registros: `log()`, `limpiar()`, `flushLogs()`, `loggedMailer()` |
+| `vigilancia.js` | Comprobaciones de cada hora y avisos (`checkAll`, `diffAlerts`, `runWatch`, `purgeLogs`) |
+| `limits.js` | Límites contra el abuso (en Blobs, con respaldo en memoria) |
+| `perfil.js` | Alias, foto (256×256) y contraseña |
+| `afiliados.js`, `kickback.js`, `revenue.js`, `consulta.js` | Administración: datos de afiliado, comprobar el 10 %, revenue y consultar UID |
+| `scalping.js`, `intradia.js`, `heatmap.js`, `ciclo.js`, `ballenas.js`, `noticias.js`, `monedas.js` | Mercado e indicadores |
+| `academia.js`, `logros.js`, `demo.js` | Vídeos, logros y la cuenta demo (`PACOMASTER`) |
+| `blobs.js` | Netlify Blobs con manejo de fallos |
+| `frescura.js` | Medición temporal (borrar después del 28-12-2026) |
+
+## 4. Datos
+
+### Supabase (`supabase/socios.sql`)
+
+| Tabla | Contenido |
+| --- | --- |
+| `socios` | Una fila por cuenta: `email`, `pass_hash` (scrypt), `exchange` (`lbank`/`bingx`), `uid`, `verified`, `master`. Además: `mail_*` (fase y emails automáticos), `cb_*` (cashback: `cb_estado` pendiente/aprobado/rechazado, `cb_desde`, `cb_datos`), `alias` y `foto_at` |
+| `estadisticas` | Contadores por día de Madrid (`dia`, `clave`, `valor`). Se suman con la función `sumar_estadisticas`. Claves en `docs/OPERACIONES.md` |
+| `registros` | Errores, avisos, emails y vigilancia (`ts`, `nivel`, `evento`, `datos`), 30 días |
+| `frescura` | Temporal (`supabase/frescura.sql`). Borrar después del 28-12-2026 |
+
+Todas las tablas tienen RLS y solo `service_role` puede usarlas: la web nunca habla con Supabase.
+
+### Netlify Blobs
+
+| Almacén | Contenido |
+| --- | --- |
+| `socios-volumen` | Historial de volumen por UID (caché) |
+| `socios-limites` | Límites contra el abuso y resultados recientes por UID |
+| `socios-fotos` | Fotos de perfil (`v1/<id>`) |
+| `socios-logros` | Logros |
+| `socios-vigilancia` | Último estado de la vigilancia (qué se avisó y cuándo) |
+
+### En el navegador (`localStorage`)
+
+`xz_socio` (token de sesión) y `xz_cb_estado` (último estado del cashback). Sin cookies.
+
+## 5. Variables de entorno (Netlify)
+
+La lista completa está en el README («Variables de entorno»). Imprescindibles:
+- `SESSION_SECRET`, `LBANK_API_KEY`, `LBANK_API_SECRET`;
+- `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `RESEND_API_KEY`;
+- `REPORT_TO`: email del dueño, para el informe y los avisos;
+- `BINGX_API_KEY` y `BINGX_API_SECRET`: para BingX.
+
+## 6. Repositorio y ramas
+
+- `main`: lo publicado en GitHub Pages.
+- `claude/registro`: rama de trabajo.
+- `legal`: páginas legales sin publicar.
+- `.github/workflows/pruebas.yml`: `npm test` y `.min` al día en cada push.
+- `.github/workflows/vigilancia.yml`: vigilancia externa cada 30 min.

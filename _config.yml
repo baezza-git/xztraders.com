@@ -10,3 +10,9 @@ exclude:
   - src
   - scripts
   - test
+  # Documentación y configuración interna: tampoco se publican.
+  - CLAUDE.md
+  - docs
+  - supabase
+  - .github
+  - .env.example

@@ -113,6 +113,11 @@ describe('repositorio', () => {
     assert.deepEqual(hits, []);
   });
 
+  it('GitHub Pages no publica el código, la documentación ni la base de datos', () => {
+    const exclude = readFileSync('_config.yml', 'utf8');
+    for (const p of ['src', 'netlify', 'scripts', 'test', 'docs', 'supabase', 'CLAUDE.md', 'README.md', '.github', 'package.json']) assert.match(exclude, new RegExp(`^\\s*- ${p.replace('.', '\\.')}\\s*$`, 'm'), p);
+  });
+
   it('.env y claves fuera de git', () => {
     assert.deepEqual(files.filter((f) => !f.endsWith('.example') && /(^|\/)\.env(\.|$)|\.pem$|\.key$|credentials/i.test(f)), []);
   });
