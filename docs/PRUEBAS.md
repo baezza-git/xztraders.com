@@ -31,6 +31,7 @@ Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreg
 | `afiliados.test.js`, `kickback.test.js`, `revenue.test.js`, `consulta.test.js`, `bingx.test.js` | Administración y exchanges |
 | `funciones.test.js` | Las funciones de Netlify (`netlify/functions/*.mjs`): horarios, clave de los cron, sin configuración, corte tras 5 fallos seguidos del exchange, alertas de vigilancia, `blobs.js` |
 | `fallos-externos.test.js` | LBANK y BingX caídos o con respuestas raras, sesiones manipuladas o caducadas, revenue con fallos parciales, visitas que fallan |
+| `embudo.test.js` | Registro guiado: cada paso con su exchange, errores por código, «vuelve», «confirmado» solo desde el servidor, bots, el resumen (% que sigue, dónde se queda la gente) y cómo sale en el informe y en la administración |
 | `vigilancia.test.js` | Registros (sin datos personales), `/api/salud`, `/api/error` y vigilancia (avisos, recordatorio y arreglo) |
 | `seguridad.test.js` | Administración con 401, CORS, cabeceras, sin claves ni emails personales en el repo, carpetas internas fuera de la web, CSP de todas las páginas, `noopener`, sin `innerHTML`/`eval` |
 | `web.test.js` | La web sin navegador: enlaces internos que existen, enlaces de referido exactos, misma versión en todas las páginas, `lang`/título/viewport, `data-page` único, la app (manifest) y **las reglas de contenido del dueño** (sin «Recomendado», copy trading, torneo, ranking, racha, «del volumen»; con «No es un pago» y «no es una recomendación de inversión»; registro sin exchange elegido; marketing de exchanges solo en privado) |
@@ -52,6 +53,7 @@ NODE_PATH=$(npm root -g) npm run test:web     # aquí Playwright ya está instal
 | --- | --- |
 | `test-web/paginas.test.mjs` | Todas las páginas, en móvil y escritorio: sin errores de JavaScript, sin archivos que falten, sin desborde lateral, sin redirigir (las de socio, con sesión) |
 | `test-web/recorridos.test.mjs` | Registro guiado completo (LBANK y BingX, UID mal, email, confirmar y entrar), acceso con contraseña mal y bien, páginas de socio sin sesión o caducada, tarjeta de cashback de Inicio (sin pedir, pendiente, aprobado, BingX), solicitar cashback, páginas bloqueadas sin depósito, alias del perfil, administración (master sí, socio no), calculadora de la portada, visitas y errores de la web |
+| `test-web/embudo.test.mjs` | El registro guiado como una persona: lo que se apunta en cada paso (LBANK y BingX, enlace o «ya tengo», errores, vuelve, confirmación), que los navegadores automáticos no cuentan y la administración (también que la tabla cabe en el móvil) |
 | `test-web/ayuda.mjs` | Arranca la web y la API local en puertos libres; `newPage()`, `memberToken()`, `memberAccount()`, `overflow()` |
 
 Para una página o un botón nuevos: añade el recorrido en `recorridos.test.mjs` (o un archivo nuevo `test-web/<tema>.test.mjs`). Las páginas nuevas entran solas en `paginas.test.mjs`.

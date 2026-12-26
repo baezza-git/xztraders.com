@@ -339,18 +339,31 @@ async function unsubscribe(request, env, ctx) {
   return json({ ok: true, optout }, 200);
 }
 
-// Registro guiado (main.js, initSignup): bienvenida → exchange → enlace del
-// exchange (o «ya tengo») → UID → datos → email enviado.
-export const FUNNEL_STEPS = ['bienvenida', 'exchange', 'enlace', 'ya-tengo', 'uid', 'datos', 'enviado'];
+// Registro guiado (main.js, initSignup): bienvenida → paso del exchange →
+// elige exchange → enlace del exchange (o «ya tengo») → formulario (UID) →
+// UID válido → intento de crear la cuenta → email enviado. «vuelve»: abrió
+// otra vez /empezar/ y siguió donde lo dejó. «confirmado» lo cuenta solo el
+// servidor (verify), nunca la web.
+export const FUNNEL_STEPS = ['bienvenida', 'exchange', 'elige', 'enlace', 'ya-tengo', 'uid', 'datos', 'intento', 'enviado', 'vuelve', 'error'];
+// Por qué no pudieron crear la cuenta (los códigos de error del formulario).
+export const FUNNEL_ERRORS = ['email_invalid', 'password_short', 'password_long', 'invalid_uid', 'email_taken', 'uid_taken', 'rate_limited', 'too_many_uids', 'bingx_pending', 'unavailable', 'otro'];
+const FUNNEL_EXCHANGES = ['lbank', 'bingx'];
 
-// POST /api/visita { p: ruta, e: true si llega de fuera } o { f: paso del registro }: cuenta la visita
-// (sin cookies, sin IP: solo la página y el día). La manda main.js.
+// POST /api/visita { p: ruta, e: true si llega de fuera } o { f: paso del
+// registro, x: exchange, c: código de error }: cuenta la visita (sin cookies,
+// sin IP: solo la página y el día). La manda main.js.
 async function visit(request, { count }) {
   if (isBot(request.headers.get('User-Agent'))) return new Response(null, { status: 204 });
   const body = await readBody(request);
-  // Pasos del registro guiado (/empezar/): solo el contador del paso.
+  // Pasos del registro guiado (/empezar/): el contador del paso y, si lo hay,
+  // el del exchange (embudo:uid y embudo:uid:lbank). Los errores, por código.
   if (FUNNEL_STEPS.includes(body?.f)) {
+    if (body.f === 'error') {
+      count(`embudo:error:${FUNNEL_ERRORS.includes(body.c) ? body.c : 'otro'}`);
+      return new Response(null, { status: 204 });
+    }
     count(`embudo:${body.f}`);
+    if (FUNNEL_EXCHANGES.includes(body.x)) count(`embudo:${body.f}:${body.x}`);
     return new Response(null, { status: 204 });
   }
   const p = visitPath(body?.p);
@@ -530,6 +543,9 @@ function verify(request, env, ctx) {
     const done = await c.accounts.update(account.id, { verified: true, verified_at: iso(c.now), verify_hash: null, verify_exp: null, mail_at: null, last_login: iso(c.now) });
     if (!done) return json({ ok: false, code: 'uid_taken' }, 409);
     c.count?.('verificaciones');
+    // Último paso del embudo: confirmó el email (también las altas de /acceso/).
+    c.count?.('embudo:confirmado');
+    c.count?.(`embudo:confirmado:${account.exchange === 'bingx' ? 'bingx' : 'lbank'}`);
     const check = await accountCheck(env, account, c);
     if (check.error) return check.error;
     return sessionResponse(env, c.now, { ...check, acc: account.id });

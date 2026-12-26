@@ -164,7 +164,7 @@ describe('visitas', () => {
     assert.equal(day['embudo:hack'], undefined);
     assert.equal(day['visitas:paginas'], 3); // el paso raro cuenta como visita normal de /empezar/
     const r = buildReport({ accounts: [], stats: day, now: NOW + 86_400_000 });
-    assert.deepEqual(r.funnel.find(([n]) => n === 'Llegaron al UID'), ['Llegaron al UID', 1]);
+    assert.deepEqual(r.funnel.find(([n]) => n === 'Llegaron al formulario'), ['Llegaron al formulario', 1]);
   });
 
   it('los errores del servidor también se cuentan', async () => {

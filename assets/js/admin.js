@@ -459,8 +459,26 @@
       card('Por exchange', bars(e.totales.exchanges)),
       card(`Páginas más vistas · ${label.toLowerCase()}`, bars(e.visitas.top, 'Sin visitas todavía.')),
       card(`Registro guiado (/empezar/) · ${label.toLowerCase()}`, bars(e.embudo, 'Nadie ha empezado todavía.')),
+      card(`Qué exchange eligen · ${label.toLowerCase()}`, bars(e.embudoDetalle?.exchanges || [], 'Nadie ha elegido todavía.')),
     );
     out.push(two);
+    // Registro guiado al detalle: por exchange, % que sigue, dónde se queda la gente y errores.
+    const d = e.embudoDetalle;
+    if (d) {
+      const noEx = ['bienvenida', 'exchange'];
+      const steps = table(
+        ['Paso', label, 'LBANK', 'BingX', 'Sigue', '7 días'],
+        d.pasos.map((x) => [x.name, nf.format(x.total), noEx.includes(x.key) ? '—' : nf.format(x.lbank), noEx.includes(x.key) ? '—' : nf.format(x.bingx), x.sigue == null ? '—' : `${x.sigue} %`, nf.format(x.semana)]),
+      );
+      steps.classList.add('adm-st__funnel');
+      const detail = [
+        steps,
+        el('p', 'adm-st__note', d.atasco),
+        el('p', 'adm-st__note', `Volvieron para seguir: ${nf.format(d.vuelven.total)} (LBANK ${nf.format(d.vuelven.lbank)} · BingX ${nf.format(d.vuelven.bingx)}).`),
+      ];
+      if (d.errores.length) detail.push(el('p', 'adm-st__note', `Por qué no pudieron crear la cuenta: ${d.errores.map(([n, k]) => `${n} (${nf.format(k)})`).join(' · ')}.`));
+      out.push(card(`Registro guiado al detalle · ${label.toLowerCase()}`, ...detail));
+    }
     out.push(
       card(
         `Registros · ${label.toLowerCase()} (${e.registrados.length})`,

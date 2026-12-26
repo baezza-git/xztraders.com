@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 26-12-2026 | Registro guiado al detalle: cada paso por exchange (LBANK/BingX), qué exchange eligen, si abren el enlace o no, los errores del formulario, los que vuelven y los que confirman el email. En el informe diario (con «dónde se queda más gente») y en la administración (con los 7 días) (v=20261226f) |
 | 26-12-2026 | Informe: el aviso «N socios llevan más de 2 días sin revisar» ya no cuenta a los que se apuntaron después de la revisión de las 17:07 (contaban desde el primer día) |
 | 26-12-2026 | Regla «todo con pruebas» (CLAUDE.md y `docs/PRUEBAS.md`). Pruebas nuevas: funciones de Netlify, fallos de LBANK/BingX, la web y las reglas de contenido (`test/web.test.js`) y 68 en el navegador (`test-web/`, `npm run test:web`, también en GitHub Actions). Arreglo: los correos automáticos se cortan tras 5 fallos **seguidos** del exchange (antes, 5 en total) (v=20261226d) |
 | 26-12-2026 | `docs/` y `supabase/` se publicaban en xztraders.com (sin secretos): ahora `_config.yml` los excluye, junto con `CLAUDE.md` y `.github`, y hay una prueba |

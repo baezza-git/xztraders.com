@@ -7032,7 +7032,9 @@ function initScrollHints() {
    el enlace de XZ TRADERS), UID, cuenta (email y contraseña) y email enviado.
    Guarda el paso, el exchange, el UID y el email (nunca la contraseña) 7 días
    en este navegador: si se va a crear la cuenta del exchange y vuelve, sigue
-   donde lo dejó. Cada paso se cuenta una vez por visita (embudo:*, /api/visita).
+   donde lo dejó. Cada paso se cuenta una vez por visita (embudo:*, /api/visita),
+   con el exchange elegido; los errores del formulario, por código. Los
+   navegadores automáticos no cuentan (como las visitas).
    ========================================================================== */
 const SIGNUP_KEY = 'xz_alta';
 const SIGNUP_DAYS = 7;
@@ -7046,12 +7048,16 @@ const INBOXES = [
   [/^proton(mail)?\.(me|com)$/, 'Abrir Proton Mail', 'https://mail.proton.me/'],
 ];
 
-function trackFunnel(step) {
+function trackFunnel(step, { ex = '', code = '' } = {}) {
   try {
-    const key = `xz_embudo_${step}`;
+    if (navigator.webdriver || !navigator.sendBeacon) return;
+    const key = `xz_embudo_${step}${code ? `_${code}` : ''}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, '1');
-    navigator.sendBeacon(API.visita, JSON.stringify({ p: '/empezar/', f: step }));
+    const body = { p: '/empezar/', f: step };
+    if (ex) body.x = ex;
+    if (code) body.c = code;
+    navigator.sendBeacon(API.visita, JSON.stringify(body));
   } catch {}
 }
 
@@ -7070,20 +7076,27 @@ function initSignup() {
   const uidHint = card.querySelector('[data-su-uidhint]');
   // Embudo (src/handler.js FUNNEL_STEPS): «uid» al llegar al formulario, «datos» con un UID válido.
   const STEP_NAMES = ['bienvenida', 'exchange', 'uid', 'enviado'];
+  const track = (step, code = '') => trackFunnel(step, { ex: state.ex, code });
   const LAST = 3;
 
   // Sin exchange elegido de entrada: lo elige el usuario (o viene en ?ex=).
   let state = { step: 0, ex: '', uid: '', email: '' };
+  let resumed = false;
   try {
     const saved = JSON.parse(localStorage.getItem(SIGNUP_KEY));
     if (saved && Date.now() - saved.at < SIGNUP_DAYS * 86_400_000) {
       // Guardado con los 4 pasos de antes (UID y datos separados).
       if (saved.v !== 2) saved.step = [0, 1, 2, 2, 3][saved.step] ?? 0;
       state = { ...state, ...saved };
+      // Vuelve a medias (no al principio ni con la cuenta ya creada).
+      resumed = state.step > 0 && state.step < 3;
     }
   } catch {}
   const wanted = new URLSearchParams(location.search).get('ex');
   if (wanted === 'lbank' || wanted === 'bingx') state.ex = wanted;
+  if (resumed) track('vuelve');
+  // Llega con el exchange elegido en la portada (?ex=): ya ha elegido.
+  else if (state.ex && wanted) track('elige');
   const save = () => {
     try {
       localStorage.setItem(SIGNUP_KEY, JSON.stringify({ v: 2, step: state.step, ex: state.ex, uid: state.uid, email: state.email, joined: state.joined, at: Date.now() }));
@@ -7114,6 +7127,8 @@ function initSignup() {
 
   const clearResult = () => result.replaceChildren();
   const fail = (code) => {
+    // Por qué no pudo crear la cuenta (src/handler.js FUNNEL_ERRORS).
+    track('error', code || 'otro');
     result.replaceChildren(loginErrorBox(code, state.ex, { support: !['email_invalid', 'password_short', 'password_long', 'invalid_uid', 'email_taken', 'rate_limited'].includes(code) }));
     if (code === 'email_taken') {
       const go = linkButton('Entrar con mi email', '/acceso/', true);
@@ -7152,7 +7167,7 @@ function initSignup() {
     else steps[state.step].after(result);
     if (state.step === LAST) renderSent();
     save();
-    trackFunnel(STEP_NAMES[state.step]);
+    track(STEP_NAMES[state.step]);
     if (push) history.pushState({ su: state.step }, '', location.pathname + location.search);
     if (focus) {
       window.scrollTo({ top: 0, behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
@@ -7166,20 +7181,22 @@ function initSignup() {
 
   card.querySelectorAll('[data-su-next]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (state.step === 1 && !state.joined) trackFunnel('ya-tengo');
+      if (state.step === 1 && !state.joined) track('ya-tengo');
       show(state.step + 1);
     })
   );
   back.addEventListener('click', () => (history.state?.su > 0 ? history.back() : show(state.step - 1)));
   card.querySelector('.su-ex').addEventListener('click', (e) => {
     const b = e.target.closest('[data-su-ex]');
-    if (b) setExchange(b.dataset.suEx);
+    if (!b) return;
+    setExchange(b.dataset.suEx);
+    track('elige'); // una vez por visita: el primer exchange que elige
   });
   // Al abrir el enlace del exchange, «Ya tengo mi cuenta» pasa a ser el botón principal.
   card.querySelector('[data-su-join]').addEventListener('click', () => {
     state.joined = true;
     card.classList.add('is-joined');
-    trackFunnel('enlace');
+    track('enlace');
     save();
   });
 
@@ -7189,7 +7206,7 @@ function initSignup() {
     const uid = uidInput.value.replace(/\s+/g, '').toUpperCase();
     if (uidInput.value !== uid) uidInput.value = uid;
     const ok = (SIGNUP_UID[state.ex] || SIGNUP_UID.lbank).test(uid);
-    if (ok && state.step === 2) trackFunnel('datos');
+    if (ok && state.step === 2) track('datos');
     uidHint.classList.toggle('is-ok', ok);
     uidHint.textContent = ok
       ? '✓ Formato correcto'
@@ -7237,8 +7254,9 @@ function initSignup() {
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   accForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    track('intento');
     const uid = validateUid(true);
-    if (!uid) return uidInput.focus();
+    if (!uid) return track('error', 'invalid_uid'), uidInput.focus();
     state.uid = uid;
     const email = accForm.elements.email.value.trim().toLowerCase();
     accForm.elements.email.value = email;

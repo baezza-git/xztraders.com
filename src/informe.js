@@ -25,15 +25,71 @@ const STAGES = [
   ['inactivo', 'Inactivo (30+ días sin operar)'],
   [null, 'Aún sin revisar'],
 ];
+// Registro guiado (/empezar/), en orden. main: el camino principal (el %
+// que sigue se mide contra el paso principal anterior); los demás son
+// desvíos del paso «Eligieron exchange».
 const FUNNEL = [
-  ['bienvenida', 'Abrieron «Entrar gratis»'],
-  ['exchange', 'Empezaron (elegir exchange)'],
-  ['enlace', 'Abrieron el enlace del exchange'],
-  ['ya-tengo', 'Ya tenían cuenta (sin abrir el enlace)'],
-  ['uid', 'Llegaron al UID'],
-  ['datos', 'Pusieron un UID válido'],
-  ['enviado', 'Crearon su cuenta (email enviado)'],
+  ['bienvenida', 'Abrieron «Entrar gratis»', true],
+  ['exchange', 'Pasaron a elegir exchange', true],
+  ['elige', 'Eligieron exchange', true],
+  ['enlace', '↳ Abrieron el enlace del exchange', false],
+  ['ya-tengo', '↳ Siguieron sin abrir el enlace', false],
+  ['uid', 'Llegaron al formulario', true],
+  ['datos', 'Pusieron un UID válido', true],
+  ['intento', 'Pulsaron «Entrar gratis»', true],
+  ['enviado', 'Crearon su cuenta', true],
+  ['confirmado', 'Confirmaron el email', true],
 ];
+// Por qué no pudieron crear la cuenta (src/handler.js FUNNEL_ERRORS).
+const FUNNEL_ERROR_NAME = {
+  email_invalid: 'Email mal escrito',
+  password_short: 'Contraseña de menos de 8 caracteres',
+  password_long: 'Contraseña demasiado larga',
+  invalid_uid: 'UID con formato incorrecto',
+  email_taken: 'El email ya tenía cuenta',
+  uid_taken: 'El UID ya era de otra cuenta',
+  rate_limited: 'Demasiados intentos',
+  too_many_uids: 'Demasiados UID desde el mismo sitio',
+  bingx_pending: 'BingX aún no disponible',
+  unavailable: 'El servidor no respondió',
+  otro: 'Otro error',
+};
+
+// Junta el embudo de un día (y la semana): por paso, total y por exchange;
+// el % que sigue; dónde se queda más gente; errores y los que vuelven.
+export function funnelReport(s = {}, week = []) {
+  const wk = (key) => week.reduce((a, d) => a + (d[key] || 0), 0);
+  let prev = null; // paso principal anterior
+  let side = null; // «Eligieron exchange», la base de los desvíos
+  const rows = FUNNEL.map(([key, name, main]) => {
+    const total = s[`embudo:${key}`] || 0;
+    const row = { key, name, main, total, lbank: s[`embudo:${key}:lbank`] || 0, bingx: s[`embudo:${key}:bingx`] || 0, semana: wk(`embudo:${key}`) };
+    const base = main ? prev : side;
+    row.sigue = base && base.total ? Math.round((total / base.total) * 100) : null;
+    if (key === 'elige') side = row;
+    if (main) prev = row;
+    return row;
+  });
+  // Dónde se queda más gente: el salto del camino principal que más pierde.
+  let stuck = null;
+  const mains = rows.filter((r) => r.main);
+  for (let i = 1; i < mains.length; i++) {
+    const lost = mains[i - 1].total - mains[i].total;
+    if (lost > 0 && (!stuck || lost > stuck.lost)) stuck = { from: mains[i - 1].name, to: mains[i].name, lost, of: mains[i - 1].total };
+  }
+  const errors = Object.keys(FUNNEL_ERROR_NAME)
+    .map((k) => [FUNNEL_ERROR_NAME[k], s[`embudo:error:${k}`] || 0])
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const elige = rows.find((r) => r.key === 'elige');
+  return {
+    rows,
+    stuck,
+    errors,
+    exchanges: [['LBANK', elige.lbank], ['BingX', elige.bingx]],
+    vuelven: { total: s['embudo:vuelve'] || 0, lbank: s['embudo:vuelve:lbank'] || 0, bingx: s['embudo:vuelve:bingx'] || 0 },
+  };
+}
 const STAGE_NAME = Object.fromEntries(STAGES.map(([k, v]) => [k ?? 'null', v]));
 const EMAIL_NAME = {
   'uid-1': 'UID · 1 (falta un paso)',
@@ -170,6 +226,7 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
     job: { revisadas: s['correos:revisadas'] || 0, pasadas: s['correos:pasadas'] || 0 },
     // Registro guiado (/empezar/): cuántos llegaron a cada paso ayer.
     funnel: FUNNEL.map(([k, name]) => [name, s[`embudo:${k}`] || 0]),
+    embudo: funnelReport(s, week),
     counts: { registros: s.registros || 0, verificaciones: s.verificaciones || 0, entradas: s['entradas:cuenta'] || 0 },
   };
 }
@@ -181,6 +238,46 @@ const fmt = (n) => new Intl.NumberFormat('es-ES').format(n || 0);
 const dateEs = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const ex = (a) => EXCHANGES[a.exchange] || a.exchange;
 const MAX_ROWS = 40;
+
+// El embudo del registro guiado en el email: qué exchange eligen, cada paso
+// (total, por exchange y el % que sigue), dónde se queda más gente, por qué
+// no pudieron crear la cuenta y cuántos volvieron para seguir.
+const pct = (n) => (n == null ? '—' : `${n} %`);
+export function funnelText(e) {
+  if (!e.stuck) return 'Nadie se quedó a medias.';
+  return `Donde más gente se queda: entre «${e.stuck.from.replace(/^↳ /, '')}» y «${e.stuck.to.replace(/^↳ /, '')}» (${e.stuck.lost} de ${e.stuck.of} no siguieron).`;
+}
+// La tabla de pasos: el nombre puede ocupar dos líneas (sin cortar palabras)
+// y los números no se parten («100 %»), para que quepa en el móvil.
+function funnelTable(e) {
+  const noEx = ['bienvenida', 'exchange'];
+  const head = ['Paso', 'Ayer', 'LBANK', 'BingX', 'Sigue'];
+  const th = (h, i) => `<td style="padding:6px 0 6px ${i ? '8px' : '0'};border-bottom:1px solid #2a2a34;color:#8c8c98;font-weight:600;white-space:nowrap;${i ? 'text-align:right;' : ''}">${esc(h)}</td>`;
+  const td = (c, i) => `<td style="padding:7px 0 7px ${i ? '8px' : '0'};border-bottom:1px solid #1c1c24;color:${i ? '#b4b4c0' : '#e4e4ec'};${i ? 'text-align:right;white-space:nowrap;' : ''}">${esc(c)}</td>`;
+  const rows = e.rows.map((x) => [x.name, fmt(x.total), noEx.includes(x.key) ? '—' : fmt(x.lbank), noEx.includes(x.key) ? '—' : fmt(x.bingx), pct(x.sigue)]);
+  return `<tr><td style="padding:0 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.4">
+<tr>${head.map(th).join('')}</tr>
+${rows.map((r) => `<tr>${r.map(td).join('')}</tr>`).join('\n')}</table></td></tr>`;
+}
+function funnelHtml(e, { kpis, table }) {
+  const by = (key) => e.rows.find((x) => x.key === key);
+  const [lbank, bingx] = e.exchanges;
+  const chose = lbank[1] + bingx[1];
+  const share = (n) => (chose ? `${Math.round((n / chose) * 100)} % de los que eligieron` : 'nadie eligió todavía');
+  const note = (t, color = '#686874') => `<tr><td style="padding:8px 28px 0;font-size:12.5px;line-height:1.55;color:${color}">${esc(t)}</td></tr>`;
+  return [
+    kpis([
+      ['Eligieron LBANK', fmt(lbank[1]), share(lbank[1])],
+      ['Eligieron BingX', fmt(bingx[1]), share(bingx[1])],
+      ['Crearon cuenta', fmt(by('enviado').total), `${fmt(by('enviado').semana)} en 7 días`],
+    ]),
+    funnelTable(e),
+    e.stuck ? note(funnelText(e), '#f3c98b') : '',
+    e.errors.length ? `<tr><td style="padding:16px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Por qué no pudieron crear la cuenta</td></tr>${table(['Error', 'Veces'], e.errors.map(([n, k]) => [n, fmt(k)]))}` : '',
+    note(`Volvieron para seguir donde lo dejaron: ${fmt(e.vuelven.total)} (LBANK ${fmt(e.vuelven.lbank)} · BingX ${fmt(e.vuelven.bingx)}).`),
+    note('Cada paso cuenta una vez por visita. «Sigue»: el % que pasó del paso anterior (los ↳, del de elegir exchange). «Confirmaron el email» incluye también las altas desde /acceso/. Los últimos 7 días, en la administración.'),
+  ].join('\n');
+}
 
 export function reportEmail(r, { site = 'https://xztraders.com' } = {}) {
   const font = "font-family:'Geist','Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -254,8 +351,7 @@ ${table(
   [['Confirmar email', fmt(r.emails.verificacion)], ['Cambiar contraseña', fmt(r.emails.reset)], ...r.emails.auto.map(([k, n]) => [EMAIL_NAME[k] || k, fmt(n)])],
 )}
 ${h2('Registro guiado ayer (/empezar/)')}
-${table(['Paso', 'Personas'], r.funnel.map(([name, n]) => [name, fmt(n)]))}
-<tr><td style="padding:8px 28px 0;font-size:12px;color:#686874">Cada paso cuenta una vez por visita. Lo normal es que baje en cada paso: donde más baje es lo que hay que mejorar.</td></tr>
+${funnelHtml(r.embudo, { kpis, table })}
 ${h2('Visitas ayer')}
 ${kpis([
   ['Visitas', fmt(r.visits.entradas), 'llegadas desde fuera'],
@@ -273,10 +369,12 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     `Han depositado: ${r.deposited} (+${r.newDeposits.length}) · han operado: ${r.traded} (+${r.firstTrades.length}) · inactivos: ${r.byStage.inactivo}`,
     `Fases: ${STAGES.map(([k, n]) => `${n}: ${r.byStage[k ?? 'null']}`).join(' · ')}`,
     `Emails: ${r.emails.total} (verificación ${r.emails.verificacion}, contraseña ${r.emails.reset}, automáticos ${r.emails.auto.map(([k, n]) => `${k}: ${n}`).join(', ') || '0'}) · bajas: ${r.bajas}`,
-    `Registro guiado: ${r.funnel.map(([name, n]) => `${name}: ${n}`).join(' · ')}`,
+    `Registro guiado: eligieron LBANK ${r.embudo.exchanges[0][1]} · BingX ${r.embudo.exchanges[1][1]} · ${r.embudo.rows.map((x) => `${x.name.replace(/^↳ /, '')}: ${x.total}`).join(' · ')}`,
+    funnelText(r.embudo),
+    r.embudo.errors.length ? `Errores al crear la cuenta: ${r.embudo.errors.map(([n, k]) => `${n} (${k})`).join(', ')}` : null,
     `Cashback: ${r.cashback.pendientes} pendientes (${r.cashback.ayer} nuevas ayer) · ${r.cashback.aprobados} aprobados · ${r.cashback.rechazados} rechazados`,
     `Visitas: ${r.visits.entradas} · páginas vistas: ${r.visits.paginas} (web ${r.visits.publicas}, socios ${r.visits.socios})`,
-  ];
+  ].filter((l) => l != null);
   const tag = [
     r.registered.length && `${r.registered.length} registro${r.registered.length === 1 ? '' : 's'}`,
     r.newDeposits.length && `${r.newDeposits.length} depósito${r.newDeposits.length === 1 ? '' : 's'}`,
@@ -396,6 +494,8 @@ export async function liveStats({ accounts, stats, now = Date.now(), when = 'hoy
     },
     visitas: { paginas: r.visits.paginas, entradas: r.visits.entradas, publicas: r.visits.publicas, socios: r.visits.socios, top: r.visits.top },
     embudo: r.funnel,
+    // Más detalle del registro guiado: por exchange, % que sigue, errores y los últimos 7 días.
+    embudoDetalle: { pasos: r.embudo.rows, atasco: funnelText(r.embudo), errores: r.embudo.errors, exchanges: r.embudo.exchanges, vuelven: r.embudo.vuelven },
     emails: { total: r.emails.total, verificacion: r.emails.verificacion, reset: r.emails.reset, auto: r.emails.auto.map(([k, n]) => [EMAIL_NAME[k] || k, n]) },
     cashback: { total: r.cashback.total, pendientes: r.cashback.pendientes, aprobados: r.cashback.aprobados, rechazados: r.cashback.rechazados },
     registrados: r.registered.map((a) => ({ ...person(a), confirmado: Boolean(a.verified), uidEstado: UID_STATE[a.uidState] || a.uidState })),

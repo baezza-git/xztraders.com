@@ -24,6 +24,7 @@ function loadPlaywright() {
 }
 export const { chromium, devices } = loadPlaywright();
 
+const REAL_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 export const MOBILE = { ...devices['iPhone 13'], deviceScaleFactor: 1 };
 export const DESKTOP = { viewport: { width: 1280, height: 900 } };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.txt': 'text/plain' };
@@ -56,7 +57,10 @@ export async function start() {
      (sesión en localStorage), routes ([[regex, handler]] que ganan a la API
      local), webdriver (false para que la web mande visitas y errores). */
   async function newPage({ device = MOBILE, token = null, routes = [], webdriver = true, bypassCSP = false } = {}) {
-    const ctx = await browser.newContext({ ...device, bypassCSP });
+    // Simulando a una persona (webdriver: false): sin «HeadlessChrome» en el
+    // navegador, que el servidor trata como robot y no cuenta.
+    const userAgent = !webdriver && !device.userAgent ? REAL_CHROME : device.userAgent;
+    const ctx = await browser.newContext({ ...device, ...(userAgent ? { userAgent } : {}), bypassCSP });
     const page = await ctx.newPage();
     const errors = [];
     const failed = [];

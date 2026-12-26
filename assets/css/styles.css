@@ -17096,6 +17096,25 @@ body[data-page="panel"] .page-head + section {
   }
 }
 
+/* Registro guiado al detalle: el nombre del paso puede ocupar dos líneas
+   para que la tabla quepa en el móvil. */
+.adm-st__funnel td:first-child {
+  min-width: 9.5em;
+  white-space: normal;
+}
+
+@media (max-width: 560px) {
+  .adm-st__funnel td:first-child {
+    min-width: 7.5em;
+  }
+
+  .adm-st__funnel th,
+  .adm-st__funnel td {
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+}
+
 .adm-st--ex:empty {
   display: none;
 }
