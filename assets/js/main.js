@@ -37,6 +37,7 @@ const API = {
   me: `${API_BASE}/api/me`,
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
+  velas: `${API_BASE}/api/mercado/velas`,
   intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
   noticias: `${API_BASE}/api/mercado/noticias`,
@@ -5874,13 +5875,37 @@ class VpPrimitive {
   }
 }
 
+// Velas de un gráfico (Volume Profile, Fibonacci, EMA 200): primero de
+// nuestro servidor (/api/mercado/velas, que las pide a OKX: no depende de
+// desde dónde se conecte el socio); si falla, directamente de OKX. Si las dos
+// fallan, se avisa al servidor (registro «web_error») y se lanza el error.
 async function vpFetch(coin, tf, tfs = VP_TFS, morePages = 3) {
+  try {
+    return await vpFetchApi(coin, tf, morePages);
+  } catch {
+    try {
+      return await vpFetchOkx(coin, tf, tfs, morePages);
+    } catch (err) {
+      chartFailReport(coin, tf, err);
+      throw err;
+    }
+  }
+}
+
+async function vpFetchApi(coin, tf, morePages) {
+  const res = await fetch(`${API.velas}?moneda=${encodeURIComponent(coin)}&tf=${encodeURIComponent(tf)}&paginas=${morePages}`, { headers: { Authorization: `Bearer ${session.get()}` } });
+  const body = await res.json();
+  if (!body.ok || body.moneda !== coin || !Array.isArray(body.velas) || !body.velas.length) throw new Error(body.code || 'velas');
+  return body.velas.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }));
+}
+
+async function vpFetchOkx(coin, tf, tfs, morePages) {
   const inst = `${coin}-USDT-SWAP`;
   const bar = tfs[tf].bar;
   const get = async (path) => {
     const res = await fetch(`${VP_OKX}/${path}`);
     const body = await res.json();
-    if (body.code !== '0' || !Array.isArray(body.data)) throw new Error('okx');
+    if (body.code !== '0' || !Array.isArray(body.data)) throw new Error(`okx ${body.code || res.status}`);
     return body.data;
   };
   let rows = await get(`candles?instId=${inst}&bar=${bar}&limit=300`);
@@ -5895,7 +5920,38 @@ async function vpFetch(coin, tf, tfs = VP_TFS, morePages = 3) {
     const b = { t: Number(r[0]) / 1000, o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), v: Number(r[7]) };
     if ([b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) && b.v >= 0) map.set(b.t, b);
   }
+  if (!map.size) throw new Error('okx vacío');
   return [...map.values()].sort((a, b) => a.t - b.t);
+}
+
+// Velas que no cargan: al servidor (una vez por moneda y temporalidad), para
+// verlo en los registros y en la revisión diaria. Sin datos del socio.
+const chartFails = new Set();
+function chartFailReport(coin, tf, err) {
+  const key = `${coin}:${tf}`;
+  if (chartFails.has(key) || chartFails.size >= 5 || navigator.webdriver || !navigator.sendBeacon) return;
+  chartFails.add(key);
+  try {
+    navigator.sendBeacon(API.error, JSON.stringify({ p: location.pathname, m: `Velas sin cargar: ${coin} ${tf} (${String(err?.message || err).slice(0, 60)})`, s: '', l: null, t: 'error' }));
+  } catch {}
+}
+
+// Al cambiar de moneda o temporalidad: el gráfico vacío y «Cargando velas…»
+// (nada de la moneda anterior a la vista). Si no cargan: el gráfico vacío y
+// el aviso con la moneda.
+function chartLoading(msg, series, prim) {
+  msg.textContent = 'Cargando velas…';
+  msg.hidden = false;
+  for (const x of series) x?.setData([]);
+  prim?.set(null);
+}
+function chartFailed(msg, series, prim, coin, blanks = []) {
+  for (const x of series) x?.setData([]);
+  prim?.set(null);
+  // Nada de cifras de la moneda anterior.
+  for (const sel of blanks) document.querySelectorAll(sel).forEach((el) => (el.textContent = '—'));
+  msg.textContent = `No hemos podido cargar las velas de ${coin}. Lo volvemos a intentar solo en 30 segundos.`;
+  msg.hidden = false;
 }
 
 // Índice de la vela del ancla según el botón (o el de antes, si se pulsó una vela).
@@ -5955,7 +6011,7 @@ async function vpLoad({ fresh = false } = {}) {
   const msg = document.querySelector('[data-vp-msg]');
   const status = document.querySelector('[data-vp-status]');
   const dot = document.querySelector('[data-vp-dot]');
-  if (fresh) msg.hidden = false;
+  if (fresh) chartLoading(msg, [vp.candles], vp.prim);
   try {
     const bars = await vpFetch(vp.coin, vp.tf);
     if (seq !== vp.seq) return;
@@ -5970,7 +6026,7 @@ async function vpLoad({ fresh = false } = {}) {
     dot.dataset.state = 'on';
   } catch {
     if (seq !== vp.seq) return;
-    if (!vp.bars.length) msg.textContent = 'No hemos podido cargar las velas. Inténtalo en unos minutos.';
+    if (!vp.bars.length) chartFailed(msg, [vp.candles], vp.prim, vp.coin, ['[data-vp-poc]', '[data-vp-vah]', '[data-vp-val]', '[data-vp-vol]', '[data-vp-price]', '[data-vp-read]']);
     status.textContent = 'Sin conexión, reintentando…';
     dot.dataset.state = 'wait';
   }
@@ -6234,7 +6290,7 @@ async function fibLoad({ fresh = false } = {}) {
   const msg = document.querySelector('[data-fib-msg]');
   const status = document.querySelector('[data-fib-status]');
   const dot = document.querySelector('[data-fib-dot]');
-  if (fresh) msg.hidden = false;
+  if (fresh) chartLoading(msg, [fib.candles], fib.prim);
   try {
     const bars = await vpFetch(fib.coin, fib.tf, FIB_TFS);
     if (seq !== fib.seq) return;
@@ -6249,7 +6305,7 @@ async function fibLoad({ fresh = false } = {}) {
     dot.dataset.state = 'on';
   } catch {
     if (seq !== fib.seq) return;
-    if (!fib.bars.length) msg.textContent = 'No hemos podido cargar las velas. Inténtalo en unos minutos.';
+    if (!fib.bars.length) chartFailed(msg, [fib.candles], fib.prim, fib.coin, ['[data-fib-read]']);
     status.textContent = 'Sin conexión, reintentando…';
     dot.dataset.state = 'wait';
   }
@@ -6383,7 +6439,7 @@ async function emaLoad({ fresh = false } = {}) {
   const msg = document.querySelector('[data-ema-msg]');
   const status = document.querySelector('[data-ema-status]');
   const dot = document.querySelector('[data-ema-dot]');
-  if (fresh) msg.hidden = false;
+  if (fresh) chartLoading(msg, [ema200.candles, ema200.line]);
   try {
     // Al refrescar, solo las últimas 300 velas (se unen con las que ya hay).
     const fetched = await vpFetch(ema200.coin, ema200.tf, FIB_TFS, fresh || !ema200.bars.length ? 9 : 0);
@@ -6401,7 +6457,7 @@ async function emaLoad({ fresh = false } = {}) {
     dot.dataset.state = 'on';
   } catch {
     if (seq !== ema200.seq) return;
-    if (!ema200.bars.length) msg.textContent = 'No hemos podido cargar las velas. Inténtalo en unos minutos.';
+    if (!ema200.bars.length) chartFailed(msg, [ema200.candles, ema200.line], null, ema200.coin, ['[data-ema-price]', '[data-ema-value]', '[data-ema-dist]', '[data-ema-slope]', '[data-ema-trend]', '[data-ema-cross]']);
     status.textContent = 'Sin conexión, reintentando…';
     dot.dataset.state = 'wait';
   }

@@ -34,6 +34,8 @@ import { academiaForMembers } from './academia.js';
 import { BingXError, bingxConfig, checkBingxMember, hasBingx, parseBingxUid } from './bingx.js';
 import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scalping.js';
 import { INTRADIA_COINS, INTRADIA_TFS, fetchIntradiaCandles, intradiaView } from './intradia.js';
+import { COINS } from './monedas.js';
+import { VELAS_MAX_PAGES, VELAS_TFS, okxBars } from './velas.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
 import { fetchTopTraders } from './ballenas.js';
@@ -68,6 +70,7 @@ export function resetState() {
   heatmapCache.clear();
   scalpingCache.clear();
   intradiaCache.clear();
+  velasCache.clear();
   newsCache.clear();
   clearTranslations();
   cycleCache = null;
@@ -756,6 +759,40 @@ async function scalping(request, env, { now, fetchImpl }) {
   return json({ ok: true, scalping: scalpingCache.get(key).view }, 200);
 }
 
+// GET /api/mercado/velas?moneda=ETH&tf=15m&paginas=3 (src/velas.js): las
+// velas de los gráficos de la web, con sesión y depósito. En memoria unos
+// segundos (VELAS_TFS), las mismas para todos. Si OKX falla y no hay nada
+// guardado, 503: la web las pide entonces directamente a OKX.
+const velasCache = new Map(); // `${coin}:${tf}:${pages}` → { velas, at }
+const VELAS_CACHE_MAX = 300;
+
+async function velas(request, env, { now, fetchImpl }) {
+  const session = memberSession(request, env, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  const url = new URL(request.url);
+  const coin = String(url.searchParams.get('moneda') || 'BTC').toUpperCase();
+  const tf = String(url.searchParams.get('tf') || '15m');
+  const pages = Number(url.searchParams.get('paginas') ?? 3);
+  if (!COINS.includes(coin) || !Object.hasOwn(VELAS_TFS, tf) || !Number.isInteger(pages) || pages < 0 || pages > VELAS_MAX_PAGES) return json({ ok: false, code: 'bad_request' }, 400);
+  const key = `${coin}:${tf}:${pages}`;
+  const cached = velasCache.get(key);
+  if (!cached || now - cached.at > VELAS_TFS[tf].ttl) {
+    try {
+      const list = await okxBars(coin, tf, pages, fetchImpl);
+      if (!list.length) throw new Error('OKX velas: vacío');
+      velasCache.delete(key);
+      velasCache.set(key, { velas: list, at: now });
+      // Como mucho VELAS_CACHE_MAX combinaciones: fuera la más antigua.
+      if (velasCache.size > VELAS_CACHE_MAX) velasCache.delete(velasCache.keys().next().value);
+    } catch (err) {
+      log('aviso', 'mercado_fallo', { fuente: 'velas', moneda: coin, tf, error: err.message });
+      if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  return json({ ok: true, moneda: coin, tf, velas: velasCache.get(key).velas }, 200);
+}
+
 // Indicador XZ Intradía 1H (src/intradia.js): igual que el Scalping, con
 // sesión y depósito, y las velas en memoria un minuto.
 const INTRADIA_CACHE_MS = 60_000;
@@ -1134,7 +1171,7 @@ function me(request, env, { now }) {
 
 // Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
 // las mismas en config.path (lo comprueba test/funciones.test.js).
-export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
 
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
@@ -1195,6 +1232,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/velas') response = await velas(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });

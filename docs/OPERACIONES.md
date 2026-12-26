@@ -111,7 +111,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `api` | api | info / aviso / error | **Cada petición**: `ruta`, `metodo`, `estado` y `ms` (sin IP ni datos). 5xx = error; 403 y 429 = aviso |
 | `api_error` | api | error | Respuesta 5xx (`ruta`, `estado`) |
 | `email_enviado`, `email_fallo` | api, correos-job, informe-job, vigilancia | info / error | **Cada email**: `tipo`, `asunto`, `ms` y, si falla, `error`. Nunca el destinatario. Los fallos suman `emails:fallo` |
-| `web_error` | api (`POST /api/error`) | aviso | Error de JavaScript en el navegador de un socio: `pagina`, `mensaje`, `fuente`, `linea`, `tipo` (error o promesa). Como mucho 5 por página |
+| `web_error` | api (`POST /api/error`) | aviso | Error de JavaScript en el navegador de un socio: `pagina`, `mensaje`, `fuente`, `linea`, `tipo` (error o promesa). Como mucho 5 por página. «Velas sin cargar: ETH 15m (…)»: un gráfico no pudo cargar las velas ni de nuestro servidor ni de OKX |
 | `salud_ok`, `salud_alerta` | vigilancia-cron | info / error | Resultado de cada hora: `problemas`, `nuevos`, `arreglados` y los tiempos de la web y la API |
 | `salud_aviso_fallo` | vigilancia-cron | error | No se pudo mandar el email de aviso (se reintenta en 1 h; la vigilancia de GitHub avisa aparte) |
 | `salud_mal` | api (`/api/salud`) | aviso | La salud dio algo mal (`servicios`) |
@@ -119,7 +119,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `limite_bloqueado` | api | aviso | Alguien superó un límite (`ip`, `uid` o `uids`) |
 | `lbank_fallo`, `bingx_fallo`, `lbank_cupo_agotado` | api | error / aviso | El exchange no respondió o dio error (`error`, `codigo`, `estado`) |
 | `cuentas_fallo` | api | error | Supabase o Resend fallaron al registrar, entrar, etc. |
-| `mercado_fallo` | api | aviso | Una fuente de mercado no respondió (`fuente`: mapa, scalping, noticias…) |
+| `mercado_fallo` | api | aviso | Una fuente de mercado no respondió (`fuente`: mapa, scalping, velas —con `moneda` y `tf`—, noticias…) |
 | `config_falta_secreto` | api | error | Falta una variable de entorno (`secreto`) |
 | `admin_login`, `admin_login_fallido` | api | info / aviso | Entradas a la administración |
 | `cashback_solicitado`, `cashback_revisado` | api | info | Solicitudes de cashback (`cuenta`, `estado`) |

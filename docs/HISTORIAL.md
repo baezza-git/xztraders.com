@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 26-12-2026 | Volume Profile, Fibonacci y EMA 200: las velas de todas las monedas las pide ahora nuestro servidor (`/api/mercado/velas`), no el navegador del socio a OKX (que en algunos sitios solo dejaba BTC). Si el servidor falla, la web va a OKX como antes. Si no cargan, aviso con la moneda, sin cifras de la anterior, y aviso al servidor («Velas sin cargar» en `web_error`) (v=20261226g) |
 | 26-12-2026 | Registro guiado al detalle: cada paso por exchange (LBANK/BingX), qué exchange eligen, si abren el enlace o no, los errores del formulario, los que vuelven y los que confirman el email. En el informe diario (con «dónde se queda más gente») y en la administración (con los 7 días) (v=20261226f) |
 | 26-12-2026 | Informe: el aviso «N socios llevan más de 2 días sin revisar» ya no cuenta a los que se apuntaron después de la revisión de las 17:07 (contaban desde el primer día) |
 | 26-12-2026 | Regla «todo con pruebas» (CLAUDE.md y `docs/PRUEBAS.md`). Pruebas nuevas: funciones de Netlify, fallos de LBANK/BingX, la web y las reglas de contenido (`test/web.test.js`) y 68 en el navegador (`test-web/`, `npm run test:web`, también en GitHub Actions). Arreglo: los correos automáticos se cortan tras 5 fallos **seguidos** del exchange (antes, 5 en total) (v=20261226d) |

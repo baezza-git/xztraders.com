@@ -94,6 +94,7 @@ Las tareas en segundo plano solo se ejecutan con una clave HMAC derivada de `SES
 | `/api/perfil` | GET, POST | Alias, foto y contraseña (`src/perfil.js`) |
 | `/api/logros`, `/api/academia` | GET | Logros (sin uso en el menú) y vídeos |
 | `/api/mercado/{mapa,scalping,intradia,noticias,ciclo,ballenas}` | GET | Datos de mercado (con caché) |
+| `/api/mercado/velas?moneda=ETH&tf=15m&paginas=3` | GET | Velas de OKX para Volume Profile, Fibonacci y EMA 200 (`src/velas.js`). Con sesión y depósito; unos segundos en caché. Si falla (503), la web las pide directamente a OKX |
 | `/api/visita` | POST | Visitas y pasos del registro (contadores) |
 | `/api/error` | POST | Errores de JavaScript de la web → `web_error` |
 | `/api/salud` | GET | Salud: `{ok, servicios:{api,config,base_datos,correo}, ts}`; 503 si algo falla |
