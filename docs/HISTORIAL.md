@@ -21,7 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
-| 26-12-2026 | Cashback (`/socios/cashback/`): aviso arriba, «Solo se devuelve cuando operas en futuros en LBANK» (v=20261226k) |
+| 26-12-2026 | Cashback (`/socios/cashback/`): línea discreta bajo el subtítulo, «Solo se devuelve cuando operas en futuros en LBANK» (v=20261226k) |
 | 26-12-2026 | «Consultar UID»: columna «Le devolvió LBANK», lo que LBANK le ingresó al socio cada día de tu comisión, en verde si llega al 10 % y en rojo con lo que falta. Sin pedir capturas al socio (v=20261226j) |
 | 26-12-2026 | Administración, «Consultar UID»: las tablas de futuros día a día y de depósitos caben enteras en el móvil (antes se cortaba la fecha). El campo UID ya no lleva el UID de un socio de ejemplo (v=20261226i) |
 | 26-12-2026 | Cashback: la hora del pago pasa de «4:00» a la real de LBANK, las 10:02 de China: «3:02» en invierno y «4:02» en verano, en toda la web (portada, cashback, inicio) y en el cálculo de «pagado / pendiente» (v=20261226h) |

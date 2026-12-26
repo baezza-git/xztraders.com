@@ -13849,20 +13849,14 @@ body[data-page="panel"] .page-head + section {
   color: var(--violet-hi);
 }
 
-/* Cashback (/socios/cashback/): el aviso de que solo cuentan los futuros de LBANK. */
+/* Cashback (/socios/cashback/): aviso discreto, una línea pequeña bajo el
+   subtítulo, de que solo cuentan los futuros de LBANK. */
 .cb-futures {
-  max-width: 640px;
-  margin-top: 22px;
-  padding: 16px 18px;
+  margin-top: 10px;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1.5;
 }
-.cb-futures strong {
-  font-size: 15px;
-}
-.cb-futures p {
-  margin-top: 4px;
-  font-size: 14px;
-}
-
 /* Acceso (/acceso/): tarjeta compacta. Etiqueta y enlace en la misma fila,
    el ojo para ver la contraseña y avisos ligeros junto al botón. */
 .access-page .access-card {

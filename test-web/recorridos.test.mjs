@@ -189,6 +189,16 @@ describe('cashback (/socios/cashback/)', () => {
       const notice = page.locator('[data-cb-futures]');
       await notice.waitFor({ state: 'visible', timeout: 8000 });
       assert.match(await notice.innerText(), /Solo se devuelve cuando operas en futuros en LBANK\./);
+      // Discreto: letra pequeña y gris, sin recuadro ni icono, y más pequeña que el subtítulo.
+      const look = await notice.evaluate((el) => {
+        const c = getComputedStyle(el), lead = getComputedStyle(document.querySelector('.dash-hero .lead'));
+        return { size: parseFloat(c.fontSize), lead: parseFloat(lead.fontSize), border: c.borderTopWidth, bg: c.backgroundColor, svg: el.querySelectorAll('svg').length, color: c.color, text: getComputedStyle(document.body).color };
+      });
+      assert.ok(look.size <= 13 && look.size < look.lead, `letra pequeña: ${look.size}px`);
+      assert.equal(look.border, '0px');
+      assert.equal(look.bg, 'rgba(0, 0, 0, 0)');
+      assert.equal(look.svg, 0);
+      assert.notEqual(look.color, look.text, 'en gris, no del color del texto normal');
       // Justo debajo del título, antes de «Hoy, en directo».
       const [n, today] = await Promise.all([notice.boundingBox(), page.locator('.cb-today').boundingBox()]);
       assert.ok(n.y < today.y);
