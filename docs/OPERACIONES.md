@@ -70,7 +70,7 @@ No cuenta la cuenta master. Las fases salen de la última revisión con el excha
 | La API devolvió N errores del servidor | Respuestas 5xx (la lista dice en qué ruta) | Registros de la función `api`, evento `api_error` y el mensaje anterior |
 | Errores inesperados en la API | Un fallo de código | Evento `api_inesperado`: trae el mensaje. Hay que arreglarlo |
 | Cerca del límite gratis de Resend | 80 o más emails en un día (el plan gratis permite 100 al día y 3.000 al mes) | Subir de plan en Resend |
-| N socios llevan más de 2 días sin revisar | Alguna cuenta se queda siempre fuera | Ver `correos_sin_comprobar` con ese id de cuenta |
+| N socios llevan más de 2 días sin revisar | Alguna cuenta se queda siempre fuera (los recién llegados no cuentan: se miran desde que se registraron) | Ver `correos_sin_comprobar` con ese id de cuenta |
 | N emails de la web no se pudieron enviar | Resend falló al mandar un email de verificación, contraseña… | Evento `email_fallo` (trae el asunto y el error). Panel de Resend → Logs |
 | La web tuvo N errores de JavaScript | Fallos en el navegador de los socios | Evento `web_error` (página, mensaje, archivo y línea). Si se repite el mismo, hay que arreglarlo |
 | La vigilancia vio algo caído | Alguna comprobación de cada hora falló | Evento `salud_alerta` (lista `problemas`). Ya te llegó un email en su momento |

@@ -130,7 +130,11 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
   if (s['errores:api']) alerts.push(`La API devolvió ${s['errores:api']} error(es) del servidor: ${pick(s, 'errores:api:').map(([k, n]) => `${k} (${n})`).join(', ') || 'ver registros'}.`);
   if (s['errores:inesperado']) alerts.push(`${s['errores:inesperado']} error(es) inesperado(s) en la API: mira los registros (evento api_inesperado).`);
   if (emailsTotal >= RESEND_DAILY_LIMIT * 0.8) alerts.push(`Se enviaron ${emailsTotal} emails: cerca del límite gratis de Resend (${RESEND_DAILY_LIMIT} al día).`);
-  const unchecked = members.filter((a) => !a.mail_checked_at || now - Date.parse(a.mail_checked_at) > 2 * DAY).length;
+  // Sin revisar hace más de 2 días. Los recién llegados cuentan desde que se
+  // registraron: quien se apunta después de la revisión de las 17:07 aún no
+  // ha tenido su primera revisión, y eso no es un fallo.
+  const lastCheck = (a) => Date.parse(a.mail_checked_at || a.verified_at || a.created_at);
+  const unchecked = members.filter((a) => !(now - lastCheck(a) <= 2 * DAY)).length;
   if (unchecked && s['correos:pasadas']) alerts.push(`${unchecked} socio(s) llevan más de 2 días sin revisar.`);
 
   const cb = cashbackSummary(cashback);

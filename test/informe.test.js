@@ -38,11 +38,45 @@ describe('informe diario', () => {
     assert.equal(r.inactive[0].days, 35);
     assert.equal(r.emails.total, 5);
     assert.equal(r.visits.semana.entradas, 20);
-    assert.equal(r.alerts.length, 2); // error de la API + 1 socio sin revisar
+    assert.equal(r.alerts.length, 1); // error de la API (el socio 1 es de ayer: aún no toca revisarlo)
     const email = reportEmail(r);
     assert.match(email.subject, /^⚠️ Informe XZ TRADERS · 23 dic · 2 registros · 1 depósito$/);
     assert.ok(email.html.includes('b@x.com') && !email.html.includes('yo@x.com'));
     assert.ok(!email.html.includes('pass_hash'));
+  });
+
+  it('«sin revisar»: solo quien lleva más de 2 días sin revisión, no los recién llegados', () => {
+    const H = 3_600_000;
+    const member = (id, extra) => ({ id, email: `${id}@x.com`, exchange: 'lbank', uid: `LBA${id}`, verified: true, ...extra });
+    const accounts = [
+      // Se apuntaron ayer por la noche, después de la revisión de las 17:07: aún no toca.
+      member('n1', { created_at: iso(NOW - 10 * H), verified_at: iso(NOW - 10 * H) }),
+      member('n2', { created_at: iso(NOW - 9 * H) }),
+      // Revisado ayer: bien.
+      member('ok', { created_at: iso(NOW - 20 * DAY), mail_checked_at: iso(NOW - 15 * H) }),
+      // Justo en el límite de 2 días: todavía bien.
+      member('borde', { created_at: iso(NOW - 20 * DAY), mail_checked_at: iso(NOW - 2 * DAY) }),
+      // Revisado hace 3 días: aviso.
+      member('viejo', { created_at: iso(NOW - 20 * DAY), mail_checked_at: iso(NOW - 3 * DAY) }),
+      // Se registró hace 3 días y nunca se revisó: aviso.
+      member('nunca', { created_at: iso(NOW - 3 * DAY) }),
+      // Registrado hace 5 días pero confirmó el email hace 1: cuenta desde que confirmó.
+      member('tarde', { created_at: iso(NOW - 5 * DAY), verified_at: iso(NOW - DAY) }),
+      // Sin fechas (no debería pasar): aviso, mejor que callarlo.
+      member('raro', {}),
+      // La master y las sin confirmar no cuentan.
+      member('yo', { master: true, created_at: iso(NOW - 30 * DAY) }),
+      { id: 'sc', email: 'sc@x.com', exchange: 'lbank', uid: 'LBAsc', verified: false, created_at: iso(NOW - 30 * DAY) },
+    ];
+    const r = buildReport({ accounts, stats: { 'correos:pasadas': 2 }, now: NOW });
+    assert.deepEqual(r.alerts, ['3 socio(s) llevan más de 2 días sin revisar.']);
+    // Si la revisión de correos no se ejecutó, el aviso es ese (no este).
+    const r2 = buildReport({ accounts, stats: {}, now: NOW });
+    assert.equal(r2.alerts.filter((a) => /sin revisar/.test(a)).length, 0);
+    assert.ok(r2.alerts.some((a) => /no se ejecutó/.test(a)));
+    // Solo recién llegados: ningún aviso.
+    const r3 = buildReport({ accounts: accounts.slice(0, 3), stats: { 'correos:pasadas': 2 }, now: NOW });
+    assert.deepEqual(r3.alerts, []);
   });
 
   it('UID de los registros: validado, con depósito, no referido o sin comprobar', async () => {
