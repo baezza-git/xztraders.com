@@ -699,12 +699,25 @@ const SIDE_GROUPS = [
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
   ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo']],
 ];
+// Hora del pago del cashback en España: LBANK paga a las 10:02 de China
+// (02:02 UTC, todo el año), que son las 3:02 en invierno y las 4:02 en
+// verano. Sin constantes de fuera: se usa también al cargar (PAGE_META).
+function cbPayClock(now = Date.now()) {
+  const t = Math.floor(now / 86_400_000) * 86_400_000 + 122 * 60_000; // hoy a las 02:02 UTC
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: 'numeric', minute: '2-digit' }).format(t);
+}
+// Los textos fijos con la hora del pago (<span data-cb-hora>3:02</span>).
+function fillPayClock(root = document) {
+  const clock = cbPayClock();
+  root.querySelectorAll('[data-cb-hora]').forEach((n) => (n.textContent = clock));
+}
+
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
   perfil: ['Mi perfil', 'Tu alias, tu foto y tu contraseña'],
   estrategia: ['Scalping Japonés', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
-  cashback: ['Cashback', 'El 10 % de la comisión de cada operación, pagado cada día a las 4:00'],
+  cashback: ['Cashback', `El 10 % de la comisión de cada operación, pagado cada día a las ${cbPayClock()}`],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   exchanges: ['Exchanges', 'LBANK y BingX, los exchanges partner de XZ TRADERS'],
   tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
@@ -2205,7 +2218,7 @@ function lbankOnlyBox(page) {
     el(
       'p',
       'lockbox__text',
-      'Lo paga LBANK cada día a las 4:00 a quien opera con el enlace de XZ TRADERS. Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia.'
+      `Lo paga LBANK cada día a las ${cbPayClock()} a quien opera con el enlace de XZ TRADERS. Con tu cuenta de BingX tienes la estrategia, todos los indicadores, las señales, las herramientas de mercado y la academia.`
     )
   );
   const actions = el('div', 'lockbox__actions');
@@ -3557,7 +3570,8 @@ const ordinal = (n) => `${n}.º`;
 const position = (v) => (v?.entry?.puesto ? ordinal(v.entry.puesto) : 'Sin puesto');
 
 /* Cashback diario (profile.cashback, src/cashback.js): lo que devuelve cada
-   operación de futuros en LBANK, pagado cada día a las 4:00 (hora de España). */
+   operación de futuros en LBANK, pagado cada día a las 10:02 de China (3:02
+   en España en invierno, 4:02 en verano: cbPayClock). */
 const CB_TZ = 'Europe/Madrid';
 const CB_RATE = 0.1;
 const CB_FEE = 0.0006; // comisión de taker de futuros de LBANK
@@ -3572,7 +3586,7 @@ const cbDay = (ts) => {
 };
 const madridDate = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: CB_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
 const madridClock = (ts) => new Intl.DateTimeFormat('es-ES', { timeZone: CB_TZ, hour: 'numeric', minute: '2-digit' }).format(ts);
-// Hora del pago: «hoy a las 4:00», «mañana a las 4:00», «el 21 dic a las 4:00».
+// Hora del pago: «hoy a las 3:02», «mañana a las 3:02», «el 21 dic a las 3:02».
 function cbWhen(ts, now = Date.now()) {
   const day = madridDate(ts);
   const at = `a las ${madridClock(ts)}`;
@@ -3583,12 +3597,10 @@ function cbWhen(ts, now = Date.now()) {
   return `el ${d} ${MONTHS_SHORT[m - 1]} ${at}`;
 }
 // El día de LBANK en curso: cuándo cierra (00:00 en UTC+8, las 17:00 o 18:00 en
-// España) y cuándo se paga (las 4:00 de España siguientes).
+// España) y cuándo se paga (10 h 2 min después: las 10:02 de China, 02:02 UTC).
 function cbOpenDay(now = Date.now()) {
   const closeAt = Math.floor((now + 8 * 3_600_000) / 86_400_000) * 86_400_000 + 86_400_000 - 8 * 3_600_000;
-  let payAt = closeAt + 3_600_000;
-  while (new Intl.DateTimeFormat('en-GB', { timeZone: CB_TZ, hour: '2-digit', hourCycle: 'h23' }).format(payAt) !== '04') payAt += 3_600_000;
-  return { closeAt, payAt };
+  return { closeAt, payAt: closeAt + 602 * 60_000 };
 }
 
 // Importe con «USDT» en pequeño (para que quepa en las tarjetas del móvil).
@@ -3673,7 +3685,7 @@ function renderCashbackPage(profile, state = cbCachedState()) {
   const table = document.querySelector('[data-cb-table]');
   const days = (cb.days || []).slice(0, 31);
   document.querySelector('[data-cb-empty]').hidden = days.length > 0;
-  if (state?.desde > now) setText('[data-cb-empty]', `Tu cashback empieza ${cbWhen(state.desde, now)}: lo que operes desde entonces lo cobras al día siguiente a las 4:00.`);
+  if (state?.desde > now) setText('[data-cb-empty]', `Tu cashback empieza ${cbWhen(state.desde, now)}: lo que operes desde entonces lo cobras al día siguiente a las ${cbPayClock()}.`);
   table.hidden = !days.length;
   const head = el('tr');
   for (const h of ['Día operado', 'Cashback', 'Pago', 'Volumen operado']) head.append(el('th', '', h));
@@ -4841,6 +4853,7 @@ initReveal();
 initVipCard();
 initMemberNav();
 const PAGE = document.body.dataset.page;
+fillPayClock();
 /* Calendario económico (/socios/calendario/): el widget de Investing.com en
    español, hora de Madrid, solo Estados Unidos e importancia alta (3 toros). Se crea desde
    aquí para que sin depósito no se cargue. En el móvil, menos columnas. */

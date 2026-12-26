@@ -135,6 +135,16 @@ describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
   it('el cashback es el 10 % de la COMISIÓN, nunca del volumen', () => {
     assert.deepEqual(offenders(/10\s*%\s*(del|de tu|de su|sobre el)\s+volumen|cashback[^.]{0,40}del volumen/i), []);
   });
+  it('la hora del pago del cashback es la de LBANK (10:02 de China), nunca «4:00» fija', () => {
+    // 4:00 era una hora inventada; ahora: <span data-cb-hora>3:02</span> o cbPayClock().
+    assert.deepEqual(offenders(/(?<![\d:])4:00(?!\d)/), []);
+    for (const f of ['index.html', 'socios/cashback/index.html']) {
+      const spans = read(f).match(/<span data-cb-hora>[^<]*<\/span>/g) || [];
+      assert.ok(spans.length >= 2, f);
+      for (const s of spans) assert.equal(s, '<span data-cb-hora>3:02</span>', f);
+    }
+    assert.match(MAIN, /fillPayClock\(\);/);
+  });
   it('el cashback no está «próximamente»', () => {
     assert.deepEqual(offenders(/pr[oó]ximamente/i), []);
   });

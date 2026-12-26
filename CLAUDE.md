@@ -66,7 +66,7 @@ Mapa de archivos y rutas: `docs/ARQUITECTURA.md`.
 - Las secciones aparecen con animación (`initReveal`/`xz-enter`): para capturas de página entera, baja por la página antes.
 - La web siempre llama a `https://xztraders-socios.netlify.app`. En las pruebas, redirige esas peticiones a la API local con `ctx.route`. En Playwright, la ruta registrada la última se aplica primero.
 - Los navegadores automáticos (`navigator.webdriver`) no cuentan visitas ni mandan errores de la web.
-- El día de LBANK empieza a las 00:00 de UTC+8 (17:00 o 16:00 en España). El cashback se paga a las 4:00 (hora de España) del día siguiente.
+- El día de LBANK empieza a las 00:00 de UTC+8 (17:00 o 16:00 en España). El cashback lo paga LBANK al día siguiente a las 10:02 de China: 3:02 en España en invierno, 4:02 en verano (la web lo pone sola con `cbPayClock` y `<span data-cb-hora>`).
 - Las páginas `socios/{logros,miedo,premios,ranking,reto-10k,torneos,ventajas}/` son **solo redirecciones** de funciones quitadas. No las revivas.
 - `main.js` arranca según `document.body.dataset.page` (`PAGE`), al final del archivo.
 - **GitHub Pages publica todo lo que no excluya `_config.yml`.** Si añades una carpeta o archivo interno en la raíz, añádelo a `exclude` (la prueba de seguridad lo comprueba para `src`, `docs`, `supabase`…).

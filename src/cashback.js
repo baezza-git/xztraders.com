@@ -2,7 +2,9 @@
    Cashback diario (solo socios de LBANK).
 
    LBANK devuelve al socio el CASHBACK.rate (10 %) de las comisiones de futuros
-   que paga, y lo ingresa solo, cada día, a las 4:00 (hora de España). Lo
+   que paga, y lo ingresa solo, cada día, a las 10:02 de China (UTC+8): las
+   3:02 de España en invierno y las 4:02 en verano (captura de un socio:
+   «Futures Commission Incoming» entre 03:01:57 y 03:02:14 en diciembre). Lo
    configura el dueño de la web en su panel de afiliado de LBANK (de su 80 % de
    comisión de afiliado, 10 puntos van al socio). Aquí solo se calcula, para
    enseñárselo al socio, y siempre A LA BAJA (aproximado): con la comisión de
@@ -11,9 +13,8 @@
    ver paidFeeRatio en src/member.js). La comisión cambia con el activo, el
    tipo de orden y el nivel VIP; por eso se usa la real de LBANK y no una fija.
 
-   Cada día de LBANK (00:00–24:00 en UTC+8) se paga a las 4:00 de España del
-   día siguiente: el primer «las 4:00» después de cerrarse (LBANK lo publica
-   hacia las 18:00 UTC). Si un día no trae `feeAmt`, se estima con la comisión
+   Cada día de LBANK (00:00–24:00 en UTC+8) se paga al día siguiente a las
+   10:02 de China (02:02 UTC, todo el año: China no cambia de hora). Si un día no trae `feeAmt`, se estima con la comisión
    más baja (la de maker, 0,02 % del volumen) y se marca como estimado.
    ========================================================================== */
 
@@ -23,7 +24,9 @@ export const CASHBACK = {
   rate: 0.1, // 10 % de la comisión
   feeRate: 0.0006, // comisión de taker de futuros de LBANK (calculadora)
   minFeeRate: 0.0002, // comisión de maker, la más baja: si falta el dato real de un día
-  payHour: 4, // hora del pago, en España
+  // Hora del pago: 10:02 de China del día siguiente = 02:02 UTC (3:02 en
+  // España en invierno, 4:02 en verano).
+  payUtc: { hour: 2, minute: 2 },
   timeZone: 'Europe/Madrid',
   // Primer día de LBANK (UTC+8) con cashback: el día que se activó en LBANK.
   // CAMBIAR por la fecha real de activación antes de publicar.
@@ -41,28 +44,19 @@ export function lbankDay(iso) {
   return Date.UTC(y, m - 1, d) - LBANK_OFFSET_MS;
 }
 
-const madridHour = new Intl.DateTimeFormat('en-GB', { timeZone: CASHBACK.timeZone, hour: '2-digit', hourCycle: 'h23' });
+const PAY_UTC_MS = (CASHBACK.payUtc.hour * 60 + CASHBACK.payUtc.minute) * 60_000;
 
-// El instante en que son las `hour`:00 en España el día y/m/d (UTC+1 o UTC+2).
-export function madridTime(y, m, d, hour) {
-  for (const offset of [1, 2]) {
-    const t = Date.UTC(y, m, d, hour) - offset * 3_600_000;
-    if (Number(madridHour.format(t)) === hour) return t;
-  }
-  return Date.UTC(y, m, d, hour) - 3_600_000;
-}
-
-// Cuándo se paga el cashback del día de LBANK que empieza en `date`.
+// Cuándo se paga el cashback del día de LBANK que empieza en `date`: el día
+// siguiente (en UTC el día de LBANK termina a las 16:00) a las 02:02 UTC.
 export function payTime(date) {
   const d = new Date(date + LBANK_OFFSET_MS); // fecha del día de LBANK
-  return madridTime(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, CASHBACK.payHour);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) + PAY_UTC_MS;
 }
 
-// El próximo pago (las 4:00 de España) después de `now`.
+// El próximo pago (las 02:02 UTC) después de `now`.
 export function nextPayTime(now) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: CASHBACK.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number);
-  const today = madridTime(parts[0], parts[1] - 1, parts[2], CASHBACK.payHour);
-  return today > now ? today : madridTime(parts[0], parts[1] - 1, parts[2] + 1, CASHBACK.payHour);
+  const today = Math.floor(now / DAY_MS) * DAY_MS + PAY_UTC_MS;
+  return today > now ? today : today + DAY_MS;
 }
 
 /**
@@ -104,10 +98,10 @@ export function buildCashback(stats, now) {
   const pending = days.filter((d) => !d.paid);
   return {
     rate: CASHBACK.rate,
-    payHour: CASHBACK.payHour,
+    payUtc: CASHBACK.payUtc,
     start: data?.start ?? lbankDay(CASHBACK.start),
     last: days.find((d) => d.paid) || null,
-    // Lo que ya está calculado y se paga en el próximo pago de las 4:00.
+    // Lo que ya está calculado y se paga en el próximo pago (02:02 UTC).
     pending: pending.length ? { cashback: sum(pending), paidAt: pending[pending.length - 1].paidAt } : null,
     nextPayAt: nextPayTime(now),
     month: sum(days.filter((d) => d.date >= monthStart)),

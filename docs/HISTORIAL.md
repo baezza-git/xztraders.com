@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 26-12-2026 | Cashback: la hora del pago pasa de «4:00» a la real de LBANK, las 10:02 de China: «3:02» en invierno y «4:02» en verano, en toda la web (portada, cashback, inicio) y en el cálculo de «pagado / pendiente» (v=20261226h) |
 | 26-12-2026 | Volume Profile, Fibonacci y EMA 200: las velas de todas las monedas las pide ahora nuestro servidor (`/api/mercado/velas`), no el navegador del socio a OKX (que en algunos sitios solo dejaba BTC). Si el servidor falla, la web va a OKX como antes. Si no cargan, aviso con la moneda, sin cifras de la anterior, y aviso al servidor («Velas sin cargar» en `web_error`) (v=20261226g) |
 | 26-12-2026 | Registro guiado al detalle: cada paso por exchange (LBANK/BingX), qué exchange eligen, si abren el enlace o no, los errores del formulario, los que vuelven y los que confirman el email. En el informe diario (con «dónde se queda más gente») y en la administración (con los 7 días) (v=20261226f) |
 | 26-12-2026 | Informe: el aviso «N socios llevan más de 2 días sin revisar» ya no cuenta a los que se apuntaron después de la revisión de las 17:07 (contaban desde el primer día) |

@@ -12,7 +12,7 @@
     <!-- Fondo negro desde el primer instante, antes de que carguen fuentes y estilos -->
     <style>html,body{background:#000;color:#fafafa}.sprite{position:absolute;width:0;height:0;overflow:hidden}</style>
     <title>Cashback · Socios XZ TRADERS</title>
-    <meta name="description" content="Tu cashback diario de XZ TRADERS: lo que te devuelve cada operación en LBANK, pagado cada día a las 4:00." />
+    <meta name="description" content="Tu cashback diario de XZ TRADERS: lo que te devuelve cada operación en LBANK, pagado cada día de madrugada (hora de España)." />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#000000" />
 
@@ -26,9 +26,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261226g" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261226h" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261226g" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261226h" defer blocking="render"></script>
       </head>
 
   <body data-page="cashback">
@@ -201,7 +201,7 @@
               <p class="dash-sub" data-cb-req-text>Pídelo una vez y lo activamos en tu cuenta de LBANK.</p>
               <ul class="cb-soon__list">
                 <li><svg aria-hidden="true"><use href="#i-cashback" /></svg>El 10&nbsp;% de cada comisión de futuros</li>
-                <li><svg aria-hidden="true"><use href="#i-calendar" /></svg>Cada día a las 4:00, automático</li>
+                <li><svg aria-hidden="true"><use href="#i-calendar" /></svg><span>Cada día a las <span data-cb-hora>3:02</span>, automático</span></li>
                 <li><svg aria-hidden="true"><use href="#i-check" /></svg>Cuentas de LBANK con nuestro enlace</li>
               </ul>
               <button class="btn cb-req__btn" type="button" data-cb-req-btn><span class="login__spinner" aria-hidden="true"></span><span>Solicitar cashback</span></button>
@@ -212,11 +212,11 @@
               <header class="cy-panel__head">
                 <div>
                   <h2 class="cy-panel__title">Día a día</h2>
-                  <p class="dash-sub">Cada día se paga al día siguiente a las 4:00.</p>
+                  <p class="dash-sub">Cada día se paga al día siguiente a las <span data-cb-hora>3:02</span>.</p>
                 </div>
               </header>
               <div class="cy-table-wrap"><table class="cy-table cb-table" data-cb-table></table></div>
-              <p class="dash-sub cb-empty" data-cb-empty hidden>Aún no tienes cashback. Opera futuros en LBANK y mañana a las 4:00 cobras el primero.</p>
+              <p class="dash-sub cb-empty" data-cb-empty hidden>Aún no tienes cashback. Opera futuros en LBANK y mañana a las <span data-cb-hora>3:02</span> cobras el primero.</p>
               <p class="cb-note" data-cb-note></p>
             </article>
 
