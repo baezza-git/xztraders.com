@@ -2900,6 +2900,7 @@ function renderStats(profile) {
 
 function renderDashboard(profile) {
   home.profile = profile;
+  renderHomeCashback(profile);
   const unlocked = profile.benefits.filter((b) => b.unlocked);
 
   // Cabecera y tarjeta
@@ -3768,6 +3769,56 @@ function renderCashbackRequest(state, { error } = {}) {
   msg.textContent = error ? CB_REQ_ERRORS[error] || 'No se ha podido enviar. Prueba en un momento.' : '';
 }
 
+// Inicio: el cashback, lo primero. Aprobado: hoy, este mes y total. Si no: activarlo.
+// Con el estado guardado se pinta al momento; sin él, al responder la API.
+function renderHomeCashback(profile, state = cbCachedState()) {
+  const box = document.querySelector('[data-hcb]');
+  if (!box) return;
+  const lbank = (profile?.exchange || 'lbank') !== 'bingx' && !IS_BINGX;
+  const known = state !== null || box.dataset.known === '1';
+  box.hidden = !profile || profile.pending || !lbank || !known;
+  if (box.hidden) return;
+  const estado = state?.estado || null;
+  const on = estado === 'aprobado';
+  box.classList.toggle('is-off', !on);
+  box.querySelector('[data-hcb-nums]').hidden = !on;
+  const now = Date.now();
+  if (on) {
+    const cb = cbSince(profile.cashback || {}, state.desde);
+    const start = Math.floor((now + 8 * 3_600_000) / 86_400_000) * 86_400_000 - 8 * 3_600_000;
+    const today = (profile.cashback?.days || []).find((d) => d.date === start);
+    const todayCb = cbActive(state, start) ? (today ? today.cashback : 0) : 0;
+    setText('[data-hcb-title]', 'Tu cashback');
+    setText('[data-hcb-go]', 'Ver');
+    setCb('[data-hcb-today]', todayCb, floorCb(todayCb) > 0 ? '≈ +' : '');
+    setCb('[data-hcb-month]', cb.month || 0, cb.month > 0 ? '≈ ' : '');
+    setCb('[data-hcb-total]', cb.total || 0, cb.total > 0 ? '≈ ' : '');
+    setText('[data-hcb-note]', cb.pending ? `Próximo pago: ≈ ${formatCb(cb.pending.cashback)}, ${cbWhen(cb.pending.paidAt, now)}.` : `Lo que operes hoy lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}.`);
+  } else if (estado === 'pendiente') {
+    setText('[data-hcb-title]', 'Solicitud enviada');
+    setText('[data-hcb-go]', 'Ver');
+    setText('[data-hcb-note]', 'La revisamos y te avisamos. Luego verás aquí lo que cobras.');
+  } else {
+    setText('[data-hcb-title]', 'Activa tu cashback');
+    setText('[data-hcb-go]', 'Activar');
+    setText('[data-hcb-note]', 'Gratis. Te devolvemos el 10 % de la comisión de tus futuros, cada día.');
+  }
+}
+
+function loadHomeCashback() {
+  if (!document.querySelector('[data-hcb]') || IS_BINGX) return;
+  cashbackApi()
+    .then((data) => {
+      const box = document.querySelector('[data-hcb]');
+      if (data.ok) {
+        box.dataset.known = '1';
+        cbSaveState(data.cashback || null);
+      } else if (data.code === 'lbank_only') return;
+      if (data.ok) renderHomeCashback(home.profile, data.cashback || null);
+    })
+    .catch(() => {});
+}
+
 // Exchanges: en la tarjeta de su exchange, «Tu exchange» y el botón de operar.
 function initExchangesPage() {
   const card = document.querySelector(`[data-ex-card="${IS_BINGX ? 'bingx' : 'lbank'}"]`);
@@ -3906,6 +3957,7 @@ function initDashboard() {
   if (!token) return goHome();
 
   const loading = document.querySelector('[data-dash-loading]');
+  loadHomeCashback();
   const cached = cachedProfile();
   if (cached) {
     renderDashboard(cached);
@@ -5075,7 +5127,9 @@ function refreshInstall() {
   if (!ok) card?.remove();
   // Un solo aviso a la vez: si hay un paso pendiente en la página, ese manda.
   else if (!card && PAGE === 'panel' && !installCardHidden() && !document.querySelector('.stepban') && window.matchMedia('(max-width: 1024px)').matches) {
-    document.querySelector('[data-dash-content] .page-head')?.after(installCard());
+    // Debajo del cashback, que va lo primero.
+    const top = document.querySelector('[data-dash-content] [data-hcb]') || document.querySelector('[data-dash-content] .page-head');
+    top?.after(installCard());
   }
 }
 

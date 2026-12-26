@@ -17387,3 +17387,145 @@ body[data-page="panel"] .page-head + section {
 .su-need--warn svg {
   color: #f5c451;
 }
+
+/* Inicio: el cashback, lo primero */
+.hcb {
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, var(--up) 40%, var(--border));
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--up) 16%, transparent), transparent 60%),
+    var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+@media (hover: hover) {
+  .hcb:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--up) 65%, var(--border));
+  }
+}
+
+.hcb__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hcb__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--up) 18%, transparent);
+  color: var(--up);
+}
+
+.hcb__icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.hcb__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.hcb__eyebrow {
+  margin: 0;
+  color: var(--up);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hcb__title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.hcb__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.hcb__go svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hcb__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hcb__grid > div {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.hcb__grid .kpi__label {
+  margin: 0 0 4px;
+}
+
+.hcb__grid .kpi__value {
+  margin: 0;
+  font-size: 22px;
+}
+
+.hcb__today {
+  color: var(--up);
+}
+
+.hcb__note {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .hcb {
+    padding: 16px;
+  }
+
+  .hcb__title {
+    font-size: 18px;
+  }
+
+  .hcb__grid {
+    gap: 8px;
+  }
+
+  .hcb__grid > div {
+    padding: 10px;
+  }
+
+  .hcb__grid .kpi__value {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+
+  .hcb__grid .kpi__unit {
+    display: block;
+    margin-top: 2px;
+  }
+}
