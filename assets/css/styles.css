@@ -16496,6 +16496,32 @@ body[data-page="panel"] .page-head + section {
 .adm-uid__scroll {
   overflow-x: auto;
 }
+/* Depósitos: el tipo («On-chain Deposit»), en pequeño debajo de la fecha. */
+.adm-uid__kind {
+  display: block;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.adm-uid__deps td {
+  white-space: normal;
+  vertical-align: top;
+}
+.adm-uid__deps td:nth-child(2) {
+  white-space: nowrap;
+}
+/* En el móvil, las tablas de «Consultar UID» caben enteras (sin deslizar). */
+@media (max-width: 560px) {
+  .adm-uid__out {
+    padding: 16px 12px;
+  }
+  .adm-uid__days {
+    font-size: 12.5px;
+  }
+  .adm-uid__days th,
+  .adm-uid__days td {
+    padding: 7px 4px;
+  }
+}
 
 /* ==========================================================================
    Mi perfil (/socios/perfil/, main.js initProfile): foto, alias, contraseña

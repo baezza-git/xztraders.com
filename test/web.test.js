@@ -168,6 +168,11 @@ describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
     assert.doesNotMatch(read('index.html'), /ex-(lbank|bingx)\.svg/);
     assert.match(read('socios/exchanges/index.html'), /ex-lbank\.svg/);
   });
+  it('ningún UID de un socio en la web: solo el de ejemplo (LBA3232332)', () => {
+    const files = [...LIVE, 'assets/js/main.js', 'assets/js/admin.js'];
+    const found = files.flatMap((f) => (read(f).match(/\bLBA[0-9A-Z]{6,}\b/g) || []).filter((u) => u !== 'LBA3232332').map((u) => `${f}: ${u}`));
+    assert.deepEqual(found, []);
+  });
   it('sin datos del titular en la web pública (DNI/NIF, dirección, teléfono)', () => {
     assert.deepEqual(offenders(/\b\d{8}[A-Z]\b|\bNIF\b|\bDNI\b|\+34\s?\d{3}/), []);
   });

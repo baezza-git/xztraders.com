@@ -203,6 +203,12 @@
   const UID_ERRORS = { invalid_uid: 'Ese UID no tiene el formato de LBANK (LBA… o solo números).', bad_date: 'Elige una fecha de hoy o anterior.', busy: 'LBANK está ocupado ahora mismo. Prueba en un minuto.', unavailable: 'LBANK no ha respondido. Prueba en un minuto.' };
   const nf4 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const usdt4 = (n) => `${nf4.format(n || 0)} USDT`;
+  // «11 dic, 20:09» (hora de España), corto para el móvil. El día («18 dic»): shortDay, más abajo.
+  const shortWhen = (ms) => {
+    const t = new Date(ms);
+    const d = t.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' });
+    return `${d}, ${t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}`;
+  };
   const uidForm = $('[data-adm-uid]');
   // Por defecto, hace 30 días; LBANK deja pedir 90 como mucho.
   uidForm.elements.desde.value = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
@@ -263,9 +269,15 @@
       return row;
     };
     const thead = el('thead');
-    thead.append(tr(['Fecha', 'Cantidad', 'Tipo', 'Estado'], 'th'));
+    thead.append(tr(['Fecha', 'Cantidad', 'Estado'], 'th'));
     const tbody = el('tbody');
-    list.forEach((d) => tbody.append(tr([d.time ? when(d.time) : '—', `${nf4.format(d.amount)} ${d.asset}`, d.kind || '—', d.status || '—'])));
+    // Tres columnas, para que quepa en el móvil: el tipo, debajo de la fecha.
+    list.forEach((d) => {
+      const row = tr(['', `${nf4.format(d.amount)} ${d.asset}`, d.status || '—']);
+      row.firstChild.append(d.time ? shortWhen(d.time) : '—');
+      if (d.kind) row.firstChild.append(el('small', 'adm-uid__kind', d.kind));
+      tbody.append(row);
+    });
     table.append(thead, tbody);
     wrap.append(scrollable(table), el('p', 'adm-uid__raw', `Total depositado (completados): ${Object.entries(byAsset).map(([a, n]) => `${nf4.format(n)} ${a}`).join(' · ') || '0'}`));
     return wrap;
@@ -311,9 +323,10 @@
     const thead = el('thead');
     thead.append(tr(['Día', 'Volumen', 'Comisión', '10 %'], 'th'));
     const tbody = el('tbody');
-    r.days.forEach((d) => tbody.append(tr([day(Date.parse(`${d.date}T12:00:00+08:00`)), usdt(d.volume), usdt4(d.fee), usdt4(d.fee * 0.1)])));
+    // Sin «USDT» en cada celda ni el año (sale arriba): así cabe en el móvil.
+    r.days.forEach((d) => tbody.append(tr([shortDay(d.date), nf2.format(d.volume || 0), nf4.format(d.fee || 0), nf4.format((d.fee || 0) * 0.1)])));
     table.append(thead, tbody);
-    box.append(scrollable(table));
+    box.append(scrollable(table), el('p', 'adm-uid__raw', 'Importes en USDT. Días de LBANK (de 17:00 a 17:00 en España, en invierno).'));
     return box;
   }
 
