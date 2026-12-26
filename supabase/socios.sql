@@ -85,3 +85,19 @@ create index if not exists socios_cb_estado on public.socios (cb_solicitado_at) 
 -- subió la foto (la foto está en Netlify Blobs, store socios-fotos).
 alter table public.socios add column if not exists alias text check (alias is null or char_length(alias) between 2 and 20);
 alter table public.socios add column if not exists foto_at timestamptz;
+
+-- Registros (src/log.js): errores, avisos, emails enviados o fallidos, errores
+-- de JavaScript de la web y la vigilancia de cada hora. Sin emails ni datos
+-- personales (los limpia log.js). Se borran a los 30 días (vigilancia-cron).
+create table if not exists public.registros (
+  id     bigint generated always as identity primary key,
+  ts     timestamptz not null default now(),
+  nivel  text not null check (nivel in ('info', 'aviso', 'error')),
+  evento text not null check (char_length(evento) <= 60),
+  datos  jsonb not null default '{}'::jsonb
+);
+create index if not exists registros_ts on public.registros (ts desc);
+create index if not exists registros_nivel on public.registros (nivel, ts desc) where nivel <> 'info';
+alter table public.registros enable row level security;
+revoke all on public.registros from anon, authenticated;
+grant select, insert, delete on public.registros to service_role;

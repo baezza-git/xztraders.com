@@ -5,13 +5,14 @@
    ========================================================================== */
 
 import { getStore } from '@netlify/blobs';
+import { log } from './log.js';
 
 export function blobStore(name, options = {}) {
   let blobs;
   try {
     blobs = getStore({ name, ...options });
   } catch (err) {
-    console.error(`Blobs ${name} no disponible: ${err.message}`);
+    log('error', 'blobs_no_disponible', { almacen: name, error: err.message });
     return null;
   }
   return {
@@ -19,7 +20,7 @@ export function blobStore(name, options = {}) {
       try {
         return await blobs.get(key, { type: 'json' });
       } catch (err) {
-        console.error(`Blobs ${name} get: ${err.message}`);
+        log('error', 'blobs_lectura_fallo', { almacen: name, error: err.message });
         throw err;
       }
     },
@@ -27,7 +28,7 @@ export function blobStore(name, options = {}) {
       try {
         await blobs.setJSON(key, value);
       } catch (err) {
-        console.error(`Blobs ${name} set: ${err.message}`);
+        log('error', 'blobs_escritura_fallo', { almacen: name, error: err.message });
         throw err;
       }
     },

@@ -6,7 +6,7 @@ import { accountsEnabled, resendMailer, supabaseAccounts } from '../../src/cuent
 import { mailJobKey, runMailJob } from '../../src/correos.js';
 import { mailCheck } from '../../src/handler.js';
 import { supabaseStats } from '../../src/estadisticas.js';
-import { log } from '../../src/log.js';
+import { flushLogs, log, loggedMailer } from '../../src/log.js';
 
 export default async (request) => {
   const env = process.env;
@@ -21,11 +21,12 @@ export default async (request) => {
   const store = volume && { get: (k) => volume.get(k).catch(() => null), set: (k, v) => volume.set(k, v).catch(() => {}) };
   const limitStore = blobStore('socios-limites', { consistency: 'strong' });
   try {
-    const result = await runMailJob({ env, accounts: supabaseAccounts(env), mailer: resendMailer(env), check: mailCheck(env, { store, limitStore }), stats: supabaseStats(env) });
+    const result = await runMailJob({ env, accounts: supabaseAccounts(env), mailer: loggedMailer(resendMailer(env), { tipo: 'auto' }), check: mailCheck(env, { store, limitStore }), stats: supabaseStats(env) });
     if (result.pending) log('aviso', 'correos_sin_tiempo', { pendientes: result.pending });
   } catch (err) {
     log('error', 'correos_fallo', { error: err.message });
   }
+  await flushLogs(env);
 };
 
 export const config = { background: true, path: '/api/correos-job' };

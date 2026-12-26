@@ -1,3 +1,5 @@
+import { log } from './log.js';
+
 // Noticias de Watcher Guru (https://watcherguru.com/), para la pestaña Noticias
 // del área de socios (/socios/noticias/).
 //
@@ -131,7 +133,7 @@ export async function translateNews(items, fetchImpl = fetch) {
         if (done[i]) translations.set(line, done[i]);
       });
     } catch (err) {
-      console.error(`Noticias: ${err.message}`);
+      log('aviso', 'noticias_fuente_fallo', { error: err.message });
       break;
     }
   }

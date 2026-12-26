@@ -28,10 +28,12 @@ export default (request, context) =>
     achievementStore: blobStore('socios-logros', { consistency: 'strong' }),
     // Fotos de perfil (src/perfil.js): una por cuenta, v1/<id>.
     photoStore: blobStore('socios-fotos', { consistency: 'strong' }),
+    // Errores, avisos y emails también a public.registros (src/log.js).
+    saveLogs: true,
   });
 
 export const config = {
-  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/me', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/ballenas', '/api/academia', '/api/cashback', '/api/admin/cashback', '/api/admin/uid', '/api/admin/login', '/api/admin/estadisticas', '/api/admin/exchange', '/api/admin/kickback', '/api/admin/revenue', '/api/perfil'],
+  path: ['/api/login', '/api/registro', '/api/verificar', '/api/reenviar', '/api/olvido', '/api/restablecer', '/api/cambiar-uid', '/api/baja', '/api/visita', '/api/error', '/api/salud', '/api/me', '/api/logros', '/api/mercado/mapa', '/api/mercado/scalping', '/api/mercado/intradia', '/api/mercado/noticias', '/api/mercado/ciclo', '/api/mercado/ballenas', '/api/academia', '/api/cashback', '/api/admin/cashback', '/api/admin/uid', '/api/admin/login', '/api/admin/estadisticas', '/api/admin/exchange', '/api/admin/kickback', '/api/admin/revenue', '/api/perfil'],
   // Primera barrera, en el CDN de Netlify antes de ejecutar la función:
   // como mucho 120 peticiones por minuto desde la misma IP (los límites finos
   // por IP, UID y cuenta están en el handler: acceso, registro, LBANK…).

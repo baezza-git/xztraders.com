@@ -38,8 +38,8 @@ import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './notic
 import { loadCycle } from './ciclo.js';
 import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
-import { isBot, track, visitPath } from './estadisticas.js';
-import { log } from './log.js';
+import { isBot, madridDay, supabaseStats, track, visitPath } from './estadisticas.js';
+import { clearLogs, flushLogs, log, loggedMailer } from './log.js';
 import { lookupUid } from './consulta.js';
 import { liveStats } from './informe.js';
 import { exchangeStats, resetAfiliados } from './afiliados.js';
@@ -76,6 +76,9 @@ export function resetState() {
   resetAfiliados();
   resetKickback();
   resetRevenue();
+  resetHealth();
+  webErrorWindow = { at: 0, n: 0 };
+  clearLogs();
 }
 
 async function cachedResult(uid, now, store) {
@@ -102,6 +105,14 @@ async function storeResult(uid, result, now, store) {
   }
 }
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Cache-Control': 'no-store',
+};
+
 function json(body, status, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -112,6 +123,7 @@ function json(body, status, extraHeaders = {}) {
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
       ...extraHeaders,
     },
   });
@@ -184,11 +196,13 @@ function passwordOk(env, password, refresh) {
 
 const LIMIT_CODES = { ip: 'rate_limited', uid: 'rate_limited', uids: 'too_many_uids' };
 const limitResponse = (blocked) => {
-  console.warn(`Login bloqueado por límite: ${blocked}`);
+  log('aviso', 'limite_bloqueado', { limite: blocked });
   return json({ ok: false, code: LIMIT_CODES[blocked] }, 429, { 'Retry-After': blocked === 'uids' ? '3600' : '600' });
 };
 
 async function readBody(request) {
+  // Cuerpos grandes: ni se leen (los datos de la API caben en 2 KB).
+  if (Number(request.headers.get('Content-Length')) > 2048) return null;
   try {
     const text = await request.text();
     if (text.length <= 2048) return JSON.parse(text);
@@ -209,7 +223,7 @@ async function readBody(request) {
  */
 async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limitStore }, { previous = null, onlyRefresh = false, askPassword = false, password, limits = true, ipCounted = false } = {}) {
   if (!hasSecret(env)) {
-    console.error('Falta SESSION_SECRET (32+ caracteres)');
+    log('error', 'config_falta_secreto', { secreto: 'SESSION_SECRET' });
     return { error: json({ ok: false, code: 'unavailable' }, 503) };
   }
   if (exchange === 'bingx') {
@@ -228,7 +242,7 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
         result = { ...(await checkBingxMember(uid, bingxConfig(env), fetchImpl, now, store)), checkedAt: now };
       } catch (err) {
         if (!(err instanceof BingXError)) throw err;
-        console.error(`BingX: ${err.message} (code=${err.code}, status=${err.status})`);
+        log('error', 'bingx_fallo', { error: err.message, codigo: err.code, estado: err.status });
         return { error: json({ ok: false, code: 'unavailable' }, 502) };
       }
       await storeResult(key, result, now, limitStore);
@@ -239,7 +253,7 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
 
   const config = readConfig(env);
   if (!config.apiKey || !config.secretKey) {
-    console.error('Faltan secretos: LBANK_API_KEY o LBANK_API_SECRET');
+    log('error', 'config_falta_secreto', { secreto: 'LBANK_API_KEY/LBANK_API_SECRET' });
     return { error: json({ ok: false, code: 'unavailable' }, 503) };
   }
   const demo = isDemoUid(rawUid);
@@ -258,14 +272,14 @@ async function checkUid(env, exchange, rawUid, { fetchImpl, now, ip, store, limi
   let result = await cachedResult(uid, now, limitStore);
   if (!result) {
     if (await checkLbankBudget({ now, store: limitStore, refresh })) {
-      console.warn('Login en espera: cupo de LBANK del minuto agotado');
+      log('aviso', 'lbank_cupo_agotado', {});
       return { error: json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' }) };
     }
     try {
       result = { ...(await checkMember(id, config, fetchImpl, now, store)), checkedAt: now };
     } catch (err) {
       if (!(err instanceof LBankError)) throw err;
-      console.error(`LBANK: ${err.message} (code=${err.code}, status=${err.status})`);
+      log('error', 'lbank_fallo', { error: err.message, codigo: err.code, estado: err.status });
       return { error: json({ ok: false, code: 'unavailable' }, 502) };
     }
     await storeResult(uid, result, now, limitStore);
@@ -317,7 +331,7 @@ async function unsubscribe(request, env, ctx) {
     if (!row) return json({ ok: false, code: 'invalid_link' }, 400);
   } catch (err) {
     if (!(err instanceof AccountsError)) throw err;
-    console.error(err.message);
+    log('error', 'cuentas_fallo', { donde: 'baja', error: err.message });
     return json({ ok: false, code: 'unavailable' }, 502);
   }
   ctx.count?.(optout ? 'bajas' : 'altas');
@@ -346,6 +360,60 @@ async function visit(request, { count }) {
   if (body.e === true) count('visitas:entradas');
   count(`pagina:${p}`);
   return new Response(null, { status: 204 });
+}
+
+// Errores de JavaScript del navegador (main.js, reportError): quedan en el
+// registro (web_error) y en el contador «errores:web». Sin datos personales:
+// la página (sin parámetros), el mensaje y el archivo/línea, recortados.
+const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+let webErrorWindow = { at: 0, n: 0 };
+const WEB_ERRORS_MAX = 100; // por instancia cada 10 minutos (contra el abuso)
+async function webError(request, { count, now }) {
+  if (isBot(request.headers.get('User-Agent'))) return new Response(null, { status: 204 });
+  if (now - webErrorWindow.at > 600_000) webErrorWindow = { at: now, n: 0 };
+  if (++webErrorWindow.n > WEB_ERRORS_MAX) return new Response(null, { status: 204 });
+  const body = await readBody(request);
+  const pagina = visitPath(body?.p);
+  const mensaje = clip(body?.m, 200).trim();
+  if (!pagina || !mensaje) return new Response(null, { status: 204 });
+  const fuente = clip(String(body?.s || '').split(/[?#]/)[0].replace(/^https?:\/\/[^/]+/, ''), 120);
+  count('errores:web');
+  log('aviso', 'web_error', { pagina, mensaje, fuente: fuente || null, linea: Number.isInteger(body?.l) ? body.l : null, tipo: body?.t === 'promesa' ? 'promesa' : 'error' });
+  return new Response(null, { status: 204 });
+}
+
+// Salud (GET /api/salud): para la vigilancia (salud-cron.mjs, GitHub Actions y
+// la revisión diaria). Dice si la API, la base de datos y el correo están bien,
+// sin ningún secreto ni dato. 200 si todo bien; 503 si algo falla. Se guarda
+// 1 minuto (no se puede usar para cargar Supabase).
+let healthCache = null;
+const HEALTH_MS = 60_000;
+export const resetHealth = () => void (healthCache = null);
+async function health(request, env, { now, stats, fetchImpl }) {
+  if (healthCache && now - healthCache.at < HEALTH_MS) return json(healthCache.body, healthCache.body.ok ? 200 : 503);
+  const servicios = { api: 'ok' };
+  servicios.config = hasSecret(env) && env.LBANK_API_KEY && env.LBANK_API_SECRET ? 'ok' : 'falta';
+  const db = stats || (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseStats(env, fetchImpl) : null);
+  let hoy = null;
+  if (!db) servicios.base_datos = 'sin_config';
+  else {
+    try {
+      hoy = await db.day(madridDay(now));
+      servicios.base_datos = 'ok';
+    } catch {
+      servicios.base_datos = 'fallo';
+    }
+  }
+  // Correo: configurado y sin fallos hoy (los cuenta loggedMailer y la tarea de correos).
+  const fallos = hoy ? (hoy['emails:fallo'] || 0) + (hoy['errores:resend'] || 0) : 0;
+  servicios.correo = !env.RESEND_API_KEY ? 'sin_config' : fallos ? 'fallos_hoy' : 'ok';
+  // Un email suelto que falla no tumba la salud (lo avisa la vigilancia); 3 o más, sí.
+  const ok = servicios.config === 'ok' && servicios.base_datos === 'ok' && servicios.correo !== 'sin_config' && fallos < 3;
+  // Sin cifras ni secretos: solo si cada servicio está bien.
+  const body = { ok, servicios, ts: new Date(now).toISOString() };
+  if (!ok) log('aviso', 'salud_mal', { servicios, fallos_correo_hoy: fallos });
+  healthCache = { at: now, body };
+  return json(body, ok ? 200 : 503);
 }
 
 // UID con el formato del exchange (sin preguntar al exchange): el de la cuenta.
@@ -389,7 +457,8 @@ function accountsOf(env, { accounts, fetchImpl }) {
   return accounts || supabaseAccounts(env, fetchImpl);
 }
 
-const mailerOf = (env, { mailer, fetchImpl }) => mailer || resendMailer(env, fetchImpl);
+// Cada email queda en el registro (email_enviado / email_fallo, sin el destinatario).
+const mailerOf = (env, { mailer, fetchImpl, count }) => loggedMailer(mailer || resendMailer(env, fetchImpl), { count });
 const iso = (ms) => new Date(ms).toISOString();
 const expired = (value, now) => !value || Date.parse(value) <= now;
 
@@ -413,7 +482,7 @@ async function withAccounts(env, ctx, fn) {
     return await fn({ ...ctx, accounts });
   } catch (err) {
     if (!(err instanceof AccountsError)) throw err;
-    console.error(`Cuentas: ${err.message}`);
+    log('error', 'cuentas_fallo', { error: err.message });
     return json({ ok: false, code: 'unavailable' }, 502);
   }
 }
@@ -608,7 +677,7 @@ function profile(request, env, ctx) {
       try {
         await mailerOf(env, c)({ to: account.email, ...passwordChangedEmail(env) });
       } catch (err) {
-        console.error(`Aviso de contraseña: ${err.message}`);
+        log('aviso', 'email_aviso_contrasena_fallo', { error: err.message });
       }
       return json({ ok: true }, 200);
     }
@@ -664,7 +733,7 @@ async function scalping(request, env, { now, fetchImpl }) {
       const candles = await fetchCandles(coin, tf, cached?.candles, fetchImpl);
       scalpingCache.set(key, { candles, view: scalpingView(coin, tf, candles, now), at: now });
     } catch (err) {
-      console.error(`XZ Scalping: ${err.message}`);
+      log('aviso', 'mercado_fallo', { fuente: 'scalping', error: err.message });
       if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
     }
   }
@@ -691,7 +760,7 @@ async function intradia(request, env, { now, fetchImpl }) {
       const candles = await fetchIntradiaCandles(coin, tf, cached?.candles, fetchImpl);
       intradiaCache.set(key, { candles, view: intradiaView(coin, tf, candles, now), at: now });
     } catch (err) {
-      console.error(`XZ Intradía: ${err.message}`);
+      log('aviso', 'mercado_fallo', { fuente: 'intradia', error: err.message });
       if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
     }
   }
@@ -723,7 +792,7 @@ async function heatmap(request, env, { now, fetchImpl }) {
     try {
       heatmapCache.set(key, { data: { coin, range, ...buildHeatmap(await fetchMarket(coin, range, fetchImpl)), updated: now }, at: now });
     } catch (err) {
-      console.error(`Mapa de liquidaciones: ${err.message}`);
+      log('aviso', 'mercado_fallo', { fuente: 'mapa', error: err.message });
       if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
     }
   }
@@ -746,7 +815,7 @@ async function news(request, env, { now, fetchImpl }) {
     try {
       newsCache.set(feed, { items: await translateNews(await fetchNews(feed, fetchImpl), fetchImpl), at: now });
     } catch (err) {
-      console.error(`Noticias: ${err.message}`);
+      log('aviso', 'mercado_fallo', { fuente: 'noticias', error: err.message });
       if (!cached) return json({ ok: false, code: 'unavailable' }, 503);
       cached.at = now - NEWS_CACHE_MS + 15_000; // reintenta en 15 s, con las de antes
     }
@@ -768,7 +837,7 @@ async function cycle(request, env, { now, fetchImpl }) {
     try {
       cycleCache = { data: await loadCycle(fetchImpl, now), at: now };
     } catch (err) {
-      console.error(`Ciclo: ${err.message}`);
+      log('aviso', 'mercado_fallo', { fuente: 'ciclo', error: err.message });
       if (!cycleCache) return json({ ok: false, code: 'unavailable' }, 503);
     }
   }
@@ -827,7 +896,7 @@ async function achievements(request, env, { now, store, achievementStore = store
     }));
     return json({ ok: true, logros: list, nuevos, conseguidos: list.filter((l) => l.conseguido).length, total: list.length }, 200);
   } catch (err) {
-    console.error(`Logros: ${err.message}`);
+    log('error', 'logros_fallo', { error: err.message });
     return json({ ok: false, code: 'unavailable' }, 503);
   }
 }
@@ -844,7 +913,7 @@ async function whales(request, env, { now, fetchImpl }) {
     try {
       whalesCache = { data: await fetchTopTraders(fetchImpl), at: now };
     } catch (err) {
-      console.error(`Ballenas: ${err.message}`);
+      log('aviso', 'mercado_fallo', { fuente: 'ballenas', error: err.message });
       if (!whalesCache) return json({ ok: false, code: 'unavailable' }, 503);
     }
   }
@@ -886,7 +955,7 @@ function adminLogin(request, env, ctx) {
     const good = account ? await checkPassword(body?.password, account.pass_hash) : await dummyCheck(body?.password);
     if (!account || !good || !account.verified || !account.master) {
       await adminFailure({ ip: c.ip, secret: env.SESSION_SECRET, now: c.now, store: c.limitStore });
-      log('warn', 'admin_login_fallido', {});
+      log('aviso', 'admin_login_fallido', {});
       return json({ ok: false, code: 'bad_credentials' }, 401);
     }
     log('info', 'admin_login', {});
@@ -919,7 +988,7 @@ async function cashbackRequest(request, env, ctx) {
           await c.accounts.update(account.id, { cb_datos: cashbackSnapshot(session.stats, c.now) });
         } catch (err) {
           if (!(err instanceof AccountsError)) throw err;
-          console.warn(`Cashback: datos sin guardar (${err.message})`);
+          log('aviso', 'cashback_datos_sin_guardar', { error: err.message });
         }
       }
       return json({ ok: true, cashback: cashbackState(account) }, 200);
@@ -1036,7 +1105,7 @@ async function uidAdmin(request, env, ctx) {
     return json(r, 200);
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
-    console.error(`LBANK (consulta admin): ${err.message}`);
+    log('error', 'lbank_fallo', { donde: 'admin_uid', error: err.message });
     return json({ ok: false, code: 'unavailable' }, 502);
   }
 }
@@ -1048,13 +1117,29 @@ function me(request, env, { now }) {
 }
 
 export async function handleApi(request, env, options = {}) {
+  const start = Date.now();
+  let response;
   try {
-    return await route(request, env, options);
+    response = await route(request, env, options);
   } catch (err) {
     // Nunca se devuelven detalles del error: solo quedan en el registro.
-    log('error', 'api_inesperado', { error: err?.message });
+    log('error', 'api_inesperado', { ruta: safePath(request), error: err?.message });
     await track(options.stats, { 'errores:api': 1, 'errores:inesperado': 1 }, options.now);
-    return json({ ok: false, code: 'unavailable' }, 500);
+    response = json({ ok: false, code: 'unavailable' }, 500);
+  }
+  // Una línea por petición (ruta, método, estado y lo que tardó; ni IP ni datos).
+  const estado = response.status;
+  log(estado >= 500 ? 'error' : estado === 429 || estado === 403 ? 'aviso' : 'info', 'api', { ruta: safePath(request), metodo: request.method, estado, ms: Date.now() - start });
+  // Los registros importantes se guardan en Supabase (netlify/functions/api.mjs).
+  if (options.saveLogs) await flushLogs(env, options.fetchImpl || fetch);
+  return response;
+}
+
+function safePath(request) {
+  try {
+    return new URL(request.url).pathname.replace(/\/+$/, '').slice(0, 60);
+  } catch {
+    return null;
   }
 }
 
@@ -1064,7 +1149,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'],
+  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'],
   '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] }[path];
 
   let response;
@@ -1082,6 +1167,8 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/baja') response = await unsubscribe(request, env, { fetchImpl, accounts, count });
   else if (path === '/api/perfil') response = await profile(request, env, { fetchImpl, now, ip, limitStore, accounts, mailer, count, photoStore });
   else if (path === '/api/visita') response = await visit(request, { count });
+  else if (path === '/api/error') response = await webError(request, { count, now });
+  else if (path === '/api/salud') response = await health(request, env, { fetchImpl, now, accounts, stats });
   else if (path === '/api/logros') response = await achievements(request, env, { now, store, achievementStore: achievementStore ?? store });
   else if (path === '/api/mercado/mapa') response = await heatmap(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ballenas') response = await whales(request, env, { now, fetchImpl });
@@ -1107,5 +1194,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   }
   await track(stats, counts, now);
   for (const [key, value] of Object.entries(cors)) response.headers.set(key, value);
+  // También en las respuestas sin cuerpo (204, OPTIONS): las cabeceras de seguridad.
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) if (!response.headers.has(key)) response.headers.set(key, value);
   return response;
 }

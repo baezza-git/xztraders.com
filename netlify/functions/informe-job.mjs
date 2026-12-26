@@ -7,7 +7,7 @@ import { supabaseStats } from '../../src/estadisticas.js';
 import { reportJobKey, sendReport } from '../../src/informe.js';
 import { blobStore } from '../../src/blobs.js';
 import { mailCheck } from '../../src/handler.js';
-import { log } from '../../src/log.js';
+import { flushLogs, log, loggedMailer } from '../../src/log.js';
 
 export default async (request) => {
   const env = process.env;
@@ -24,11 +24,14 @@ export default async (request) => {
     const volume = blobStore('socios-volumen');
     const store = volume && { get: (k) => volume.get(k).catch(() => null), set: (k, v) => volume.set(k, v).catch(() => {}) };
     const check = mailCheck(env, { store, limitStore: blobStore('socios-limites', { consistency: 'strong' }) });
-    const r = await sendReport({ env, accounts: supabaseAccounts(env), stats: supabaseStats(env), mailer: resendMailer(env), check });
+    const r = await sendReport({ env, accounts: supabaseAccounts(env), stats: supabaseStats(env), mailer: loggedMailer(resendMailer(env), { tipo: 'informe' }), check });
     log(r.alerts.length ? 'aviso' : 'info', 'informe_enviado', { dia: r.day, socios: r.members, alertas: r.alerts.length });
+    // Para la vigilancia (src/vigilancia.js): el informe de hoy ya salió.
+    await supabaseStats(env)?.add({ 'informe:enviado': 1 }).catch(() => {});
   } catch (err) {
     log('error', 'informe_fallo', { error: err.message });
   }
+  await flushLogs(env);
 };
 
 export const config = { background: true, path: '/api/informe-job' };

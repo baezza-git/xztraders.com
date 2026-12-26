@@ -1,0 +1,67 @@
+# Vigilancia desde fuera (GitHub), cada 30 minutos: si la web o la API de
+# socios se caen (Netlify entero, por ejemplo, donde la vigilancia de Netlify
+# no puede avisar), abre una incidencia «Caída» en este repositorio y GitHub te
+# manda un email. Cuando vuelve a funcionar, la cierra sola.
+name: Vigilancia
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: vigilancia
+  cancel-in-progress: false
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar web y API
+        id: check
+        run: |
+          set +e
+          fallos=""
+          comprobar() { # $1 nombre, $2 url, $3 texto que tiene que salir
+            for intento in 1 2 3; do
+              body=$(curl -sS -m 20 -A 'xztraders-vigilancia-github' -w '\n%{http_code}' "$2" 2>&1)
+              code=$(printf '%s' "$body" | tail -n1)
+              if [ "$code" = "200" ] && printf '%s' "$body" | grep -q "$3"; then return 0; fi
+              sleep 20
+            done
+            fallos="$fallos- $1 ($2): estado $code\n"
+          }
+          comprobar "Web pública" "https://xztraders.com/" "xztraders"
+          comprobar "API de socios" "https://xztraders-socios.netlify.app/api/salud" '"ok":true'
+          printf "fallos<<FIN\n%b\nFIN\n" "$fallos" >> "$GITHUB_OUTPUT"
+          [ -z "$fallos" ]
+
+      - name: Abrir o actualizar la incidencia
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FALLOS: ${{ steps.check.outputs.fallos }}
+        run: |
+          gh label create caida --color B60205 --description 'Abierta por la vigilancia' -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=caida&state=open" --jq '.[0].number // empty')
+          cuerpo=$(printf '%s\n\nComprobado: %s UTC. Revisa Netlify (xztraders-socios), GitHub Pages y Supabase. Detalle de la API: https://xztraders-socios.netlify.app/api/salud' "$FALLOS" "$(date -u '+%Y-%m-%d %H:%M')")
+          if [ -n "$n" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="Sigue fallando:
+          $cuerpo" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="⚠️ Caída: xztraders.com no responde bien" -f body="$cuerpo" -f "labels[]=caida" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null
+          fi
+
+      - name: Cerrar la incidencia si ya funciona
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh api "repos/$GITHUB_REPOSITORY/issues?labels=caida&state=open" --jq '.[].number'); do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="✅ Vuelve a funcionar ($(date -u '+%Y-%m-%d %H:%M') UTC)." > /dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed > /dev/null
+          done

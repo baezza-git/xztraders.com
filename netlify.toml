@@ -9,3 +9,15 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Cabeceras de seguridad de la página de la API (netlify/static). Las
+# respuestas de la API llevan las suyas (src/handler.js).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"

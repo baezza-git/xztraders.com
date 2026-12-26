@@ -21,6 +21,7 @@
 import { createHmac } from 'node:crypto';
 import { DAY_MS, summarize, syncHistory } from './history.js';
 import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
+import { log } from './log.js';
 
 export const BINGX_URL = 'https://open-api.bingx.com';
 const RELATION_PATH = '/openApi/agent/v1/account/inviteRelationCheck';
@@ -104,7 +105,7 @@ async function depositStatus({ uid, relation, options, store, now }) {
     return save(total >= MIN_DEPOSIT, total);
   } catch (err) {
     if (!(err instanceof BingXError)) throw err;
-    console.warn(`Depósito de BingX sin comprobar: ${err.message}`);
+    log('aviso', 'bingx_deposito_sin_comprobar', { error: err.message });
     return { ok: null, amount: saved?.amount ?? null };
   }
 }

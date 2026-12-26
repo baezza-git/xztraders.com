@@ -9,6 +9,7 @@ import { CASHBACK_DAYS, cashbackStats } from './cashback.js';
 import { DEFAULT_BASE_URL, LBankError, lbankGet } from './lbank.js';
 import { DAY_MS, dayStart, summarize, syncHistory } from './history.js';
 import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
+import { log } from './log.js';
 
 export { monthStarts } from './history.js';
 
@@ -122,7 +123,7 @@ async function depositStatus({ id, uid, info, options, store, now }) {
     return save(amount >= MIN_DEPOSIT, amount);
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
-    console.warn(`Depósito sin comprobar: ${err.message}`);
+    log('aviso', 'lbank_deposito_sin_comprobar', { error: err.message });
     return { ok: null, amount: saved?.amount ?? null };
   }
 }
@@ -162,7 +163,7 @@ export async function todayFutures({ id, now, options }) {
     return { date: scope.startTime, volume, fee };
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
-    console.warn(`Volumen de hoy sin comprobar: ${err.message}`);
+    log('aviso', 'lbank_volumen_hoy_sin_comprobar', { error: err.message });
     return null;
   }
 }
@@ -194,7 +195,7 @@ export async function paidFeeRatio({ id, uid, info, now, options, store = null }
     } else if (fee === 0) ratio = 1; // sin comisiones en esos días: no hay nada que descontar
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
-    console.warn(`Comisión pagada sin comprobar: ${err.message}`);
+    log('aviso', 'lbank_comision_sin_comprobar', { error: err.message });
   }
   if (ratio === null) ratio = Number(info?.reserveAmt) > 0 ? 0.5 : 1;
   return ratio;

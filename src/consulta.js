@@ -8,6 +8,7 @@
 import { LBankError, lbankGet } from './lbank.js';
 import { DAY_MS, dayStart, LBANK_OFFSET_MS } from './history.js';
 import { parseUid } from './member.js';
+import { log } from './log.js';
 
 const USER_INFO_PATH = '/affiliate-api/v2/invite/user/info';
 const TRADE_PATH = '/affiliate-api/v2/trade/user';
@@ -33,7 +34,7 @@ async function deposits(ask, from, now, options) {
       .sort((a, b) => (b.time || 0) - (a.time || 0));
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
-    console.warn(`Depósitos sin consultar: ${err.message}`);
+    log('aviso', 'consulta_depositos_fallo', { error: err.message });
     return null;
   }
 }

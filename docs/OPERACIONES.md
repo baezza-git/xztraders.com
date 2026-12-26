@@ -9,7 +9,8 @@ Este documento explica qué hace el sistema por su cuenta cada día, dónde se v
 | Web (portada, acceso, área de socios) | GitHub Pages, rama `main` | Páginas estáticas. Se publican al subir a `main` (tarda 1 o 2 minutos) |
 | API de socios | Netlify, proyecto `xztraders-socios` | `netlify/functions/api.mjs` → `src/handler.js` |
 | Tareas automáticas | Netlify (funciones programadas) | Ver «Tareas de cada día» |
-| Cuentas de socio y contadores | Supabase, proyecto «XZ TRADERS» | Tablas `socios` y `estadisticas` (`supabase/socios.sql`) |
+| Cuentas de socio, contadores y registros | Supabase, proyecto «XZ TRADERS» | Tablas `socios`, `estadisticas` y `registros` (`supabase/socios.sql`) |
+| Vigilancia | Netlify (cada hora) y GitHub Actions (cada 30 min) | Ver «Vigilancia: si algo se cae» |
 | Emails | Resend, remitente `no-reply@xztraders.com` | Confirmar email, cambiar contraseña, emails automáticos e informe diario |
 | Datos de trading | API de afiliados de LBANK y de agentes de BingX | Si es socio, depósito y volumen de cada UID |
 
@@ -24,6 +25,8 @@ Las horas de Netlify van en UTC. En Madrid son +1 h en invierno y +2 h en verano
 | 08:37 | **Informe diario** | `netlify/functions/informe-cron.mjs` → `informe-job.mjs` → `src/informe.js` | Manda a `REPORT_TO` el resumen del día anterior (ver «Informe diario»). Antes pregunta al exchange por el UID de los registros de los 2 últimos días (`checkNewUids`: hasta 12, uno cada 2,5 s, 60 s como mucho): en «Registros ayer» sale ✓ Validado, ✓ Validado · con depósito, ✗ No es referido, ✗ Referido de otro o Sin comprobar (si no dio tiempo, lo que vio la revisión de correos) |
 | 17:07 | **Revisión de socios y emails automáticos** (1.ª pasada) | `correos-cron.mjs` → `correos-job.mjs` → `src/correos.js` | Revisa con el exchange cada cuenta confirmada, apunta su fase y manda el email que le toque |
 | 18:07 | **Revisión de socios** (2.ª pasada) | Los mismos | Solo revisa las cuentas que no dio tiempo a ver en la primera |
+| Cada hora (:23) | **Vigilancia** | `netlify/functions/vigilancia-cron.mjs` → `src/vigilancia.js` | Comprueba web, API, base de datos, correo, tareas y errores. Si algo falla, email a `REPORT_TO`. A las 05:23 borra los registros de más de 30 días |
+| Cada 30 min | **Vigilancia desde fuera** | `.github/workflows/vigilancia.yml` (GitHub Actions) | Si la web o la API no responden, abre una incidencia «Caída» en GitHub (te llega por email) y la cierra cuando vuelve |
 | Siempre | **Contadores** | `src/estadisticas.js` | Cada visita, registro, entrada, email y error suma en la tabla `estadisticas` |
 
 Fuera de horario, todo lo demás pasa cuando alguien usa la web: entrar, registrarse, el panel que se actualiza cada 5 minutos (3 minutos si el UID está pendiente), etc.
@@ -68,12 +71,28 @@ No cuenta la cuenta master. Las fases salen de la última revisión con el excha
 | Errores inesperados en la API | Un fallo de código | Evento `api_inesperado`: trae el mensaje. Hay que arreglarlo |
 | Cerca del límite gratis de Resend | 80 o más emails en un día (el plan gratis permite 100 al día y 3.000 al mes) | Subir de plan en Resend |
 | N socios llevan más de 2 días sin revisar | Alguna cuenta se queda siempre fuera | Ver `correos_sin_comprobar` con ese id de cuenta |
+| N emails de la web no se pudieron enviar | Resend falló al mandar un email de verificación, contraseña… | Evento `email_fallo` (trae el asunto y el error). Panel de Resend → Logs |
+| La web tuvo N errores de JavaScript | Fallos en el navegador de los socios | Evento `web_error` (página, mensaje, archivo y línea). Si se repite el mismo, hay que arreglarlo |
+| La vigilancia vio algo caído | Alguna comprobación de cada hora falló | Evento `salud_alerta` (lista `problemas`). Ya te llegó un email en su momento |
+| La vigilancia no se ejecutó ayer | La función `vigilancia-cron` no corrió | Netlify → Functions → vigilancia-cron. Comprobar el último despliegue |
 
 ## Registros (logs)
 
-Las tareas nuevas escriben una línea JSON por suceso, con `nivel` (`info`, `aviso` o `error`) y `evento`. No se registran emails, contraseñas ni tokens: solo ids de cuenta, códigos y números.
+Todo el servidor escribe una línea JSON por suceso (`src/log.js`), con `ts` (hora), `nivel` (`info`, `aviso` o `error`) y `evento`. No se registran emails, contraseñas ni tokens: solo ids de cuenta, códigos y números. Por si acaso, `log()` limpia todo: un email sale como `[email]` y un token o clave como `[oculto]` (lo comprueban las pruebas).
 
-Dónde verlos: Netlify → proyecto `xztraders-socios` → Logs → Functions → elegir la función y buscar el texto, por ejemplo `"evento":"correos_fin"`.
+Dónde verlos:
+
+1. **Netlify** (todo, unos días): proyecto `xztraders-socios` → Logs → Functions → elegir la función y buscar el texto, por ejemplo `"evento":"correos_fin"` o `"nivel":"error"`.
+2. **Supabase, tabla `registros`** (30 días): los errores, avisos, emails (enviados y fallidos), errores de la web, la vigilancia y el informe. Las visitas normales no se guardan aquí.
+
+```sql
+-- Errores y avisos de las últimas 24 h, agrupados
+select evento, nivel, count(*) from public.registros
+where ts > now() - interval '24 hours' and nivel <> 'info' group by 1, 2 order by 3 desc;
+-- Emails de hoy (enviados y fallidos)
+select ts, evento, datos->>'tipo' tipo, datos->>'asunto' asunto, datos->>'error' error
+from public.registros where evento like 'email_%' and ts > current_date order by ts desc;
+```
 
 | Evento | Función | Nivel | Qué cuenta |
 | --- | --- | --- | --- |
@@ -89,12 +108,61 @@ Dónde verlos: Netlify → proyecto `xztraders-socios` → Logs → Functions �
 | `informe_enviado` | informe-job | info / aviso | Informe mandado (`dia`, `socios`, `alertas`) |
 | `informe_fallo`, `informe_sin_destino`, `informe_sin_config` | informe-job | error | No se pudo mandar, falta `REPORT_TO`, o faltan Supabase o Resend |
 | `informe_sin_clave` | informe-job | aviso | Llamada sin la clave interna |
+| `api` | api | info / aviso / error | **Cada petición**: `ruta`, `metodo`, `estado` y `ms` (sin IP ni datos). 5xx = error; 403 y 429 = aviso |
 | `api_error` | api | error | Respuesta 5xx (`ruta`, `estado`) |
+| `email_enviado`, `email_fallo` | api, correos-job, informe-job, vigilancia | info / error | **Cada email**: `tipo`, `asunto`, `ms` y, si falla, `error`. Nunca el destinatario. Los fallos suman `emails:fallo` |
+| `web_error` | api (`POST /api/error`) | aviso | Error de JavaScript en el navegador de un socio: `pagina`, `mensaje`, `fuente`, `linea`, `tipo` (error o promesa). Como mucho 5 por página |
+| `salud_ok`, `salud_alerta` | vigilancia-cron | info / error | Resultado de cada hora: `problemas`, `nuevos`, `arreglados` y los tiempos de la web y la API |
+| `salud_aviso_fallo` | vigilancia-cron | error | No se pudo mandar el email de aviso (se reintenta en 1 h; la vigilancia de GitHub avisa aparte) |
+| `salud_mal` | api (`/api/salud`) | aviso | La salud dio algo mal (`servicios`) |
+| `registros_limpieza`, `registros_sin_guardar` | vigilancia-cron, todas | info / aviso | Limpieza de 30 días; no se pudo guardar en la tabla `registros` (quedan en Netlify) |
+| `limite_bloqueado` | api | aviso | Alguien superó un límite (`ip`, `uid` o `uids`) |
+| `lbank_fallo`, `bingx_fallo`, `lbank_cupo_agotado` | api | error / aviso | El exchange no respondió o dio error (`error`, `codigo`, `estado`) |
+| `cuentas_fallo` | api | error | Supabase o Resend fallaron al registrar, entrar, etc. |
+| `mercado_fallo` | api | aviso | Una fuente de mercado no respondió (`fuente`: mapa, scalping, noticias…) |
+| `config_falta_secreto` | api | error | Falta una variable de entorno (`secreto`) |
+| `admin_login`, `admin_login_fallido` | api | info / aviso | Entradas a la administración |
+| `cashback_solicitado`, `cashback_revisado` | api | info | Solicitudes de cashback (`cuenta`, `estado`) |
 | `api_inesperado` | api | error | Excepción no prevista (`error`) |
 | `baja`, `alta` | api | info | Un socio se dio de baja o volvió a apuntarse (`cuenta`) |
 | `estadisticas_fallo` | todas | aviso | No se pudo sumar un contador (Supabase). No rompe nada |
 
-Las rutas de siempre de la API (login, LBANK, BingX, Supabase, mercado…) escriben además mensajes de texto con el servicio que falló, por ejemplo `LBANK: …` o `Cuentas: Supabase: HTTP 500`.
+## Vigilancia: si algo se cae
+
+Hay dos vigilancias, para que una avise aunque la otra caiga:
+
+1. **Netlify, cada hora** (`vigilancia-cron`). Comprueba:
+   - que la web `xztraders.com` responde y es la nuestra;
+   - `GET /api/salud` de la API: la API, las claves, Supabase y Resend;
+   - que la tarea de correos de la tarde se ejecutó (desde las 19:30 de Madrid) y que el informe de la mañana salió (desde las 10:30);
+   - errores de hoy: 1 email fallido o más, 20 errores de la API, 30 errores de la web.
+
+   Si algo falla, manda un email a `REPORT_TO` («⚠️ xztraders.com: …»). Si sigue, lo recuerda cada 6 horas. Cuando se arregla, manda «✅ todo vuelve a funcionar». Si el correo es lo que falla, queda en el registro (`salud_aviso_fallo`) y se reintenta cada hora.
+2. **GitHub Actions, cada 30 minutos** (`.github/workflows/vigilancia.yml`). Si `xztraders.com` o `/api/salud` no responden bien (3 intentos), abre una incidencia «⚠️ Caída» en el repositorio y GitHub te manda un email. Si sigue, comenta; cuando vuelve, la cierra. Sirve aunque Netlify o Resend estén caídos.
+
+`GET https://xztraders-socios.netlify.app/api/salud` se puede abrir en el navegador: dice `ok` y el estado de cada servicio (`api`, `config`, `base_datos`, `correo`), sin ningún secreto. Responde 503 si algo falla (correo: con 3 o más emails fallidos hoy).
+
+**Qué hacer según el aviso:**
+
+| Aviso | Qué hacer |
+| --- | --- |
+| La web no responde | GitHub → Settings → Pages; githubstatus.com. Comprobar el dominio |
+| La API no responde | Netlify → xztraders-socios → Deploys (¿falló el último?) y Logs; netlifystatus.com. Volver a publicar el último despliegue bueno |
+| La base de datos no responde | Supabase → proyecto (¿pausado?, ¿caído?); status.supabase.com |
+| Faltan claves | Netlify → Environment variables: `SESSION_SECRET`, `LBANK_API_KEY`, `LBANK_API_SECRET` |
+| Fallan los emails / correo sin configurar | Resend → Logs y Domains; `RESEND_API_KEY` en Netlify; resend-status.com |
+| La tarea de correos o el informe no se ejecutaron | Netlify → Functions → correos-cron / informe-cron y sus registros |
+| Muchos errores de la API o de la web | Tabla `registros`: eventos `api_error`, `api_inesperado`, `web_error` |
+
+## Errores de la web (navegador)
+
+La web (`assets/js/main.js`, arriba del todo) manda a `POST /api/error` los errores de JavaScript que ven los socios: la página (sin parámetros), el mensaje y el archivo/línea. Nada del socio. Como mucho 5 por página, sin repetir, y no los de extensiones del navegador ni los fallos de red. Quedan como `web_error` y suman `errores:web`.
+
+## Seguridad y pruebas
+
+- `npm test` (también en GitHub Actions en cada cambio, `.github/workflows/pruebas.yml`): servidor, emails, vigilancia y `test/seguridad.test.js`.
+- `test/seguridad.test.js` comprueba: la administración da 401 sin su sesión (también con la de un socio o firmada con otro secreto); CORS solo desde la web; 405/404; cabeceras de seguridad (`nosniff`, `DENY`, `no-store`, HSTS) en todas las respuestas; los errores no devuelven detalles; ninguna clave, token ni email personal en el repositorio; todas las páginas con CSP sin `unsafe-inline`/`unsafe-eval` en los scripts; enlaces externos con `noopener`; el JavaScript sin `innerHTML`, `eval` ni `document.write`.
+- La página de la API en Netlify lleva cabeceras de seguridad (`netlify.toml`).
 
 ## Contadores (tabla `estadisticas`)
 
@@ -113,6 +181,10 @@ Una fila por día de Madrid y clave. Solo números.
 | `correos:pasadas`, `correos:revisadas`, `correos:errores`, `correos:pendientes` | Resumen de cada pasada de la revisión |
 | `fase:<antes>><después>` | Cambios de fase vistos en la revisión |
 | `errores:api`, `errores:api:<ruta>`, `errores:inesperado`, `errores:resend` | Errores |
+| `emails:fallo` | Email de la web (o de la vigilancia/informe) que Resend no envió |
+| `errores:web` | Error de JavaScript en el navegador (`POST /api/error`) |
+| `informe:enviado` | El informe de la mañana salió (lo mira la vigilancia) |
+| `vigilancia:pasadas`, `vigilancia:caidas` | Pasadas de la vigilancia de cada hora y cuántas vieron algo caído |
 
 Las visitas se cuentan desde la web con `navigator.sendBeacon` a `POST /api/visita`: sin cookies ni nada guardado en el navegador. Los bots, las páginas preparadas por detrás que no se llegan a abrir y los navegadores automatizados no cuentan. Para ver un día a mano en Supabase:
 
@@ -122,7 +194,7 @@ select clave, valor from public.estadisticas where dia = '2026-12-24' order by v
 
 ## Revisión diaria de fallos (Claude)
 
-Además del informe, una tarea programada de Claude se ejecuta cada mañana después del informe. Revisa los registros de Netlify de las últimas 24 h (respuestas 5xx y los eventos de error de arriba) y los contadores de Supabase. Si encuentra un fallo, lo investiga y avisa. No cambia nada en producción sin preguntar.
+Además del informe, una tarea programada de Claude se ejecuta cada mañana después del informe. Revisa `/api/salud`, la tabla `registros` (errores, avisos, emails fallidos, errores de la web y la vigilancia de las últimas 24 h), los registros de Netlify, los contadores de Supabase y si hay incidencias «Caída» abiertas en GitHub. Si encuentra un fallo, lo investiga y avisa. No cambia nada en producción sin preguntar.
 
 ## Variables de entorno (Netlify)
 

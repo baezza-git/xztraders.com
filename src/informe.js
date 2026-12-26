@@ -11,8 +11,11 @@ import { createHmac } from 'node:crypto';
 import { madridDay } from './estadisticas.js';
 import { EXCHANGES } from './tiers.js';
 import { cashbackSummary, cashbackWorkbook } from './solicitudes.js';
+import { log } from './log.js';
 
 const DAY = 86_400_000;
+// Desde este día existe la vigilancia de cada hora (src/vigilancia.js).
+const VIGILANCIA_DESDE = '2026-12-28';
 export const RESEND_DAILY_LIMIT = 100; // plan gratis de Resend
 const STAGES = [
   ['uid', 'UID sin vincular'],
@@ -120,6 +123,10 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
   if (s['correos:errores']) alerts.push(`La revisión de correos no pudo comprobar ${s['correos:errores']} cuenta(s) con el exchange.`);
   if (s['correos:pendientes']) alerts.push(`No dio tiempo a revisar ${s['correos:pendientes']} cuenta(s): se revisan primero hoy. Si se repite, hay que pasarla más veces al día.`);
   if (s['errores:resend']) alerts.push(`Resend no envió ${s['errores:resend']} email(s).`);
+  if (s['emails:fallo']) alerts.push(`${s['emails:fallo']} email(s) de la web (verificación, contraseña…) no se pudieron enviar: mira los registros (evento email_fallo).`);
+  if (s['errores:web']) alerts.push(`La web tuvo ${s['errores:web']} error(es) de JavaScript en el navegador de los socios (evento web_error).`);
+  if (day >= VIGILANCIA_DESDE && !s['vigilancia:pasadas']) alerts.push('La vigilancia de cada hora (vigilancia-cron) no se ejecutó ayer. Mira los registros de Netlify.');
+  if (s['vigilancia:caidas']) alerts.push(`La vigilancia vio ${s['vigilancia:caidas']} vez/veces algo caído (web, API, base de datos o correo): mira los registros (evento salud_alerta).`);
   if (s['errores:api']) alerts.push(`La API devolvió ${s['errores:api']} error(es) del servidor: ${pick(s, 'errores:api:').map(([k, n]) => `${k} (${n})`).join(', ') || 'ver registros'}.`);
   if (s['errores:inesperado']) alerts.push(`${s['errores:inesperado']} error(es) inesperado(s) en la API: mira los registros (evento api_inesperado).`);
   if (emailsTotal >= RESEND_DAILY_LIMIT * 0.8) alerts.push(`Se enviaron ${emailsTotal} emails: cerca del límite gratis de Resend (${RESEND_DAILY_LIMIT} al día).`);
@@ -303,7 +310,7 @@ export async function checkNewUids(all, { check, now, budgetMs = 60_000, pauseMs
       const c = await Promise.race([check(a), new Promise((_, no) => (timer = setTimeout(() => no(new Error('sin respuesta a tiempo')), left)))]);
       if (!c.error && c.result) out[a.id] = c.result;
     } catch (err) {
-      console.error(`Informe: UID sin comprobar (${err.message})`);
+      log('aviso', 'informe_uid_sin_comprobar', { error: err.message });
     } finally {
       clearTimeout(timer);
     }
@@ -322,7 +329,7 @@ export async function sendReport({ env, accounts, stats, mailer, check = null, n
   try {
     cashback = accounts.cashbackList ? await accounts.cashbackList() : [];
   } catch (err) {
-    console.error(`Informe: solicitudes de cashback sin leer (${err.message})`);
+    log('aviso', 'informe_solicitudes_sin_leer', { error: err.message });
   }
   const all = await accounts.all();
   const uidChecks = await checkNewUids(all, { check, now });

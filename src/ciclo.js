@@ -19,6 +19,7 @@
    ========================================================================== */
 
 import { BTC_DIARIO } from './data/btc-diario.js';
+import { log } from './log.js';
 
 export const DAY = 86_400;
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 1000;
@@ -282,13 +283,13 @@ export async function loadCycle(fetchImpl = fetch, now = Date.now()) {
   try {
     extra = await fetchRecentDays(lastT + DAY, fetchImpl, now);
   } catch (err) {
-    console.error(`Ciclo: ${err.message}`);
+    log('aviso', 'ciclo_fuente_fallo', { error: err.message });
   }
   let nextHalving;
   try {
     nextHalving = await fetchNextHalving(fetchImpl, now);
   } catch (err) {
-    console.error(`Ciclo: ${err.message}`);
+    log('aviso', 'ciclo_fuente_fallo', { error: err.message });
     nextHalving = fallbackNextHalving();
   }
   return analyzeCycles(mergeDaily(BTC_DIARIO, extra), { now: Math.floor(now / 1000), nextHalving });

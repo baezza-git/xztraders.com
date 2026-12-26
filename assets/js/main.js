@@ -43,7 +43,36 @@ const API = {
   ballenas: `${API_BASE}/api/mercado/ballenas`,
   ciclo: `${API_BASE}/api/mercado/ciclo`,
   cashback: `${API_BASE}/api/cashback`,
+  error: `${API_BASE}/api/error`,
 };
+
+// Errores de JavaScript de la web: se mandan al servidor (/api/error →
+// registro «web_error» y contador «errores:web» del informe y la revisión
+// diaria). Solo la página, el mensaje y el archivo/línea; nada del socio.
+// Como mucho 5 por página y sin repetir. No los de extensiones del navegador.
+(() => {
+  if (typeof window === 'undefined' || !navigator.sendBeacon || navigator.webdriver) return;
+  const seen = new Set();
+  const report = (m, s, l, t) => {
+    const msg = String(m || '').slice(0, 200);
+    if (!msg || msg === 'Script error.' || seen.size >= 5 || seen.has(msg)) return;
+    if (s && !String(s).startsWith(location.origin)) return;
+    seen.add(msg);
+    try {
+      navigator.sendBeacon(API.error, JSON.stringify({ p: location.pathname, m: msg, s: s || '', l: Number.isInteger(l) ? l : null, t }));
+    } catch {}
+  };
+  window.addEventListener('error', (e) => {
+    if (e.target && e.target !== window) return; // imágenes o scripts que no cargan
+    report(e.message, e.filename, e.lineno, 'error');
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason;
+    // Fallos de red (sin conexión, API caída): ya los ve el servidor o el socio.
+    if (r && (r.name === 'AbortError' || r.name === 'TypeError' && /fetch|network|load/i.test(r.message))) return;
+    report(r?.message || String(r), r?.stack?.match(/https?:\/\/[^\s)]+/)?.[0]?.replace(/:\d+:\d+$/, '') || location.href, null, 'promesa');
+  });
+})();
 
 // App web: estado de la instalación (lo usan initInstall y el menú «Más»).
 let installEvent = null;
