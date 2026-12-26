@@ -16509,7 +16509,39 @@ body[data-page="panel"] .page-head + section {
 .adm-uid__deps td:nth-child(2) {
   white-space: nowrap;
 }
-/* En el móvil, las tablas de «Consultar UID» caben enteras (sin deslizar). */
+/* «Le devolvió LBANK»: verde si llega al 10 %, rojo si falta (con cuánto). */
+.adm-uid__days td.adm-uid__ten {
+  color: var(--up);
+}
+.adm-uid__days th.adm-uid__back-h {
+  min-width: 4.5em;
+  white-space: normal;
+}
+.adm-uid__days td.adm-uid__back {
+  color: var(--text-2);
+}
+.adm-uid__days td.adm-uid__back.is-ok {
+  color: var(--up);
+}
+.adm-uid__days td.adm-uid__back.is-low {
+  color: var(--down);
+}
+.adm-uid__days td.adm-uid__back.is-wait {
+  color: var(--text-3);
+}
+.adm-uid__miss,
+.adm-uid__vol-m {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: normal; /* «faltan 30,28» y «623.123,86 vol.» bajan de línea si no caben */
+}
+.adm-uid__vol-m {
+  display: none;
+  color: var(--text-3);
+}
+/* En el móvil, las tablas de «Consultar UID» caben enteras (sin deslizar):
+   menos relleno y el volumen debajo del día (sin su columna). */
 @media (max-width: 560px) {
   .adm-uid__out {
     padding: 16px 12px;
@@ -16520,6 +16552,21 @@ body[data-page="panel"] .page-head + section {
   .adm-uid__days th,
   .adm-uid__days td {
     padding: 7px 4px;
+  }
+  .adm-uid__days .adm-uid__vol {
+    display: none;
+  }
+  .adm-uid__vol-m {
+    display: block;
+  }
+}
+@media (max-width: 360px) {
+  .adm-uid__days {
+    font-size: 12px;
+  }
+  .adm-uid__days th,
+  .adm-uid__days td {
+    padding: 7px 3px;
   }
 }
 

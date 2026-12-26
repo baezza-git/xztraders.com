@@ -203,6 +203,7 @@
   const UID_ERRORS = { invalid_uid: 'Ese UID no tiene el formato de LBANK (LBA… o solo números).', bad_date: 'Elige una fecha de hoy o anterior.', busy: 'LBANK está ocupado ahora mismo. Prueba en un minuto.', unavailable: 'LBANK no ha respondido. Prueba en un minuto.' };
   const nf4 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const usdt4 = (n) => `${nf4.format(n || 0)} USDT`;
+  const nf8 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 8 });
   // «11 dic, 20:09» (hora de España), corto para el móvil. El día («18 dic»): shortDay, más abajo.
   const shortWhen = (ms) => {
     const t = new Date(ms);
@@ -321,13 +322,65 @@
       return row;
     };
     const thead = el('thead');
-    thead.append(tr(['Día', 'Volumen', 'Comisión', '10 %'], 'th'));
+    thead.append(tr(['Día', 'Volumen', 'Comisión', '10 %', 'Le devolvió LBANK'], 'th'));
+    thead.querySelector('th:nth-child(2)').className = 'adm-uid__vol';
+    thead.querySelector('th:nth-child(5)').className = 'adm-uid__back-h';
     const tbody = el('tbody');
     // Sin «USDT» en cada celda ni el año (sale arriba): así cabe en el móvil.
-    r.days.forEach((d) => tbody.append(tr([shortDay(d.date), nf2.format(d.volume || 0), nf4.format(d.fee || 0), nf4.format((d.fee || 0) * 0.1)])));
+    // En el móvil, el volumen va en pequeño debajo del día (sin su columna).
+    const cells = new Map(); // día → celda de «Le devolvió LBANK»
+    r.days.forEach((d) => {
+      const row = tr(['', nf2.format(d.volume || 0), nf4.format(d.fee || 0), nf4.format((d.fee || 0) * 0.1), '…']);
+      row.children[0].append(shortDay(d.date), el('small', 'adm-uid__vol-m', `${nf2.format(d.volume || 0)} vol.`));
+      row.children[1].className = 'adm-uid__vol';
+      row.children[3].className = 'adm-uid__ten';
+      row.children[4].className = 'adm-uid__back is-wait';
+      cells.set(d.date, { cell: row.children[4], share: (d.fee || 0) * 0.1 });
+      tbody.append(row);
+    });
     table.append(thead, tbody);
-    box.append(scrollable(table), el('p', 'adm-uid__raw', 'Importes en USDT. Días de LBANK (de 17:00 a 17:00 en España, en invierno).'));
+    box.append(
+      scrollable(table),
+      el('p', 'adm-uid__raw', 'Importes en USDT. Días de LBANK (de 17:00 a 17:00 en España, en invierno). «Le devolvió LBANK»: lo que LBANK le ingresó ese día de tu comisión (lo paga a las 3:02 del día siguiente). En rojo, si es menos del 10 % de su comisión.'),
+    );
+    fillReceived(r.uid, cells);
     return box;
+  }
+
+  // «Le devolvió LBANK» (GET /api/admin/uid?devuelto=…): de 5 en 5 días, uno
+  // detrás de otro (LBANK deja pocas consultas), rellenando la columna.
+  let receivedRun = 0;
+  async function fillReceived(uid, cells) {
+    const run = ++receivedRun;
+    const days = [...cells.keys()];
+    for (let i = 0; i < days.length; i += 5) {
+      const batch = days.slice(i, i + 5);
+      const q = new URLSearchParams({ uid, devuelto: batch.join(',') });
+      const json = await fetch(`${UID_API}?${q}`, { headers: { Authorization: `Bearer ${store.get()}` } })
+        .then((r) => r.json())
+        .catch(() => ({}));
+      if (run !== receivedRun) return; // otra consulta: esta ya no se ve
+      const byDay = new Map((json.ok ? json.dias : []).map((d) => [d.date, d]));
+      for (const date of batch) showReceived(cells.get(date), byDay.get(date));
+    }
+  }
+  function showReceived({ cell, share }, d) {
+    cell.classList.remove('is-wait', 'is-ok', 'is-low');
+    if (d?.estado === 'ok') {
+      // Bien si llega al 10 % (con medio céntimo de margen por los redondeos de LBANK).
+      const low = d.devuelto + Math.max(0.00005, share * 0.005) < share;
+      cell.textContent = nf4.format(d.devuelto);
+      cell.dataset.exacto = nf8.format(d.devuelto); // lo que ingresó LBANK, con sus 8 decimales
+      cell.classList.add(low ? 'is-low' : 'is-ok');
+      cell.title = `${nf8.format(d.devuelto)} USDT. ${low ? `Faltan ≈ ${nf4.format(share - d.devuelto)} USDT` : 'Cuadra con el 10 %'}`;
+      if (low) cell.append(el('small', 'adm-uid__miss', `faltan ${nf4.format(share - d.devuelto)}`));
+    } else if (d?.estado === 'pendiente') {
+      cell.textContent = 'Aún no';
+      cell.title = 'LBANK lo paga a las 3:02 del día siguiente';
+    } else {
+      cell.textContent = '—';
+      cell.title = 'LBANK no ha respondido. Vuelve a consultar en un minuto.';
+    }
   }
 
   // ---------- Estadísticas en directo (GET /api/admin/estadisticas) ----------

@@ -28,7 +28,7 @@ Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreg
 | `cuentas.test.js`, `perfil.test.js` | Registro, verificación, contraseña, alias y foto |
 | `cashback.test.js`, `solicitudes.test.js` | Cálculo del 10 % y solicitudes |
 | `correos.test.js`, `informe.test.js`, `informe-job.test.js`, `estadisticas-admin.test.js` | Emails automáticos, informe y estadísticas |
-| `afiliados.test.js`, `kickback.test.js`, `revenue.test.js`, `consulta.test.js`, `bingx.test.js` | Administración y exchanges |
+| `afiliados.test.js`, `kickback.test.js`, `revenue.test.js`, `consulta.test.js`, `bingx.test.js` | Administración y exchanges. `consulta.test.js` también «Le devolvió LBANK»: un solo día y ese socio, días aún sin pagar, páginas, fallos de LBANK, caché, sin tiempo y días o UID malos |
 | `funciones.test.js` | Las funciones de Netlify (`netlify/functions/*.mjs`): horarios, clave de los cron, sin configuración, corte tras 5 fallos seguidos del exchange, alertas de vigilancia, `blobs.js` |
 | `fallos-externos.test.js` | LBANK y BingX caídos o con respuestas raras, sesiones manipuladas o caducadas, revenue con fallos parciales, visitas que fallan |
 | `velas.test.js` | `/api/mercado/velas`: sesión y depósito, monedas, temporalidades y páginas permitidas, 300 + páginas de 100 en orden con el volumen en USDT, velas rotas, caché, y OKX caído, vacío o sin JSON |
@@ -54,7 +54,7 @@ NODE_PATH=$(npm root -g) npm run test:web     # aquí Playwright ya está instal
 | --- | --- |
 | `test-web/paginas.test.mjs` | Todas las páginas, en móvil y escritorio: sin errores de JavaScript, sin archivos que falten, sin desborde lateral, sin redirigir (las de socio, con sesión) |
 | `test-web/recorridos.test.mjs` | Registro guiado completo (LBANK y BingX, UID mal, email, confirmar y entrar), acceso con contraseña mal y bien, páginas de socio sin sesión o caducada, tarjeta de cashback de Inicio (sin pedir, pendiente, aprobado, BingX), solicitar cashback, páginas bloqueadas sin depósito, alias del perfil, administración (master sí, socio no), calculadora de la portada, visitas y errores de la web |
-| `test-web/admin-uid.test.mjs` | «Consultar UID» de la administración: las tablas caben enteras en el móvil (también a 320 px) y en el escritorio, con el día, el volumen, la comisión y el 10 % a la vista |
+| `test-web/admin-uid.test.mjs` | «Consultar UID» de la administración: las tablas caben enteras en el móvil (también a 320 px) y en el escritorio, con el día, el volumen, la comisión, el 10 % y «Le devolvió LBANK» (verde, rojo con lo que falta o «—»), pedido de 5 en 5 días |
 | `test-web/cashback-hora.test.mjs` | La hora del pago del cashback (10:02 de China): «3:02» en invierno y «4:02» en verano en la portada (también los días del cambio de hora), la página de cashback y la tarjeta de Inicio; nunca «4:00» |
 | `test-web/velas.test.mjs` | Volume Profile, Fibonacci y EMA 200 con todas las monedas (también «Más monedas»): cada una con sus precios y desde nuestro servidor; si falla, desde OKX; si fallan los dos, aviso con la moneda, sin cifras de la anterior y aviso al servidor; cambios rápidos de moneda; el móvil |
 | `test-web/embudo.test.mjs` | El registro guiado como una persona: lo que se apunta en cada paso (LBANK y BingX, enlace o «ya tengo», errores, vuelve, confirmación), que los navegadores automáticos no cuentan y la administración (también que la tabla cabe en el móvil) |

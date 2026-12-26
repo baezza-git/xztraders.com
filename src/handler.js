@@ -42,7 +42,7 @@ import { fetchTopTraders } from './ballenas.js';
 import { unsubOk } from './correos.js';
 import { isBot, madridDay, supabaseStats, track, visitPath } from './estadisticas.js';
 import { clearLogs, flushLogs, log, loggedMailer } from './log.js';
-import { lookupUid } from './consulta.js';
+import { lookupUid, receivedByDay, resetDevuelto } from './consulta.js';
 import { liveStats } from './informe.js';
 import { exchangeStats, resetAfiliados } from './afiliados.js';
 import { kickbackCheck, resetKickback } from './kickback.js';
@@ -79,6 +79,7 @@ export function resetState() {
   resetAfiliados();
   resetKickback();
   resetRevenue();
+  resetDevuelto();
   resetHealth();
   webErrorWindow = { at: 0, n: 0 };
   clearLogs();
@@ -1151,6 +1152,13 @@ async function uidAdmin(request, env, ctx) {
   if (!config.apiKey || !config.secretKey) return json({ ok: false, code: 'unavailable' }, 503);
   if (await checkLbankBudget({ now: ctx.now, store: ctx.limitStore })) return json({ ok: false, code: 'busy' }, 503, { 'Retry-After': '60' });
   const url = new URL(request.url);
+  // «Le devolvió LBANK»: lo ingresado al socio esos días (como mucho 5 por consulta).
+  if (url.searchParams.has('devuelto')) {
+    const r = await receivedByDay({ uid: url.searchParams.get('uid'), dias: url.searchParams.get('devuelto'), now: ctx.now, config, fetchImpl: ctx.fetchImpl, ...(ctx.sleep ? { sleep: ctx.sleep } : {}) });
+    if (!r.ok) return json(r, 400);
+    log('info', 'admin_uid_devuelto', { dias: r.dias.length });
+    return json(r, 200);
+  }
   try {
     const r = await lookupUid({ uid: url.searchParams.get('uid'), desde: url.searchParams.get('desde'), now: ctx.now, config, fetchImpl: ctx.fetchImpl });
     if (!r.ok) return json(r, 400);
@@ -1236,7 +1244,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
-  else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore });
+  else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
   else if (path === '/api/admin/estadisticas') response = await statsAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats });
     else if (path === '/api/admin/kickback') response = await kickbackAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
     else if (path === '/api/admin/revenue') response = await revenueAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });

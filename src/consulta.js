@@ -9,6 +9,7 @@ import { LBankError, lbankGet } from './lbank.js';
 import { DAY_MS, dayStart, LBANK_OFFSET_MS } from './history.js';
 import { parseUid } from './member.js';
 import { log } from './log.js';
+import { payTime } from './cashback.js';
 
 const USER_INFO_PATH = '/affiliate-api/v2/invite/user/info';
 const TRADE_PATH = '/affiliate-api/v2/trade/user';
@@ -100,4 +101,90 @@ export async function lookupUid({ uid: raw, desde, now, config, fetchImpl = fetc
     lbank,
     deposits: deps,
   };
+}
+
+/* ==========================================================================
+   «Le devolvió LBANK» (GET /api/admin/uid?uid=…&devuelto=AAAA-MM-DD,…): lo que
+   LBANK ingresó a ese socio de tu comisión, día a día, para compararlo con el
+   10 % de su comisión. /commission/details/trade_with_deduction de un solo
+   día de LBANK: `commission` = lo que RECIBE el socio (ver src/kickback.js).
+   Un día se puede mirar cuando LBANK ya lo ha pagado (10:02 de China del día
+   siguiente, payTime). Como mucho DEVUELTO_MAX días por consulta, seguidas y
+   despacio (LBANK: 5 consultas cada 10 s). Los días cerrados, 10 min en caché.
+   ========================================================================== */
+const RECEIVED_PATH = '/affiliate-api/v2/commission/details/trade_with_deduction';
+export const DEVUELTO_MAX = 5;
+const DEVUELTO_PACE_MS = 1_200;
+const DEVUELTO_BUDGET_MS = 7_500; // la función de Netlify corta a los 10 s
+const DEVUELTO_PAGES = 5;
+const DEVUELTO_CACHE_MS = 10 * 60_000;
+const devueltoCache = new Map(); // `${uid}:${día}` → { at, value }
+export const resetDevuelto = () => devueltoCache.clear();
+const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const idOf = (r) => String(r?.openId || r?.memberOpenId || r?.numOpenId || '').toUpperCase();
+
+// 'AAAA-MM-DD,…' → días válidos (sin repetir, de los últimos 90), o null.
+export function devueltoDays(raw, now) {
+  const list = [...new Set(String(raw ?? '').split(',').map((d) => d.trim()).filter(Boolean))];
+  if (!list.length || list.length > DEVUELTO_MAX) return null;
+  const days = list.map((d) => ({ date: d, start: lookupFrom(d, now) }));
+  if (days.some((d) => d.start === null || dateOf(d.start) !== d.date)) return null;
+  return days;
+}
+
+/**
+ * { ok: true, uid, dias: [{ date, estado: 'ok', devuelto, comision } |
+ *   { date, estado: 'pendiente' | 'sin_tiempo' | 'error' }] }
+ * o { ok: false, code: 'invalid_uid' | 'bad_date' }.
+ */
+export async function receivedByDay({ uid: raw, dias, now, config, fetchImpl = fetch, sleep = realSleep, clock = Date.now }) {
+  const id = parseUid(raw);
+  if (!id) return { ok: false, code: 'invalid_uid' };
+  const days = devueltoDays(dias, now);
+  if (!days) return { ok: false, code: 'bad_date' };
+  const uid = (id.openId || id.numOpenId).toUpperCase();
+  const options = { apiKey: config.apiKey, secretKey: config.secretKey, baseUrl: config.baseUrl, fetchImpl, timeoutMs: 5_000 };
+  const deadline = clock() + DEVUELTO_BUDGET_MS;
+  let asked = 0;
+  const out = [];
+  for (const { date, start } of days) {
+    // LBANK lo paga (y lo publica) a las 10:02 de China del día siguiente.
+    if (now < payTime(start)) {
+      out.push({ date, estado: 'pendiente' });
+      continue;
+    }
+    const hit = devueltoCache.get(`${uid}:${date}`);
+    if (hit && now - hit.at < DEVUELTO_CACHE_MS) {
+      out.push(hit.value);
+      continue;
+    }
+    if (clock() > deadline) {
+      out.push({ date, estado: 'sin_tiempo' });
+      continue;
+    }
+    try {
+      let devuelto = 0;
+      let comision = 0;
+      let found = false;
+      for (let page = 0; page < DEVUELTO_PAGES; page++) {
+        if (asked++) await sleep(DEVUELTO_PACE_MS);
+        const rows = await lbankGet(RECEIVED_PATH, { ...id, startTime: start, endTime: start + DAY_MS - 1, start: page * 100, pageSize: 100 }, options);
+        const list = Array.isArray(rows) ? rows : [];
+        for (const r of list.filter((x) => idOf(x) === uid)) {
+          found = true;
+          devuelto += Number(r.commission) || 0;
+          comision += Number(r.fee) || 0;
+        }
+        if (found || list.length < 100 || clock() > deadline) break;
+      }
+      const value = { date, estado: 'ok', devuelto: round(devuelto, 8), comision: round(comision, 4) };
+      devueltoCache.set(`${uid}:${date}`, { at: now, value });
+      out.push(value);
+    } catch (err) {
+      if (!(err instanceof LBankError) && err?.name !== 'TimeoutError' && err?.name !== 'AbortError') throw err;
+      log('aviso', 'consulta_devuelto_fallo', { error: String(err.message).slice(0, 120) });
+      out.push({ date, estado: 'error' });
+    }
+  }
+  return { ok: true, uid, dias: out };
 }

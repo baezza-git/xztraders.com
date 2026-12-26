@@ -119,6 +119,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `limite_bloqueado` | api | aviso | Alguien superó un límite (`ip`, `uid` o `uids`) |
 | `lbank_fallo`, `bingx_fallo`, `lbank_cupo_agotado` | api | error / aviso | El exchange no respondió o dio error (`error`, `codigo`, `estado`) |
 | `cuentas_fallo` | api | error | Supabase o Resend fallaron al registrar, entrar, etc. |
+| `consulta_devuelto_fallo` | api | aviso | «Consultar UID»: LBANK no respondió lo que le devolvió a un socio un día (en la tabla sale «—») |
 | `mercado_fallo` | api | aviso | Una fuente de mercado no respondió (`fuente`: mapa, scalping, velas —con `moneda` y `tf`—, noticias…) |
 | `config_falta_secreto` | api | error | Falta una variable de entorno (`secreto`) |
 | `admin_login`, `admin_login_fallido` | api | info / aviso | Entradas a la administración |
