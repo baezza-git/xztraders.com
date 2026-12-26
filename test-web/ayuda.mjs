@@ -64,6 +64,9 @@ export async function start() {
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
     page.on('response', (r) => r.status() >= 400 && r.url().startsWith(web) && failed.push(`${r.status()} ${r.url()}`));
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|xztraders-socios\.netlify\.app)/, (r) => r.abort());
+    // Nada de internet: tampoco los WebSocket (Binance en directo). Se abren
+    // pero no llega nada, como un mercado parado.
+    await ctx.routeWebSocket(/^wss?:\/\//, () => {});
     await ctx.route(/xztraders-socios\.netlify\.app\/api\//, async (r) => {
       const u = new URL(r.request().url());
       try {
