@@ -6989,7 +6989,8 @@ function initSignup() {
   const STEP_NAMES = ['bienvenida', 'exchange', 'uid', 'enviado'];
   const LAST = 3;
 
-  let state = { step: 0, ex: 'lbank', uid: '', email: '' };
+  // Sin exchange elegido de entrada: lo elige el usuario (o viene en ?ex=).
+  let state = { step: 0, ex: '', uid: '', email: '' };
   try {
     const saved = JSON.parse(localStorage.getItem(SIGNUP_KEY));
     if (saved && Date.now() - saved.at < SIGNUP_DAYS * 86_400_000) {
@@ -7009,8 +7010,10 @@ function initSignup() {
 
   // Exchange: textos, enlace de registro y formato del UID.
   const setExchange = (ex) => {
-    state.ex = ex === 'bingx' ? 'bingx' : 'lbank';
+    state.ex = ex === 'bingx' || ex === 'lbank' ? ex : '';
     const bingx = state.ex === 'bingx';
+    // El aviso y los botones, solo con un exchange elegido.
+    card.querySelectorAll('[data-su-ex-need]').forEach((n) => (n.hidden = !state.ex));
     card.querySelectorAll('[data-su-ex]').forEach((b) => {
       const on = b.dataset.suEx === state.ex;
       b.classList.toggle('is-on', on);
@@ -7039,6 +7042,7 @@ function initSignup() {
   // Paso visible, barra de progreso y botón atrás. El paso 0 no cuenta.
   const show = (n, { push = true, focus = true } = {}) => {
     state.step = Math.max(0, Math.min(LAST, n));
+    if (state.step === 2 && !state.ex) state.step = 1; // sin exchange elegido, aún no hay datos
     steps.forEach((s) => {
       const on = Number(s.dataset.suStep) === state.step;
       s.hidden = !on;
@@ -7101,7 +7105,7 @@ function initSignup() {
   function validateUid(strict) {
     const uid = uidInput.value.replace(/\s+/g, '').toUpperCase();
     if (uidInput.value !== uid) uidInput.value = uid;
-    const ok = SIGNUP_UID[state.ex].test(uid);
+    const ok = (SIGNUP_UID[state.ex] || SIGNUP_UID.lbank).test(uid);
     if (ok && state.step === 2) trackFunnel('datos');
     uidHint.classList.toggle('is-ok', ok);
     uidHint.textContent = ok
