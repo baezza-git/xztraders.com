@@ -3588,13 +3588,13 @@ function renderCashbackToday(profile, state = cbCachedState()) {
   const tail = starts
     ? starts
     : !volume
-      ? 'Aún no has operado hoy: cada operación de futuros suma.'
+      ? 'Aún no has operado hoy.'
       : active
         ? `Lo cobras ${cbWhen(cbOpenDay(now).payAt, now)}.`
         : state?.estado === 'pendiente'
-          ? 'Cuando aprobemos tu solicitud, lo cobrarás cada día a las 4:00.'
-          : 'Solicita el cashback y lo cobrarás cada día a las 4:00.';
-  setText('[data-cb-today-note]', `${at}se actualiza cada 10 min. ${tail} Cashback aproximado y a la baja: el importe exacto lo calcula LBANK.`);
+          ? 'Lo cobrarás cuando aprobemos tu solicitud.'
+          : 'Solicítalo para cobrarlo.';
+  setText('[data-cb-today-note]', `${at}cada 10 min. ${tail} Aproximado: el importe exacto lo calcula LBANK.`);
 }
 
 // Inicio: la tarjeta del cashback (lo cobrado hoy, lo que se cobra mañana y el mes).
@@ -3666,7 +3666,7 @@ function renderCashbackPage(profile, state = cbCachedState()) {
     tbody.append(tr);
   }
   table.replaceChildren(thead, tbody);
-  setText('[data-cb-note]', '≈ Aproximado y a la baja: el 10 % de la comisión que pagas de verdad (sin bonos ni cupones). El importe exacto lo calcula y lo paga LBANK.');
+  setText('[data-cb-note]', '≈ Aproximado: el 10 % de la comisión que pagas de verdad. El importe exacto lo paga LBANK.');
   renderCashbackCalc();
 }
 
@@ -3752,9 +3752,9 @@ function renderCashbackRequest(state, { error } = {}) {
   box.classList.toggle('is-no', estado === 'rechazado');
   const now = Date.now();
   const copy = {
-    null: ['GRATIS', 'Activa tu cashback', 'Solicítalo y lo activamos en tu cuenta de LBANK: te devolvemos el 10 % de tus comisiones de futuros, cada día.'],
-    pendiente: ['PENDIENTE', 'Solicitud enviada', `La revisamos y activamos tu cashback en LBANK. Cuando esté aprobada, verás aquí lo que cobras cada día.${state?.solicitado ? ` Solicitado ${cbWhen(state.solicitado, now)}.` : ''}`],
-    rechazado: ['NO APROBADA', 'Solicitud no aprobada', 'Escríbenos por Soporte y lo revisamos contigo. También puedes volver a solicitarlo.'],
+    null: ['GRATIS', 'Activa tu cashback', 'Pídelo una vez y lo activamos en tu cuenta de LBANK.'],
+    pendiente: ['PENDIENTE', 'Solicitud enviada', `La revisamos y te avisamos. Luego verás aquí lo que cobras cada día.${state?.solicitado ? ` Solicitado ${cbWhen(state.solicitado, now)}.` : ''}`],
+    rechazado: ['NO APROBADA', 'Solicitud no aprobada', 'Escríbenos por Soporte o vuelve a solicitarlo.'],
   }[estado] || [];
   setText('[data-cb-req-badge]', copy[0] || '');
   setText('[data-cb-req-title]', copy[1] || '');
