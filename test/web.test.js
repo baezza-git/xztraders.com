@@ -145,6 +145,11 @@ describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
     }
     assert.match(MAIN, /fillPayClock\(\);/);
   });
+  it('la página de cashback avisa de que solo se devuelve operando futuros en LBANK', () => {
+    const t = visible(read('socios/cashback/index.html'));
+    assert.match(t, /Solo se devuelve cuando operas en futuros en LBANK\./);
+    assert.match(t, /10 % de la comisión de cada operación de futuros/);
+  });
   it('el cashback no está «próximamente»', () => {
     assert.deepEqual(offenders(/pr[oó]ximamente/i), []);
   });

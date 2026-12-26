@@ -4,7 +4,7 @@
 // la calculadora de la portada y el aviso de errores de la web.
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { DESKTOP, MOBILE, memberAccount, memberToken, start } from './ayuda.mjs';
+import { DESKTOP, MOBILE, memberAccount, memberToken, overflow, start } from './ayuda.mjs';
 import { madridDay } from '../src/estadisticas.js';
 
 let s;
@@ -180,6 +180,25 @@ describe('cashback (/socios/cashback/)', () => {
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  for (const [name, device] of [['móvil', MOBILE], ['escritorio', DESKTOP]]) {
+    it(`${name}: arriba, el aviso de que solo se devuelve operando futuros en LBANK (sin salirse)`, async () => {
+      const acc = await memberAccount(s.api);
+      const { page, ctx, errors } = await s.newPage({ device, token: memberToken({ acc: acc.id, uid: acc.uid }) });
+      await page.goto(`${s.web}/socios/cashback/`);
+      const notice = page.locator('[data-cb-futures]');
+      await notice.waitFor({ state: 'visible', timeout: 8000 });
+      assert.match(await notice.innerText(), /Solo se devuelve cuando operas en futuros en LBANK\./);
+      // Justo debajo del título, antes de «Hoy, en directo».
+      const [n, today] = await Promise.all([notice.boundingBox(), page.locator('.cb-today').boundingBox()]);
+      assert.ok(n.y < today.y);
+      const vw = page.viewportSize().width;
+      assert.ok(n.x >= 0 && n.x + n.width <= vw + 1, 'el aviso cabe');
+      assert.equal(await overflow(page), false);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+  }
 
   it('socios de BingX: la página dice que es solo de LBANK', async () => {
     const acc = await memberAccount(s.api, { exchange: 'bingx', uid: '12345678' });

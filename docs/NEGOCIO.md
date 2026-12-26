@@ -16,6 +16,7 @@ Qué ofrece XZ TRADERS, cómo se habla de ello y lo que el dueño ha decidido. S
 ## 2. Cashback (solo LBANK)
 
 - Es el **10 % de la comisión de futuros** que paga el socio, nunca del volumen. Lo paga **LBANK** cada día a las **10:02 de China**: **3:02 en España en invierno y 4:02 en verano**, por el día de LBANK anterior (UTC+8). Visto en la captura de un socio (pagos entre 03:01:57 y 03:02:14 en diciembre). En la web, los textos fijos llevan `<span data-cb-hora>3:02</span>` y `main.js` pone la hora de la época del año.
+- La página de cashback avisa arriba: «**Solo se devuelve cuando operas en futuros en LBANK.**» Mantenlo.
 - **No es automático:** el socio lo solicita en `/socios/cashback/` y queda «pendiente». El dueño lo da de alta en su panel de afiliado de LBANK y lo aprueba en `/socios/admin/`. Las solicitudes llegan en el Excel del informe diario.
 - En la web las cifras van siempre con «≈» y **redondeadas a la baja**, solo con la comisión pagada de verdad. Nunca mostrar más de lo que recibirá.
 - Inicio muestra arriba la tarjeta de cashback:
