@@ -186,6 +186,7 @@ Los enlaces tienen que empezar por `https://`. Los enlaces públicos (LBANK y tu
 
 ```bash
 npm test                          # pruebas (sin internet: LBANK, Supabase y Resend simulados)
+NODE_PATH=$(npm root -g) npm run test:web   # la web en el navegador (docs/PRUEBAS.md)
 npm run build                     # .min de main.js y styles.css (después de tocarlos)
 node scripts/api-local.mjs        # API local en memoria en http://localhost:8787
 python3 -m http.server 8766       # la web en http://localhost:8766

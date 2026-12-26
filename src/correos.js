@@ -264,6 +264,7 @@ export async function runMailJob({ env, accounts, mailer, check, stats = null, n
   const start = now();
   log('info', 'correos_inicio', {});
   const list = await accounts.forMail();
+  let streak = 0; // fallos seguidos del exchange
   for (const account of list) {
     if (now() - start > budgetMs) {
       out.pending = list.length - out.checked - out.skipped;
@@ -280,13 +281,15 @@ export async function runMailJob({ env, accounts, mailer, check, stats = null, n
       result = c.result;
     } catch (err) {
       log('error', 'correos_sin_comprobar', { cuenta: account.id, exchange: account.exchange, error: err.message });
-      if (++out.errors >= 5) {
+      out.errors++;
+      if (++streak >= 5) {
         log('error', 'correos_cortado', { motivo: '5 cuentas seguidas sin respuesta del exchange' });
         break; // el exchange no responde: mañana otra vez
       }
       continue;
     }
     out.checked++;
+    streak = 0;
     const t = now();
     const { patch, mail } = planFor(account, stageOf(result, t), t);
     if (patch.mail_stage && account.mail_stage) {

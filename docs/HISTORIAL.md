@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 26-12-2026 | Regla «todo con pruebas» (CLAUDE.md y `docs/PRUEBAS.md`). Pruebas nuevas: funciones de Netlify, fallos de LBANK/BingX, la web y las reglas de contenido (`test/web.test.js`) y 68 en el navegador (`test-web/`, `npm run test:web`, también en GitHub Actions). Arreglo: los correos automáticos se cortan tras 5 fallos **seguidos** del exchange (antes, 5 en total) (v=20261226d) |
 | 26-12-2026 | `docs/` y `supabase/` se publicaban en xztraders.com (sin secretos): ahora `_config.yml` los excluye, junto con `CLAUDE.md` y `.github`, y hay una prueba |
 | 26-12-2026 | Documentación para Claude: `CLAUDE.md` y `docs/` (arquitectura, publicar, pruebas, negocio, historial) y `scripts/api-local.mjs` |
 | 26-12-2026 | Registros completos (`log()` en todo el servidor, cada petición, cada email, errores de la web en `/api/error`, tabla `registros`), `/api/salud`, vigilancia cada hora con email, vigilancia de GitHub cada 30 min, cabeceras de seguridad, pruebas de seguridad y CI (v=20261226c) |

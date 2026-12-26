@@ -1116,6 +1116,10 @@ function me(request, env, { now }) {
   return json({ ok: true, profile: buildProfile(session, env, now) }, 200);
 }
 
+// Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
+// las mismas en config.path (lo comprueba test/funciones.test.js).
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
   let response;
@@ -1149,8 +1153,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   const counts = {};
   const count = (key, n = 1) => (counts[key] = (counts[key] || 0) + n);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
-  const allowed = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'],
-  '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] }[path];
+  const allowed = API_ROUTES[path];
 
   let response;
   if (!allowed) response = json({ ok: false, code: 'not_found' }, 404);

@@ -25,6 +25,9 @@ Guía para Claude. Se carga en cada sesión. Primero las reglas del dueño, lueg
 - **LBANK sin «Recomendado».** El socio elige el exchange; en el registro no hay ninguno elegido de entrada.
 - El marketing largo de los exchanges (imágenes, razones) va **solo en el área privada** (`/socios/exchanges/`), no en la portada.
 
+**Pruebas**
+- **Todo lleva pruebas exhaustivas**: cada funcionalidad y cada cambio que pida el dueño, en el mismo commit. Lo normal, los bordes, los fallos de fuera, la seguridad y, si toca la web, un recorrido en el navegador. Sin pruebas no está terminado. Lista y mapa de pruebas: `docs/PRUEBAS.md`.
+
 Más reglas de negocio: `docs/NEGOCIO.md`.
 
 ## 2. Qué es
@@ -47,11 +50,12 @@ Mapa de archivos y rutas: `docs/ARQUITECTURA.md`.
 2. Haz el cambio.
 3. Si tocas `assets/js/main.js` o `assets/css/styles.css`, ejecuta **`npm run build`**: genera los `.min` que usa la web. El minificador escapa los acentos (`í` → `\xED`), así que busca en `main.js`, no en `main.min.js`.
 4. Si cambian el JS o el CSS, **sube la versión** (cache-buster) en todos los HTML. Formato `vAAAAMMDD` + letra: `sed -i 's/v=VIEJA/v=NUEVA/g' $(grep -rl "v=VIEJA" --include=*.html . | grep -v node_modules)`. Versión actual: busca `main.min.js?v=` en `index.html`.
-5. Ejecuta **`npm test`**: todo tiene que pasar. GitHub Actions lo repite en cada push y comprueba que los `.min` están al día.
-6. Mira el cambio en el navegador con Playwright, en móvil y escritorio: sin errores ni desbordes. Cómo: `docs/PRUEBAS.md`.
-7. Haz el commit con el trailer de la sesión y súbelo a la rama: `git push -u origin claude/registro`.
-8. Manda las capturas y pregunta «¿Lo publico?».
-9. **Solo con el sí del dueño**, publica: `docs/PUBLICAR.md`. En resumen:
+5. **Escribe las pruebas** del cambio (lista en `docs/PRUEBAS.md` §0): en `test/` las del servidor y las reglas de la web; en `test-web/` los recorridos en el navegador. Comprueba que fallan si quitas el cambio.
+6. Ejecuta **`npm test`** y **`NODE_PATH=$(npm root -g) npm run test:web`**: todo tiene que pasar. GitHub Actions repite las dos en cada push y comprueba que los `.min` están al día.
+7. Mira el cambio en el navegador con Playwright, en móvil y escritorio: sin errores ni desbordes. Cómo: `docs/PRUEBAS.md`.
+8. Haz el commit con el trailer de la sesión y súbelo a la rama: `git push -u origin claude/registro`.
+9. Manda las capturas y pregunta «¿Lo publico?».
+10. **Solo con el sí del dueño**, publica: `docs/PUBLICAR.md`. En resumen:
    - Web: `git fetch -q origin main && git merge-base --is-ancestor origin/main HEAD && git push -q origin claude/registro:main`. Luego espera con curl hasta que salga el cambio (1 o 2 min).
    - Si cambió `src/`, `netlify/` o `netlify.toml`: publica en Netlify (herramienta `netlify-deploy-services-updater`, operación `deploy-site`, y luego el comando `npx @netlify/mcp` que devuelve). Comprueba `GET /api/salud` (ok) y `/api/admin/revenue` sin token (401).
    - Si cambió `supabase/socios.sql`: aplica solo lo nuevo con una migración de Supabase.

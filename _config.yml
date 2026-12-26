@@ -10,6 +10,7 @@ exclude:
   - src
   - scripts
   - test
+  - test-web
   # Documentación y configuración interna: tampoco se publican.
   - CLAUDE.md
   - docs

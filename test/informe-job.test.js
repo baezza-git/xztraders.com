@@ -45,4 +45,18 @@ describe('informe diario: cron y función de fondo', () => {
     await job(post({ 'x-informe-key': reportJobKey({ SESSION_SECRET }) }));
     assert.equal(mails().length, 1);
   });
+
+  it('al mandarlo, suma informe:enviado (lo mira la vigilancia) y el email queda en el registro', async () => {
+    await job(post({ 'x-informe-key': reportJobKey({ SESSION_SECRET }) }));
+    const sums = calls.filter((c) => c.url.includes('/rpc/sumar_estadisticas')).map((c) => JSON.parse(c.init.body).p_valores);
+    assert.ok(sums.some((v) => v['informe:enviado'] === 1));
+    const saved = calls.filter((c) => c.url.endsWith('/rest/v1/registros')).flatMap((c) => JSON.parse(c.init.body));
+    assert.ok(saved.some((r) => r.evento === 'email_enviado' && r.datos.tipo === 'informe'));
+  });
+
+  it('sin REPORT_TO no manda nada y queda como error', async () => {
+    delete process.env.REPORT_TO;
+    await job(post({ 'x-informe-key': reportJobKey({ SESSION_SECRET }) }));
+    assert.equal(mails().length, 0);
+  });
 });

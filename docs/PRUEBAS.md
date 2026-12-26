@@ -1,8 +1,24 @@
 # Pruebas
 
+## 0. La regla: todo con pruebas
+
+**Cada funcionalidad y cada cambio que pida el dueño lleva sus pruebas, exhaustivas, en el mismo commit.** Sin pruebas no está terminado. Es lo que evita que un cambio rompa otra cosa sin que nadie lo vea.
+
+Antes del commit, repasa esta lista:
+
+1. **Lo normal:** que funciona como se pidió (con los datos de un socio real de ejemplo).
+2. **Los bordes:** vacío, cero, el máximo, el mínimo, fechas límite (cambio de día de LBANK a las 00:00 UTC+8, de mes, de hora en Madrid).
+3. **Los fallos de fuera:** LBANK, BingX, Supabase o Resend caídos, lentos o con respuestas raras. La web no se rompe y queda un `log('error'|'aviso', …)`.
+4. **La seguridad:** sin sesión → 401; otro método → 405; datos mal formados → 400 sin detalles; un socio no ve datos de otro; sin emails ni claves en los registros.
+5. **La web:** si cambia una página o `main.js`, un test en el navegador (`test-web/`) que haga lo que haría el socio (hacer clic, rellenar, ver el resultado) en móvil y escritorio.
+6. **Las reglas del dueño:** si el cambio toca textos, que `test/web.test.js` las siga cumpliendo (y añade la regla nueva si el dueño da una).
+7. **Que el test falla sin el cambio:** estropéalo a propósito un momento y mira que el test se pone rojo. Un test que nunca falla no sirve.
+
+Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreglo (verde).
+
 ## 1. Pruebas automáticas (`npm test`)
 
-- `node --test` con todos los archivos de `test/`: unas 250 pruebas que tardan pocos segundos.
+- `node --test test/*.test.js`: unas 310 pruebas que tardan pocos segundos.
 - Se ejecutan también en GitHub Actions (`.github/workflows/pruebas.yml`) en cada push, y en el build de Netlify. Ahí, además, se comprueba que `main.min.js` y `styles.min.css` están al día.
 - **No pueden llamar a internet.** Cada módulo recibe un `fetchImpl` falso; las cuentas usan `memoryAccounts()`, los contadores `memoryStats()` y los almacenes son `Map` en memoria.
 
@@ -13,12 +29,32 @@
 | `cashback.test.js`, `solicitudes.test.js` | Cálculo del 10 % y solicitudes |
 | `correos.test.js`, `informe.test.js`, `informe-job.test.js`, `estadisticas-admin.test.js` | Emails automáticos, informe y estadísticas |
 | `afiliados.test.js`, `kickback.test.js`, `revenue.test.js`, `consulta.test.js`, `bingx.test.js` | Administración y exchanges |
+| `funciones.test.js` | Las funciones de Netlify (`netlify/functions/*.mjs`): horarios, clave de los cron, sin configuración, corte tras 5 fallos seguidos del exchange, alertas de vigilancia, `blobs.js` |
+| `fallos-externos.test.js` | LBANK y BingX caídos o con respuestas raras, sesiones manipuladas o caducadas, revenue con fallos parciales, visitas que fallan |
 | `vigilancia.test.js` | Registros (sin datos personales), `/api/salud`, `/api/error` y vigilancia (avisos, recordatorio y arreglo) |
-| `seguridad.test.js` | Administración con 401, CORS, cabeceras, sin claves ni emails personales en el repo, CSP de todas las páginas, `noopener`, sin `innerHTML`/`eval` |
+| `seguridad.test.js` | Administración con 401, CORS, cabeceras, sin claves ni emails personales en el repo, carpetas internas fuera de la web, CSP de todas las páginas, `noopener`, sin `innerHTML`/`eval` |
+| `web.test.js` | La web sin navegador: enlaces internos que existen, enlaces de referido exactos, misma versión en todas las páginas, `lang`/título/viewport, `data-page` único, la app (manifest) y **las reglas de contenido del dueño** (sin «Recomendado», copy trading, torneo, ranking, racha, «del volumen»; con «No es un pago» y «no es una recomendación de inversión»; registro sin exchange elegido; marketing de exchanges solo en privado) |
+| `intradia.test.js` | Además: cada ruta de `API_ROUTES` está en `netlify/functions/api.mjs` y al revés |
 | `build.test.js` | El minificador |
 | `scalping`, `intradia`, `heatmap`, `ciclo`, `ballenas`, `noticias`, `logros`, `frescura` | Mercado e indicadores |
 
 Al añadir una función, añade su prueba en el archivo del tema. Para una ruta nueva, prueba también: 401 sin sesión (si es privada), 405 con otro método y que no devuelve detalles en los errores.
+
+## 1 bis. Pruebas en el navegador (`npm run test:web`)
+
+La web de verdad en Chromium, con la API local en memoria. Tardan ~1 min. **No van en `npm test`** (el build de Netlify no tiene navegador); GitHub Actions las ejecuta en cada push (trabajo «navegador»).
+
+```bash
+NODE_PATH=$(npm root -g) npm run test:web     # aquí Playwright ya está instalado
+```
+
+| Archivo | Qué prueba |
+| --- | --- |
+| `test-web/paginas.test.mjs` | Todas las páginas, en móvil y escritorio: sin errores de JavaScript, sin archivos que falten, sin desborde lateral, sin redirigir (las de socio, con sesión) |
+| `test-web/recorridos.test.mjs` | Registro guiado completo (LBANK y BingX, UID mal, email, confirmar y entrar), acceso con contraseña mal y bien, páginas de socio sin sesión o caducada, tarjeta de cashback de Inicio (sin pedir, pendiente, aprobado, BingX), solicitar cashback, páginas bloqueadas sin depósito, alias del perfil, administración (master sí, socio no), calculadora de la portada, visitas y errores de la web |
+| `test-web/ayuda.mjs` | Arranca la web y la API local en puertos libres; `newPage()`, `memberToken()`, `memberAccount()`, `overflow()` |
+
+Para una página o un botón nuevos: añade el recorrido en `recorridos.test.mjs` (o un archivo nuevo `test-web/<tema>.test.mjs`). Las páginas nuevas entran solas en `paginas.test.mjs`.
 
 ## 2. Probar la web en el navegador
 
@@ -34,7 +70,7 @@ node scripts/api-local.mjs                              # la API local en http:/
 - Los emails salen en la consola, y el último queda en `<tmp>/xz-ultimo-email.json` con su enlace.
 - Una cuenta cuyo email empieza por `master` es la de administración.
 
-Playwright y Chromium ya están instalados en el entorno: `require('playwright')` con `NODE_PATH=$(npm root -g)`. Pon los scripts en el scratchpad, no en el repo.
+Playwright y Chromium ya están instalados en el entorno: `require('playwright')` con `NODE_PATH=$(npm root -g)`. Para mirar algo a mano o hacer capturas, pon los scripts en el scratchpad; lo que deba comprobarse siempre, como test en `test-web/`.
 
 ### Esquema de un script
 

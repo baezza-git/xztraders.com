@@ -173,5 +173,5 @@ La lista completa está en el README («Variables de entorno»). Imprescindibles
 - `main`: lo publicado en GitHub Pages.
 - `claude/registro`: rama de trabajo.
 - `legal`: páginas legales sin publicar.
-- `.github/workflows/pruebas.yml`: `npm test` y `.min` al día en cada push.
+- `.github/workflows/pruebas.yml`: `npm test` y `.min` al día en cada push, y `npm run test:web` (la web en Chromium, carpeta `test-web/`).
 - `.github/workflows/vigilancia.yml`: vigilancia externa cada 30 min.

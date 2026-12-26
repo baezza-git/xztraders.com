@@ -2773,7 +2773,7 @@ function perkRow(b) {
   return row;
 }
 
-// Inicio: nivel, siguiente objetivo, formas de ganar, racha, ventajas y comunidad.
+// Inicio: nivel, siguiente objetivo, formas de ganar, ventajas y comunidad.
 /* Inicio: resumen de la actividad (volumen del mes con su línea, cuatro
    cifras clave, volumen diario y objetivos del mes), con profile.volume. */
 const DAY = 86_400_000;

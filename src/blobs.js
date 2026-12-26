@@ -7,10 +7,11 @@
 import { getStore } from '@netlify/blobs';
 import { log } from './log.js';
 
-export function blobStore(name, options = {}) {
+// getStoreImpl: solo para las pruebas (test/blobs.test.js).
+export function blobStore(name, options = {}, getStoreImpl = getStore) {
   let blobs;
   try {
-    blobs = getStore({ name, ...options });
+    blobs = getStoreImpl({ name, ...options });
   } catch (err) {
     log('error', 'blobs_no_disponible', { almacen: name, error: err.message });
     return null;
