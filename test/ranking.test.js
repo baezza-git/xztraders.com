@@ -146,6 +146,29 @@ describe('cálculo con LBANK (buildRanking)', () => {
     const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store: memStore(), fetchImpl: lbank(VOLS, { fail }), now: NOW, sleep: noSleep });
     assert.equal(out.filas[0].volumen, 98000);
   });
+  it('UID fuera de tu equipo en LBANK (no usó tu enlace): sin volumen, sin reintento y sin aviso', async () => {
+    const calls = [];
+    const sleeps = [];
+    const notTeam = async (url) => {
+      const p = Object.fromEntries(new URL(url).searchParams);
+      calls.push(p);
+      if ((p.openId || p.numOpenId) === '99887766') return Response.json({ result: 'false', error_code: 10086, msg: '返佣用户ID不存在或不是您团队下的合伙人，无权查询' });
+      return lbank(VOLS)(url);
+    };
+    const store = memStore({ [RANKING.key]: { semana: LUNES, filas: [{ id: 'a3', uid: '99887766', volumen: 700 }] } });
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: notTeam, now: NOW, sleep: async (ms) => sleeps.push(ms) });
+    assert.equal(calls.filter((c) => c.numOpenId === '99887766').length, 1, 'sin reintento');
+    assert.ok(!sleeps.includes(RANKING.retryMs));
+    assert.equal(out.filas.find((f) => f.uid === '99887766'), undefined, 'no se reutiliza su cifra');
+    assert.ok(!pendingLogs().some((l) => l.evento === 'ranking_incompleto'), 'no es un fallo');
+  });
+  it('todos fuera del equipo: se guarda (vacío), no es «LBANK caído»', async () => {
+    const msg = Response.json({ result: 'false', error_code: 10086, msg: '不是您团队下的合伙人' });
+    const store = memStore({ [RANKING.key]: { semana: LUNES, filas: [{ id: 'a1', uid: '12345678', volumen: 5 }] } });
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: async () => msg.clone(), now: NOW, sleep: noSleep });
+    assert.deepEqual(out.filas, []);
+    assert.deepEqual(store.m.get(RANKING.key).filas, []);
+  });
   it('la cifra de la semana pasada no se reutiliza', async () => {
     const store = memStore({ [RANKING.key]: { semana: LUNES - 7 * DAY, filas: [{ id: 'a3', uid: '99887766', volumen: 700 }] } });
     const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { fail: (u) => u === '99887766' }), now: NOW, sleep: noSleep });

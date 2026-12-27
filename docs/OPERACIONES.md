@@ -121,7 +121,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `lbank_fallo`, `bingx_fallo`, `lbank_cupo_agotado` | api | error / aviso | El exchange no respondió o dio error (`error`, `codigo`, `estado`) |
 | `cuentas_fallo` | api | error | Supabase o Resend fallaron al registrar, entrar, etc. |
 | `consulta_devuelto_fallo` | api | aviso | «Consultar UID»: LBANK no respondió lo que le devolvió a un socio un día (en la tabla sale «—») |
-| `ranking_incompleto` | ranking-job | aviso | Algún socio no se pudo leer en LBANK (`fallos`) o no dio tiempo (`sin_tiempo`): para esos se deja su cifra anterior de la semana. Si LBANK falla con todos, no se pisa el ranking guardado. Si se repite cada hora, mira LBANK |
+| `ranking_incompleto` | ranking-job | aviso | Algún socio no se pudo leer en LBANK (`fallos`; los que no están en tu equipo de LBANK no cuentan como fallo: `fuera_del_equipo`, sin volumen) o no dio tiempo (`sin_tiempo`): para esos se deja su cifra anterior de la semana. Si LBANK falla con todos, no se pisa el ranking guardado. Si se repite cada hora, mira LBANK |
 | `ranking_fallo` / `ranking_cron` | ranking | error | La tarea del ranking no pudo arrancar (sin Supabase o sin claves de LBANK) o la llamada del cron no devolvió 202 |
 | `ranking_lectura_fallo` | api | aviso | `/api/ranking` no pudo leer Blobs: enseña lo último leído o la semana vacía |
 | `directo_fallo` | api | aviso | No se pudo leer la pestaña «Directos» de YouTube (caída o cambio de página). La web enseña «YouTube» (nunca «EN DIRECTO»). Como mucho un aviso cada 30 min. Si se repite días seguidos, YouTube cambió la página: revisar `parseLive` en `src/directo.js` |

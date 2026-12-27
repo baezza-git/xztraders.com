@@ -36,6 +36,11 @@ const FUTURES_TOTAL_PATH = '/affiliate-api/v2/future/tradeTotalNew';
 // Clave de ranking-cron → ranking-job (no es pública).
 export const rankingJobKey = (env) => createHmac('sha256', String(env.SESSION_SECRET || '')).update('ranking-job').digest('base64url');
 
+// LBANK: «el UID no existe o no está en tu equipo» (no se registró con tu
+// enlace). No es un fallo: ese socio no tiene volumen en el ranking.
+export const NOT_IN_TEAM = /不存在|不是您团队|无权查询|not (exist|in your team)/i;
+const notInTeam = (err) => NOT_IN_TEAM.test(String(err?.message || ''));
+
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errText = (err) => String(err?.message || err).slice(0, 160);
 
@@ -95,14 +100,15 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
     try {
       return await lbankGet(FUTURES_TOTAL_PATH, params, opts);
     } catch (err) {
-      // Una vez más, pasado el límite de LBANK (10 s).
-      if (clock() + RANKING.retryMs > deadline) throw err;
+      // Una vez más, pasado el límite de LBANK (10 s). Fuera del equipo, no.
+      if (notInTeam(err) || clock() + RANKING.retryMs > deadline) throw err;
       await sleep(RANKING.retryMs);
       return lbankGet(FUTURES_TOTAL_PATH, params, opts);
     }
   };
   const filas = [];
   let fallos = 0;
+  let fuera = 0;
   let sinTiempo = 0;
   let ultimoError = null;
   for (const who of list) {
@@ -117,9 +123,14 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
         const v = Math.abs(Number(data?.turnover));
         volumen = Number.isFinite(v) ? v : 0;
       } catch (err) {
-        fallos += 1;
-        ultimoError = errText(err);
-        volumen = prevVol.get(who.uid);
+        if (notInTeam(err)) {
+          fuera += 1;
+          volumen = 0;
+        } else {
+          fallos += 1;
+          ultimoError = errText(err);
+          volumen = prevVol.get(who.uid);
+        }
       }
     }
     if (volumen > 0) filas.push({ id: who.id, uid: who.uid, nombre: publicName(who), volumen: Math.round(volumen * 100) / 100 });
@@ -127,9 +138,9 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
   filas.sort((a, b) => b.volumen - a.volumen || String(a.nombre).localeCompare(String(b.nombre)));
   const data = { semana, fin: semana + 7 * DAY_MS, actualizado: now, socios: list.length, filas };
   // Todo falló (LBANK caído): no se pisa lo bueno que había.
-  const todoMal = list.length > 0 && fallos + sinTiempo === list.length && prev?.semana === semana;
+  const todoMal = list.length > 0 && fallos + sinTiempo === list.length - fuera && fallos + sinTiempo > 0 && prev?.semana === semana;
   if (store && !todoMal) await store.set(RANKING.key, data);
-  log(fallos || sinTiempo ? 'aviso' : 'info', fallos || sinTiempo ? 'ranking_incompleto' : 'ranking_ok', { socios: list.length, con_volumen: filas.length, fallos, sin_tiempo: sinTiempo, ...(ultimoError ? { error: ultimoError } : {}) });
+  log(fallos || sinTiempo ? 'aviso' : 'info', fallos || sinTiempo ? 'ranking_incompleto' : 'ranking_ok', { socios: list.length, con_volumen: filas.length, fuera_del_equipo: fuera, fallos, sin_tiempo: sinTiempo, ...(ultimoError ? { error: ultimoError } : {}) });
   return todoMal ? prev : data;
 }
 
