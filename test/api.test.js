@@ -290,7 +290,7 @@ describe('niveles', () => {
     assert.equal(at100M().mentoria.url, ENV.URL_MENTORIA);
   });
 
-  it('XZ SOCIO tiene el grupo VIP y los indicadores; el resto de ventajas va por nivel', () => {
+  it('XZ HIERRO tiene el grupo VIP y los indicadores; el resto de ventajas va por nivel', () => {
     assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio' && !b.category).map((b) => b.id), ['grupo-vip']);
     assert.deepEqual(BENEFITS.filter((b) => b.tier !== 'socio').map((b) => [b.id, b.tier]), [['mentoria', 'diamante'], ['grupo-privado', 'elite'], ['linea-directa', 'maestro'], ['viaje', 'leyenda']]);
   });
@@ -329,7 +329,7 @@ describe('niveles', () => {
   });
 
   it('los nombres de nivel llevan XZ', () => {
-    assert.deepEqual(TIERS.map((t) => t.name), ['XZ SOCIO', 'XZ BRONCE', 'XZ PLATA', 'XZ ORO', 'XZ ESMERALDA', 'XZ PLATINO', 'XZ DIAMANTE', 'XZ ÉLITE', 'XZ MAESTRO', 'XZ LEYENDA']);
+    assert.deepEqual(TIERS.map((t) => t.name), ['XZ HIERRO', 'XZ BRONCE', 'XZ PLATA', 'XZ ORO', 'XZ ESMERALDA', 'XZ PLATINO', 'XZ DIAMANTE', 'XZ ÉLITE', 'XZ MAESTRO', 'XZ LEYENDA']);
   });
 
   it('nivel más alto: sin siguiente y 100 %', () => {
@@ -517,7 +517,7 @@ describe('/api', () => {
     assert.equal(today.cashback, 0.03);
   });
 
-  it('un registrado sin depósito es XZ SOCIO con todo bloqueado y sin enlaces', async () => {
+  it('un registrado sin depósito es XZ HIERRO con todo bloqueado y sin enlaces', async () => {
     const { body } = await login('LBA000NEW', users);
     assert.equal(body.profile.tier.id, 'socio');
     assert.equal(body.profile.volume.lifetime, 0);

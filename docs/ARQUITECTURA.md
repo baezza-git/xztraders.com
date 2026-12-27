@@ -77,7 +77,7 @@ Funciones de `main.js` que conviene conocer:
 | Archivo | Cuándo | Qué hace |
 | --- | --- | --- |
 | `netlify/functions/api.mjs` | Cada petición a `/api/*` | Llama a `handleApi` (`src/handler.js`) con los almacenes de Blobs y `saveLogs: true`. Límite de 120 peticiones por minuto por IP en el CDN |
-| `ranking-cron.mjs` → `ranking-job.mjs` | Cada hora, en el minuto :41 | Ranking semanal (`src/ranking.js`): `tradeTotalNew` SELF de cada socio de LBANK desde el lunes 00:00 de China, despacio (1 cada 2,5 s). Lo guarda en Blobs (`socios-volumen`, `v1/ranking`). En segundo plano (hasta 15 min) |
+| `ranking-cron.mjs` → `ranking-job.mjs` | Cada hora, en el minuto :41 | Ranking semanal (`src/ranking.js`): `tradeTotalNew` SELF de cada socio de LBANK desde el lunes 00:00 de China y, para el rango de trader (volumen acumulado de siempre), `trade/user` día a día (historial propio en `v1/rk/<uid>`; la primera vez, la fecha de alta con `invite/user/info`). Despacio (1 consulta cada 2,5 s). Lo guarda en Blobs (`socios-volumen`, `v1/ranking`). En segundo plano (hasta 15 min) |
 | `correos-cron.mjs` → `correos-job.mjs` | 16:07 y 17:07 UTC | Revisión de socios y emails automáticos (`src/correos.js`). La tarea larga va en segundo plano (hasta 15 min) |
 | `informe-cron.mjs` → `informe-job.mjs` | 07:37 UTC | Informe diario (`src/informe.js`) |
 | `vigilancia-cron.mjs` | Cada hora, en el minuto :23 | Vigilancia (`src/vigilancia.js`). A las 04 UTC borra los registros de más de 30 días |

@@ -10,6 +10,13 @@
    por eso la tarea va a las :41. El resultado se guarda en Blobs
    (v1/ranking) y GET /api/ranking lo sirve a los socios.
 
+   Rango de trader (rankForVolume, src/tiers.js: Hierro V … Leyenda): por el
+   volumen de futuros acumulado de siempre. En la misma pasada, por socio,
+   /trade/user día a día (syncHistory, guardado aparte en v1/rk/<uid>; la
+   primera vez desde su alta en LBANK, que da /invite/user/info) y, para la
+   semana en curso, la cifra de tradeTotalNew (trae también las horas de
+   hoy). Si algo falla, se queda el acumulado de la pasada anterior.
+
    Privacidad: nunca sale el UID entero. Sale el alias del socio (Mi perfil)
    o, si no tiene, el UID con asteriscos (maskUid), hecho aquí, en el
    servidor. Ni emails ni ids de cuenta en la respuesta.
@@ -19,7 +26,11 @@ import { createHmac } from 'node:crypto';
 import { lbankGet } from './lbank.js';
 import { parseUid, readConfig } from './member.js';
 import { cleanAlias } from './perfil.js';
-import { DAY_MS, LBANK_OFFSET_MS, dayStart } from './history.js';
+import { DAY_MS, LBANK_OFFSET_MS, dayStart, syncHistory } from './history.js';
+import { RANK_DIVISIONS, RANK_NAMES, TIERS, rankForVolume } from './tiers.js';
+
+// Los 10 rangos para «Ver todos los rangos» de la web.
+const ESCALA = TIERS.map((t) => ({ nivel: t.id, nombre: RANK_NAMES[t.id], desde: t.min, divisiones: RANK_DIVISIONS[t.id].length }));
 import { log } from './log.js';
 
 export const RANKING = {
@@ -32,6 +43,9 @@ export const RANKING = {
   staleMs: 3 * 3_600_000, // más de 3 h sin actualizar: la web lo dice
 };
 const FUTURES_TOTAL_PATH = '/affiliate-api/v2/future/tradeTotalNew';
+const USER_INFO_PATH = '/affiliate-api/v2/invite/user/info';
+const TRADE_PATH = '/affiliate-api/v2/trade/user';
+const HISTORY_KEY = 'rk'; // historial propio del ranking: v1/rk/<uid>
 
 // Clave de ranking-cron → ranking-job (no es pública).
 export const rankingJobKey = (env) => createHmac('sha256', String(env.SESSION_SECRET || '')).update('ranking-job').digest('base64url');
@@ -106,11 +120,49 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
       return lbankGet(FUTURES_TOTAL_PATH, params, opts);
     }
   };
+  const opts = { apiKey: cfg.apiKey, secretKey: cfg.secretKey, baseUrl: cfg.baseUrl, fetchImpl, timeoutMs: 8_000 };
+  const prevVida = prev?.vida && typeof prev.vida === 'object' ? prev.vida : {};
+  const vida = {};
+  // Volumen acumulado de siempre (para el rango). Devuelve el número o
+  // undefined si no se pudo saber (se queda el de la pasada anterior).
+  const lifetime = async (who, semanaVol) => {
+    const old = prevVida[who.uid];
+    let since = Number(old?.since) || 0;
+    if (!since) {
+      await sleep(RANKING.paceMs);
+      const info = await lbankGet(USER_INFO_PATH, who.ask, opts);
+      // Sin fecha de alta, como en la entrada: los últimos 90 días.
+      since = Number(info?.createTime) || now - 89 * DAY_MS;
+    }
+    const history = await syncHistory({
+      uid: who.uid,
+      since,
+      now,
+      store,
+      tradeKey: HISTORY_KEY,
+      fetchDays: async (startTime, endTime) => {
+        await sleep(RANKING.paceMs);
+        const list = await lbankGet(TRADE_PATH, { ...who.ask, tradeType: '1', startTime, endTime }, opts);
+        return Array.isArray(list) ? list : [];
+      },
+    });
+    let antes = 0;
+    let estaSemana = 0;
+    for (const [date, amount] of Object.entries(history.days)) {
+      if (Number(date) < semana) antes += amount;
+      else estaSemana += amount;
+    }
+    // trade/user llega hasta ayer; tradeTotalNew trae la semana entera con hoy.
+    const total = antes + Math.max(estaSemana, Number(semanaVol) || 0);
+    return { since, total: Math.round(total * 100) / 100 };
+  };
   const filas = [];
   let fallos = 0;
   let fuera = 0;
   let sinTiempo = 0;
+  let vidaFallos = 0;
   let ultimoError = null;
+  const fueraUid = new Set();
   for (const who of list) {
     let volumen;
     if (clock() > deadline) {
@@ -125,6 +177,7 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
       } catch (err) {
         if (notInTeam(err)) {
           fuera += 1;
+          fueraUid.add(who.uid);
           volumen = 0;
         } else {
           fallos += 1;
@@ -133,14 +186,33 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
         }
       }
     }
-    if (volumen > 0) filas.push({ id: who.id, uid: who.uid, nombre: publicName(who), volumen: Math.round(volumen * 100) / 100 });
+    // Rango: con tiempo y si el socio es del equipo; si falla, el de antes.
+    let total = prevVida[who.uid]?.total;
+    let since = prevVida[who.uid]?.since;
+    if (clock() <= deadline && !(volumen === 0 && fueraUid.has(who.uid))) {
+      try {
+        const got = await lifetime(who, volumen);
+        total = got.total;
+        since = got.since;
+      } catch (err) {
+        if (!notInTeam(err)) {
+          vidaFallos += 1;
+          ultimoError ??= errText(err);
+        }
+      }
+    }
+    // El acumulado nunca baja (como el nivel): si LBANK da menos, el de antes.
+    total = Math.max(Number(total) || 0, Number(prevVida[who.uid]?.total) || 0, Number(volumen) || 0);
+    vida[who.uid] = { id: who.id, ...(since ? { since } : {}), total };
+    if (volumen > 0) filas.push({ id: who.id, uid: who.uid, nombre: publicName(who), volumen: Math.round(volumen * 100) / 100, total });
   }
   filas.sort((a, b) => b.volumen - a.volumen || String(a.nombre).localeCompare(String(b.nombre)));
-  const data = { semana, fin: semana + 7 * DAY_MS, actualizado: now, socios: list.length, filas };
+  const data = { semana, fin: semana + 7 * DAY_MS, actualizado: now, socios: list.length, filas, vida };
   // Todo falló (LBANK caído): no se pisa lo bueno que había.
   const todoMal = list.length > 0 && fallos + sinTiempo === list.length - fuera && fallos + sinTiempo > 0 && prev?.semana === semana;
   if (store && !todoMal) await store.set(RANKING.key, data);
-  log(fallos || sinTiempo ? 'aviso' : 'info', fallos || sinTiempo ? 'ranking_incompleto' : 'ranking_ok', { socios: list.length, con_volumen: filas.length, fuera_del_equipo: fuera, fallos, sin_tiempo: sinTiempo, ...(ultimoError ? { error: ultimoError } : {}) });
+  const mal = fallos || sinTiempo || vidaFallos;
+  log(mal ? 'aviso' : 'info', mal ? 'ranking_incompleto' : 'ranking_ok', { socios: list.length, con_volumen: filas.length, fuera_del_equipo: fuera, fallos, sin_tiempo: sinTiempo, rango_fallos: vidaFallos, ...(ultimoError ? { error: ultimoError } : {}) });
   return todoMal ? prev : data;
 }
 
@@ -152,12 +224,23 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
 export function rankingView(saved, me, now = Date.now()) {
   const semana = weekStart(now);
   const fin = semana + 7 * DAY_MS;
-  // Sin datos o de otra semana: la semana empieza de cero.
-  if (!saved || saved.semana !== semana || !Array.isArray(saved.filas)) return { ok: true, semana, fin, actualizado: null, total: 0, top: [], yo: null };
+  // Mi rango (esté o no en el ranking de esta semana) y lo que me falta para
+  // el siguiente. Solo a mí: es mi propio volumen.
+  const vida = saved?.vida && typeof saved.vida === 'object' ? Object.entries(saved.vida) : [];
+  const mio = vida.find(([uid, v]) => (me?.acc != null && v?.id === me.acc) || (me?.uid && uid.toUpperCase() === String(me.uid).toUpperCase()))?.[1];
+  const r = mio ? rankForVolume(mio.total) : null;
+  const miRango = r ? { nivel: r.id, nombre: r.nombre, siguiente: r.siguiente ? { nombre: r.siguiente.nombre, faltan: Math.max(0, Math.round((r.siguiente.desde - mio.total) * 100) / 100) } : null } : null;
+  // Sin datos o de otra semana: la semana empieza de cero (el rango sigue).
+  if (!saved || saved.semana !== semana || !Array.isArray(saved.filas)) return { ok: true, semana, fin, actualizado: null, total: 0, top: [], yo: null, miRango, escala: ESCALA };
   const filas = saved.filas;
   const mine = (f) => (me?.acc != null && f.id === me.acc) || (me?.uid && String(f.uid).toUpperCase() === String(me.uid).toUpperCase());
   const idx = filas.findIndex(mine);
-  const top = filas.slice(0, RANKING.top).map((f, i) => ({ puesto: i + 1, nombre: f.nombre, volumen: f.volumen, ...(i === idx ? { yo: true } : {}) }));
+  // Rango público: solo el nombre (Plata III); el acumulado no sale.
+  const rango = (total) => {
+    const r = rankForVolume(total);
+    return r ? { nivel: r.id, nombre: r.nombre } : null;
+  };
+  const top = filas.slice(0, RANKING.top).map((f, i) => ({ puesto: i + 1, nombre: f.nombre, volumen: f.volumen, rango: rango(f.total), ...(i === idx ? { yo: true } : {}) }));
   let yo = null;
   if (idx >= 0) {
     const f = filas[idx];
@@ -165,5 +248,5 @@ export function rankingView(saved, me, now = Date.now()) {
     yo = { puesto: idx + 1, nombre: f.nombre, volumen: f.volumen, faltan: ahead ? Math.max(0, Math.round((ahead.volumen - f.volumen) * 100) / 100) : 0 };
   }
   const stale = now - Number(saved.actualizado) > RANKING.staleMs;
-  return { ok: true, semana, fin, actualizado: saved.actualizado, total: filas.length, top, yo, ...(stale ? { atrasado: true } : {}) };
+  return { ok: true, semana, fin, actualizado: saved.actualizado, total: filas.length, top, yo, miRango, escala: ESCALA, ...(stale ? { atrasado: true } : {}) };
 }

@@ -11,7 +11,7 @@ import { buildCashback } from './cashback.js';
 
 // De menor a mayor. `min`: volumen acumulado mínimo en USDT.
 export const TIERS = [
-  { id: 'socio', name: 'XZ SOCIO', min: 0 },
+  { id: 'socio', name: 'XZ HIERRO', min: 0 },
   { id: 'bronce', name: 'XZ BRONCE', min: 100_000 },
   { id: 'plata', name: 'XZ PLATA', min: 1_000_000 },
   { id: 'oro', name: 'XZ ORO', min: 2_500_000 },
@@ -200,6 +200,41 @@ export function tierForVolume(volume) {
   let tier = TIERS[0];
   for (const t of TIERS) if (volume >= t.min) tier = t;
   return tier;
+}
+
+/* Rango de trader (Ranking, /socios/ranking/): el mismo nivel de TIERS
+   partido en divisiones, de la V (la más baja) a la I, como en los juegos
+   competitivos. Por el volumen de futuros acumulado de siempre. Maestro y
+   Leyenda no tienen divisiones. Sin volumen nunca: sin rango (null).
+   `RANK_DIVISIONS[tier]`: volumen mínimo de V, IV, III, II e I. */
+export const RANK_NAMES = { socio: 'Hierro', bronce: 'Bronce', plata: 'Plata', oro: 'Oro', esmeralda: 'Esmeralda', platino: 'Platino', diamante: 'Diamante', elite: 'Élite', maestro: 'Maestro', leyenda: 'Leyenda' };
+export const RANK_DIVISIONS = {
+  socio: [0, 20_000, 40_000, 60_000, 80_000],
+  bronce: [100_000, 250_000, 400_000, 600_000, 800_000],
+  plata: [1_000_000, 1_300_000, 1_600_000, 1_900_000, 2_200_000],
+  oro: [2_500_000, 4_000_000, 5_500_000, 7_000_000, 8_500_000],
+  esmeralda: [10_000_000, 18_000_000, 26_000_000, 34_000_000, 42_000_000],
+  platino: [50_000_000, 60_000_000, 70_000_000, 80_000_000, 90_000_000],
+  diamante: [100_000_000, 130_000_000, 160_000_000, 190_000_000, 220_000_000],
+  elite: [250_000_000, 300_000_000, 350_000_000, 400_000_000, 450_000_000],
+  maestro: [500_000_000],
+  leyenda: [1_000_000_000],
+};
+const ROMAN = ['V', 'IV', 'III', 'II', 'I'];
+
+// Todos los rangos, de menor a mayor: [{ id, nombre, desde }].
+export const RANKS = TIERS.flatMap((t) =>
+  RANK_DIVISIONS[t.id].map((min, i, all) => ({ id: t.id, nombre: all.length > 1 ? `${RANK_NAMES[t.id]} ${ROMAN[i]}` : RANK_NAMES[t.id], desde: min }))
+);
+
+// { id, nombre, siguiente: { nombre, desde } | null } o null sin volumen.
+export function rankForVolume(volume) {
+  const v = Number(volume);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  let i = 0;
+  while (i + 1 < RANKS.length && v >= RANKS[i + 1].desde) i += 1;
+  const next = RANKS[i + 1];
+  return { id: RANKS[i].id, nombre: RANKS[i].nombre, siguiente: next ? { nombre: next.nombre, desde: next.desde } : null };
 }
 
 function safeUrl(value) {

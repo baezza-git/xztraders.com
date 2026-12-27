@@ -9,6 +9,8 @@ import { beforeEach, describe, it } from 'node:test';
 import { API_ROUTES, handleApi, resetState } from '../src/handler.js';
 import { RANKING, buildRanking, maskUid, publicName, rankingAccounts, rankingJobKey, rankingView, weekStart } from '../src/ranking.js';
 import { memoryAccounts } from '../src/cuentas.js';
+import { RANKS, RANK_NAMES, TIERS, rankForVolume, tierForVolume } from '../src/tiers.js';
+import { dayStart } from '../src/history.js';
 import { createSession } from '../src/session.js';
 import { clearLogs, pendingLogs } from '../src/log.js';
 
@@ -22,13 +24,24 @@ const memStore = (init = {}) => {
   const m = new Map(Object.entries(init));
   return { m, get: async (k) => structuredClone(m.get(k) ?? null), set: async (k, v) => void m.set(k, structuredClone(v)) };
 };
-const lbank = (volumes, { calls = [], fail = () => false } = {}) => async (url) => {
+// LBANK de mentira: tradeTotalNew (volumen de la semana), invite/user/info
+// (alta: `created`) y trade/user (días: `history[uid]` = { statsDate: volumen }).
+const TOTAL = '/affiliate-api/v2/future/tradeTotalNew';
+const INFO = '/affiliate-api/v2/invite/user/info';
+const TRADES = '/affiliate-api/v2/trade/user';
+const lbank = (volumes, { calls = [], fail = () => false, history = {}, created = {} } = {}) => async (url) => {
   const u = new URL(url);
   const p = Object.fromEntries(u.searchParams);
   const uid = p.openId || p.numOpenId;
   calls.push({ path: u.pathname, ...p });
-  if (fail(uid, calls)) return Response.json({ result: 'false', error_code: 10009, msg: 'caído' });
-  return Response.json({ result: 'true', error_code: 0, data: { turnover: String(volumes[uid] ?? 0), fee: '1' }, ts: 1 });
+  if (fail(uid, calls, u.pathname)) return Response.json({ result: 'false', error_code: 10009, msg: 'caído' });
+  let data = { turnover: String(volumes[uid] ?? 0), fee: '1' };
+  if (u.pathname === INFO) data = { inviteResult: true, createTime: created[uid] ?? null };
+  if (u.pathname === TRADES)
+    data = Object.entries(history[uid] || {})
+      .filter(([d]) => Number(d) >= Number(p.startTime) && Number(d) <= Number(p.endTime))
+      .map(([d, v]) => ({ statsDate: Number(d), tradeAmt: v, feeAmt: v * 0.0006 }));
+  return Response.json({ result: 'true', error_code: 0, data, ts: 1 });
 };
 const noSleep = async () => {};
 const acc = (id, uid, extra = {}) => ({ id, exchange: 'lbank', uid, alias: null, verified: true, master: false, ...extra });
@@ -114,16 +127,17 @@ describe('cálculo con LBANK (buildRanking)', () => {
     const sleeps = [];
     const store = memStore();
     const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { calls }), now: NOW, sleep: async (ms) => sleeps.push(ms) });
-    assert.equal(calls.length, 4);
-    for (const c of calls) {
+    const week = calls.filter((c) => c.path === TOTAL);
+    assert.equal(week.length, 4);
+    for (const c of week) {
       assert.equal(c.path, '/affiliate-api/v2/future/tradeTotalNew');
       assert.equal(c.userType, 'SELF');
       assert.equal(Number(c.startTime), LUNES);
       assert.equal(Number(c.endTime), NOW);
     }
-    assert.equal(calls[1].openId, 'LBA7XK9Q2');
-    assert.equal(calls[0].numOpenId, '12345678');
-    assert.ok(sleeps.every((ms) => ms === RANKING.paceMs) && sleeps.length === 4, 'despacio: una consulta cada 2,5 s');
+    assert.equal(week[1].openId, 'LBA7XK9Q2');
+    assert.equal(week[0].numOpenId, '12345678');
+    assert.ok(sleeps.every((ms) => ms === RANKING.paceMs) && sleeps.length === calls.length, 'despacio: una consulta cada 2,5 s (todas)');
     assert.deepEqual(out.filas.map((f) => [f.nombre, f.volumen]), [['LB****Q2', 98000], ['55****44', 15200.5], ['Carlos', 15200.5]].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
     assert.equal(out.semana, LUNES);
     assert.equal(out.fin, LUNES + 7 * DAY);
@@ -188,9 +202,10 @@ describe('cálculo con LBANK (buildRanking)', () => {
     const store = memStore({ [RANKING.key]: { semana: LUNES, filas: [{ id: 'a4', uid: '55554444', volumen: 3 }] } });
     const sleep = async () => void (t += RANKING.budgetMs / 2 + 1);
     const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { calls }), now: NOW, sleep, clock });
-    assert.equal(calls.length, 2);
+    // El 1.º se pregunta (semana y acumulado); a los demás ya no les da tiempo.
+    assert.equal(calls.filter((c) => c.path === TOTAL).length, 1);
     assert.equal(out.filas.find((f) => f.uid === '55554444')?.volumen, 3);
-    assert.ok(pendingLogs().some((l) => l.evento === 'ranking_incompleto' && l.datos.sin_tiempo === 2));
+    assert.ok(pendingLogs().some((l) => l.evento === 'ranking_incompleto' && l.datos.sin_tiempo === 3));
   });
   it('volúmenes raros (negativo, texto, vacío) no rompen nada', async () => {
     const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store: memStore(), fetchImpl: lbank({ 12345678: -50, LBA7XK9Q2: 'abc', 99887766: '' }), now: NOW, sleep: noSleep });
@@ -199,6 +214,113 @@ describe('cálculo con LBANK (buildRanking)', () => {
   it('sin claves de LBANK o sin cuentas: error claro', async () => {
     await assert.rejects(buildRanking({ env: { SESSION_SECRET: ENV.SESSION_SECRET }, accounts: fakeAccounts(), store: memStore() }), /LBANK sin configurar/);
     await assert.rejects(buildRanking({ env: ENV, accounts: null, store: memStore() }), /sin cuentas/);
+  });
+});
+
+describe('rango de trader (Hierro V … Leyenda) por el volumen acumulado', () => {
+  it('los cortes: divisiones de la V a la I; Maestro y Leyenda sin divisiones; sin volumen, sin rango', () => {
+    const name = (v) => rankForVolume(v)?.nombre ?? null;
+    assert.deepEqual(
+      [0, -5, 'abc', null, 0.01, 19_999.99, 20_000, 79_999, 80_000, 99_999.99, 100_000, 250_000, 999_999, 1_000_000, 2_200_000, 2_500_000, 8_500_000, 10_000_000, 49_999_999, 50_000_000, 100_000_000, 220_000_000, 250_000_000, 499_999_999, 500_000_000, 999_999_999, 1e9, 5e12].map(name),
+      [null, null, null, null, 'Hierro V', 'Hierro V', 'Hierro IV', 'Hierro II', 'Hierro I', 'Hierro I', 'Bronce V', 'Bronce IV', 'Bronce I', 'Plata V', 'Plata I', 'Oro V', 'Oro I', 'Esmeralda V', 'Esmeralda I', 'Platino V', 'Diamante V', 'Diamante I', 'Élite V', 'Élite I', 'Maestro', 'Maestro', 'Leyenda', 'Leyenda']
+    );
+    assert.deepEqual(rankForVolume(15_000).siguiente, { nombre: 'Hierro IV', desde: 20_000 });
+    assert.deepEqual(rankForVolume(950_000).siguiente, { nombre: 'Plata V', desde: 1_000_000 });
+    assert.equal(rankForVolume(2e9).siguiente, null, 'Leyenda es lo más alto');
+  });
+  it('cuadra con los niveles (TIERS): cada nivel empieza en su V, en orden y sin huecos', () => {
+    assert.equal(RANKS.length, 8 * 5 + 2);
+    for (let i = 1; i < RANKS.length; i++) assert.ok(RANKS[i].desde > RANKS[i - 1].desde, RANKS[i].nombre);
+    for (const t of TIERS) assert.equal(RANKS.find((r) => r.id === t.id).desde, t.min, t.id);
+    assert.deepEqual(TIERS.map((t) => t.name.replace('XZ ', '')), Object.values(RANK_NAMES).map((n) => n.toUpperCase()));
+    for (const t of TIERS) assert.equal(tierForVolume(RANKS.find((r) => r.id === t.id).desde).id, t.id);
+  });
+
+  const created = { 12345678: LUNES - 200 * DAY, LBA7XK9Q2: LUNES - 10 * DAY, 99887766: LUNES - 30 * DAY, 55554444: LUNES - 5 * DAY };
+  // Carlos (12345678): 150.000 antes de esta semana y 20.000 el lunes; esta semana LBANK da 20.500 (con hoy).
+  const history = { 12345678: { [LUNES - 100 * DAY]: 100_000, [LUNES - 3 * DAY]: 50_000, [LUNES]: 20_000 }, LBA7XK9Q2: { [LUNES - 2 * DAY]: 1_500_000 } };
+  const VOLS = { 12345678: 20_500, LBA7XK9Q2: 98_000, 99887766: 0, 55554444: 0 };
+
+  it('la primera vez: alta en LBANK (user/info) y trade/user desde ahí; acumulado = días de antes + la semana', async () => {
+    const calls = [];
+    const store = memStore();
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { calls, history, created }), now: NOW, sleep: noSleep });
+    assert.equal(calls.filter((c) => c.path === INFO).length, 4, 'todos, aunque no hayan operado esta semana');
+    const carlos = calls.filter((c) => c.path === TRADES && c.numOpenId === '12345678');
+    assert.equal(carlos[0].tradeType, '1', 'futuros');
+    assert.ok(Number(carlos[0].startTime) <= created[12345678] && Number(carlos[0].startTime) > created[12345678] - DAY, 'desde su alta');
+    assert.equal(carlos.length, 3, '200 días: 3 ventanas de 90');
+    assert.equal(out.vida[12345678].total, 150_000 + 20_500, 'la semana, con la cifra de tradeTotalNew');
+    assert.equal(out.vida.LBA7XK9Q2.total, 1_500_000 + 98_000);
+    assert.equal(out.vida[99887766].total, 0);
+    assert.equal(out.vida[12345678].since, created[12345678]);
+    assert.ok(store.m.get('v1/rk/12345678')?.days, 'historial propio del ranking');
+    assert.equal(store.m.get('v1/1/12345678'), undefined, 'no toca el historial de la entrada del socio');
+    const v = rankingView(out, { acc: 'a1' }, NOW);
+    assert.deepEqual(v.top.map((f) => [f.nombre, f.rango]), [['LB****Q2', { nivel: 'plata', nombre: 'Plata IV' }], ['Carlos', { nivel: 'bronce', nombre: 'Bronce V' }]]);
+    assert.deepEqual(v.miRango, { nivel: 'bronce', nombre: 'Bronce V', siguiente: { nombre: 'Bronce IV', faltan: 250_000 - 170_500 } });
+  });
+  it('las siguientes pasadas: sin user/info y trade/user solo desde ayer', async () => {
+    const store = memStore();
+    const first = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { history, created }), now: NOW, sleep: noSleep });
+    const calls = [];
+    const later = NOW + HOUR;
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank({ ...VOLS, 12345678: 30_000 }, { calls, history, created }), now: later, sleep: noSleep });
+    assert.equal(calls.filter((c) => c.path === INFO).length, 0);
+    const trades = calls.filter((c) => c.path === TRADES);
+    assert.equal(trades.length, 4, 'una ventana por socio');
+    assert.ok(trades.every((c) => Number(c.startTime) >= dayStart(later) - DAY), 'desde ayer');
+    assert.equal(out.vida[12345678].total, 150_000 + 30_000);
+    assert.ok(first.vida[12345678].total < out.vida[12345678].total);
+  });
+  it('si el acumulado falla, se queda el de antes (y se avisa); nunca baja', async () => {
+    const store = memStore();
+    await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { history, created }), now: NOW, sleep: noSleep });
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store, fetchImpl: lbank(VOLS, { history, created, fail: (uid, _c, path) => path === TRADES && uid === 'LBA7XK9Q2' }), now: NOW + HOUR, sleep: noSleep });
+    assert.equal(out.vida.LBA7XK9Q2.total, 1_598_000);
+    assert.ok(pendingLogs().some((l) => l.evento === 'ranking_incompleto' && l.datos.rango_fallos === 1 && l.datos.fallos === 0));
+    // LBANK da menos que antes (corrige un día): el rango no baja.
+    const out2 = await buildRanking({ env: ENV, accounts: fakeAccounts(), store: memStore({ [RANKING.key]: out }), fetchImpl: lbank(VOLS, { history: {}, created }), now: NOW + 2 * HOUR, sleep: noSleep });
+    assert.equal(out2.vida.LBA7XK9Q2.total, 1_598_000);
+  });
+  it('fuera del equipo: ni user/info ni trade/user (una sola consulta)', async () => {
+    const calls = [];
+    const notTeam = async (url) => {
+      const p = Object.fromEntries(new URL(url).searchParams);
+      calls.push(p);
+      if ((p.openId || p.numOpenId) === '99887766') return Response.json({ result: 'false', error_code: 10086, msg: '返佣用户ID不存在或不是您团队下的合伙人，无权查询' });
+      return lbank(VOLS, { history, created })(url);
+    };
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store: memStore(), fetchImpl: notTeam, now: NOW, sleep: noSleep });
+    assert.equal(calls.filter((c) => c.numOpenId === '99887766').length, 1);
+    assert.equal(rankingView(out, { acc: 'a3' }, NOW).miRango, null);
+  });
+  it('sin fecha de alta: los últimos 90 días, como en la entrada', async () => {
+    const calls = [];
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts([ACCOUNTS[0]]), store: memStore(), fetchImpl: lbank(VOLS, { calls, history, created: {} }), now: NOW, sleep: noSleep });
+    const t = calls.filter((c) => c.path === TRADES);
+    assert.equal(t.length, 1);
+    assert.ok(Number(t[0].startTime) >= dayStart(NOW - 89 * DAY) - DAY);
+    assert.equal(out.vida[12345678].total, 50_000 + 20_500, 'lo de hace 100 días no entra');
+  });
+  it('el lunes la semana empieza de cero, pero el rango sigue', async () => {
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store: memStore(), fetchImpl: lbank(VOLS, { history, created }), now: NOW, sleep: noSleep });
+    const v = rankingView(out, { acc: 'a2' }, LUNES + 7 * DAY + HOUR);
+    assert.deepEqual(v.top, []);
+    assert.equal(v.miRango.nombre, 'Plata IV');
+  });
+  it('la escala de los 10 rangos va en la respuesta (para «Ver todos»), también con la semana vacía', () => {
+    for (const v of [rankingView(null, { acc: 'a1' }, NOW), rankingView({ semana: LUNES, filas: [] }, { acc: 'a1' }, NOW)]) {
+      assert.deepEqual(v.escala.map((r) => [r.nivel, r.nombre, r.desde, r.divisiones]), TIERS.map((t) => [t.id, RANK_NAMES[t.id], t.min, t.id === 'maestro' || t.id === 'leyenda' ? 1 : 5]));
+      assert.equal(v.miRango, null);
+    }
+  });
+  it('lo público es el nombre del rango; el acumulado no sale (ni el de los demás)', async () => {
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(), store: memStore(), fetchImpl: lbank(VOLS, { history, created }), now: NOW, sleep: noSleep });
+    const v = rankingView(out, { acc: 'a1' }, NOW);
+    for (const f of v.top) assert.deepEqual(Object.keys(f).filter((k) => k !== 'yo').sort(), ['nombre', 'puesto', 'rango', 'volumen']);
+    const text = JSON.stringify(v);
+    for (const bad of ['1598000', '170500', 'since', 'vida', '"total":1']) assert.ok(!text.includes(bad), bad);
   });
 });
 

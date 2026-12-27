@@ -11,7 +11,8 @@ Qué ofrece XZ TRADERS, cómo se habla de ello y lo que el dueño ha decidido. S
 2. **Se registra en la web** (`/empezar/`) con su UID, email y contraseña, y confirma el email.
 3. La API comprueba en el exchange que el UID es **referido directo** de XZ TRADERS.
 4. Con un **depósito de 100 USDT/USDC** (`MIN_DEPOSIT`) y su **primera operación de futuros**, desbloquea los indicadores y las herramientas. Sin eso, las páginas salen bloqueadas (`applyDepositGate`).
-5. **Niveles** según el volumen de futuros acumulado (nunca baja): XZ SOCIO (0), BRONCE (100 K), PLATA (1 M), ORO (2,5 M), ESMERALDA (10 M), PLATINO (50 M), DIAMANTE (100 M), ÉLITE (250 M), MAESTRO (500 M), LEYENDA (1.000 M USDT). Están en `TIERS` y `BENEFITS`, en `src/tiers.js`. Si cambias uno, cámbialo también en la portada.
+5. **Niveles** según el volumen de futuros acumulado (nunca baja): XZ HIERRO (0), BRONCE (100 K), PLATA (1 M), ORO (2,5 M), ESMERALDA (10 M), PLATINO (50 M), DIAMANTE (100 M), ÉLITE (250 M), MAESTRO (500 M), LEYENDA (1.000 M USDT). Están en `TIERS` y `BENEFITS`, en `src/tiers.js`. Si cambias uno, cámbialo también en la portada.
+6. **Rangos de trader** (Ranking): cada nivel partido en divisiones de la V (la más baja) a la I, como en los juegos competitivos. Hierro (0, 20 K, 40 K, 60 K, 80 K), Bronce (100 K, 250 K, 400 K, 600 K, 800 K), Plata (1 M, 1,3 M, 1,6 M, 1,9 M, 2,2 M), Oro (2,5 M, 4 M, 5,5 M, 7 M, 8,5 M), Esmeralda (10 M, 18 M, 26 M, 34 M, 42 M), Platino (50 a 90 M, de 10 en 10), Diamante (100, 130, 160, 190, 220 M), Élite (250 a 450 M, de 50 en 50); Maestro (500 M) y Leyenda (1.000 M) sin divisiones. Sin volumen nunca: «Sin rango». Por el volumen de futuros acumulado de siempre; no baja. Los aprobó el dueño el 28-12-2026. Están en `RANK_DIVISIONS`, en `src/tiers.js`.
 
 ## 2. Cashback (solo LBANK)
 
@@ -44,7 +45,7 @@ Qué ofrece XZ TRADERS, cómo se habla de ello y lo que el dueño ha decidido. S
 | Qué | Cuándo |
 | --- | --- |
 | Torneo, racha «7 días», premio por operar del mes | 24-12-2026 |
-| Ranking mensual (el viejo). El 27-12-2026 el dueño pidió uno nuevo: semanal, volumen de futuros en LBANK, solo socios de la web, alias o UID con asteriscos. Premios: solo «Premios en USDT próximamente» (lo pidió el dueño); ni cifras ni premios inventados | 24-12-2026 |
+| Ranking mensual (el viejo). El 27-12-2026 el dueño pidió uno nuevo: semanal, volumen de futuros en LBANK, solo socios de la web, alias o UID con asteriscos. Premios: solo «Premios en USDT próximamente» (lo pidió el dueño); ni cifras ni premios inventados. El 28-12-2026: cifras en «Vol. Trading» y rango de trader debajo de cada alias (ver «Rangos de trader») | 24-12-2026 |
 | Miedo y codicia | 24-12-2026 |
 | Win rate (y pedir claves de API de LBANK para calcularlo): «nada déjalo, no hagas eso» | dic. 2026 |
 | «Cashback próximamente» | 25-12-2026 |

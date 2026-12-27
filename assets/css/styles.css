@@ -18444,3 +18444,204 @@ body[data-page="panel"] .page-head + section {
     animation: none;
   }
 }
+
+/* Ranking: «Vol. Trading» y rango de trader (Hierro V … Leyenda) debajo de
+   cada alias, con una gema del color del nivel (main.js rkRank). */
+.rk-unit {
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rk-step__unit {
+  margin-top: -4px;
+}
+
+.rk-rank {
+  --g1: #9aa0a8;
+  --g2: #5d636b;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  color: var(--g1);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.rk-rank__gem {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, var(--g1), var(--g2));
+  box-shadow: 0 0 8px -1px var(--g1);
+  transform: rotate(45deg);
+}
+
+.rk-rank.is-none {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.rk-rank[data-tier='bronce'] { --g1: #e3a46b; --g2: #9c5a24; }
+.rk-rank[data-tier='plata'] { --g1: #d9e0ea; --g2: #8a94a3; }
+.rk-rank[data-tier='oro'] { --g1: #ffd77a; --g2: #c7901f; }
+.rk-rank[data-tier='esmeralda'] { --g1: #5fe0a5; --g2: #1d8f5c; }
+.rk-rank[data-tier='platino'] { --g1: #7fe3df; --g2: #2a9c98; }
+.rk-rank[data-tier='diamante'] { --g1: #9cc0ff; --g2: #4a6fd6; }
+.rk-rank[data-tier='elite'] { --g1: #c9a0ff; --g2: #7a45d6; }
+.rk-rank[data-tier='maestro'] { --g1: #f08cff; --g2: #a63bc2; }
+.rk-rank[data-tier='leyenda'] { --g1: #ffcf6b; --g2: #ff5c7a; }
+
+.rk-rank[data-tier='leyenda'] .rk-rank__gem,
+.rk-rank[data-tier='maestro'] .rk-rank__gem {
+  width: 11px;
+  height: 11px;
+}
+
+.rk-step__rank {
+  justify-content: center;
+  margin-top: -4px;
+}
+
+.rk-row__who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rk-row__amt {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.rk-me__rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 2px 0 0;
+}
+
+.rk-me__rank[hidden] {
+  display: none;
+}
+
+.rk-me__rank-label {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.rk-rank--me {
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--g1) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--g1) 10%, transparent);
+  font-size: 12.5px;
+}
+
+.rk-me__rank-next {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.rk-ranks {
+  margin-top: 18px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.rk-ranks[hidden] {
+  display: none;
+}
+
+.rk-ranks summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rk-ranks summary::-webkit-details-marker {
+  display: none;
+}
+
+.rk-ranks summary span {
+  color: var(--violet);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rk-ranks[open] summary span {
+  visibility: hidden;
+}
+
+.rk-ranks__lead {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.rk-ranks__list {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.rk-ranks__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.rk-ranks__item .rk-rank {
+  font-size: 13px;
+}
+
+.rk-ranks__div {
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.rk-ranks__min {
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .rk-rank {
+    font-size: 10.5px;
+  }
+
+  .rk-ranks__item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rk-ranks__div {
+    display: none;
+  }
+}

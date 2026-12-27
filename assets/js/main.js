@@ -738,7 +738,7 @@ const PAGE_META = {
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo Señales', 'Date de alta en el bot con tu UID'],
 };
-const TIER_NAMES = { socio: 'XZ SOCIO', bronce: 'XZ BRONCE', plata: 'XZ PLATA', oro: 'XZ ORO', esmeralda: 'XZ ESMERALDA', platino: 'XZ PLATINO', diamante: 'XZ DIAMANTE', elite: 'XZ ÉLITE', maestro: 'XZ MAESTRO', leyenda: 'XZ LEYENDA' };
+const TIER_NAMES = { socio: 'XZ HIERRO', bronce: 'XZ BRONCE', plata: 'XZ PLATA', oro: 'XZ ORO', esmeralda: 'XZ ESMERALDA', platino: 'XZ PLATINO', diamante: 'XZ DIAMANTE', elite: 'XZ ÉLITE', maestro: 'XZ MAESTRO', leyenda: 'XZ LEYENDA' };
 // Para entrar al grupo VIP son los mismos pasos que para las señales: esta página.
 const VIP_PAGE = '/socios/notificaciones/';
 
@@ -4095,10 +4095,30 @@ function initVipDate() {
 const RK_REFRESH_MS = 5 * 60_000;
 const RK_COUNT_MS = 1100;
 const rkFloor = (n) => Math.max(0, Math.floor(Number(n) || 0));
+// Volumen del ranking: la cifra sola («≈ 12.345» o «≈ 12,3 M»); la unidad,
+// «Vol. Trading», va aparte (rkUnit) o en la frase (rkVolTxt). Lo pidió el
+// dueño: en el ranking, «Vol. Trading» en lugar de «USDT».
+const RK_UNIT = 'Vol. Trading';
 function rkVol(n) {
   const v = rkFloor(n);
-  if (v >= 1e6) return `≈ ${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Math.floor(v / 1e5) / 10)} M USDT`;
-  return `≈ ${formatNumber(v)} USDT`;
+  if (v >= 1e6) return `≈ ${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Math.floor(v / 1e5) / 10)} M`;
+  return `≈ ${formatNumber(v)}`;
+}
+const rkUnit = (cls) => el('span', `rk-unit ${cls}`, RK_UNIT);
+/* Rango de trader (src/tiers.js, rankForVolume): «Plata III» con su gema del
+   color del nivel. Lo calcula el servidor por el Vol. Trading de siempre. */
+const RK_TIERS = ['socio', 'bronce', 'plata', 'oro', 'esmeralda', 'platino', 'diamante', 'elite', 'maestro', 'leyenda'];
+const rkRankOk = (r) => r && RK_TIERS.includes(r.nivel) && typeof r.nombre === 'string' && r.nombre.length <= 20;
+function rkRank(r, cls = '') {
+  const b = el('span', `rk-rank${cls ? ` ${cls}` : ''}`);
+  if (!rkRankOk(r)) {
+    b.classList.add('is-none');
+    b.textContent = 'Sin rango';
+    return b;
+  }
+  b.dataset.tier = r.nivel;
+  b.append(el('i', 'rk-rank__gem'), document.createTextNode(r.nombre));
+  return b;
 }
 const rkOrdinal = (n) => `${n}.º`;
 // Inicial para el círculo: la primera letra o cifra del nombre.
@@ -4181,20 +4201,32 @@ function rkMe(body, top) {
     sub.textContent = 'Con tu primera operación de futuros de esta semana, entras. ¿Hasta dónde subes?';
     label.textContent = 'Entrar en el ranking';
   } else if (yo.puesto === 1) {
-    title.textContent = `Vas el 1.º · ${rkVol(yo.volumen)}`;
+    title.textContent = `Vas el 1.º · ${rkVol(yo.volumen)} ${RK_UNIT}`;
     sub.textContent = 'Nadie ha movido más esta semana. Defiende el puesto.';
     label.textContent = 'Defender el 1.º';
     pct = 100;
   } else {
     const faltan = Math.max(1, Math.ceil(Number(yo.faltan) || 0));
-    title.textContent = `Vas el ${rkOrdinal(yo.puesto)} · ${rkVol(yo.volumen)}`;
-    sub.textContent = `Te faltan ≈ ${formatNumber(faltan)} USDT para el ${rkOrdinal(yo.puesto - 1)} puesto.`;
-    if (yo.puesto > 3 && third) goal.textContent = `Para el podio: ≈ ${formatNumber(Math.max(1, Math.ceil(Number(third.volumen) - Number(yo.volumen))))} USDT.`;
+    title.textContent = `Vas el ${rkOrdinal(yo.puesto)} · ${rkVol(yo.volumen)} ${RK_UNIT}`;
+    sub.textContent = `Te faltan ≈ ${formatNumber(faltan)} de ${RK_UNIT} para el ${rkOrdinal(yo.puesto - 1)} puesto.`;
+    if (yo.puesto > 3 && third) goal.textContent = `Para el podio: ≈ ${formatNumber(Math.max(1, Math.ceil(Number(third.volumen) - Number(yo.volumen))))} de ${RK_UNIT}.`;
     label.textContent = `Subir al ${rkOrdinal(yo.puesto - 1)}`;
     const v = Number(yo.volumen) || 0;
     pct = Math.max(3, Math.min(99, (v / (v + faltan)) * 100));
   }
   goal.hidden = !goal.textContent;
+  // Tu rango y lo que te falta para el siguiente (no en BingX).
+  const rank = me.querySelector('[data-rk-rank]');
+  const mine = !IS_BINGX && rkRankOk(body.miRango) ? body.miRango : null;
+  rank.hidden = !mine;
+  if (mine) {
+    const next = mine.siguiente && typeof mine.siguiente.nombre === 'string' && Number.isFinite(Number(mine.siguiente.faltan)) ? mine.siguiente : null;
+    rank.replaceChildren(
+      el('span', 'rk-me__rank-label', 'Tu rango'),
+      rkRank(mine, 'rk-rank--me'),
+      el('span', 'rk-me__rank-next', next ? `≈ ${formatNumber(Math.max(1, Math.ceil(Number(next.faltan))))} de ${RK_UNIT} para ${next.nombre}` : 'El rango más alto. Leyenda.')
+    );
+  }
   bar.parentElement.hidden = pct === null;
   if (pct !== null) {
     bar.style.setProperty('--p', `${pct.toFixed(1)}%`);
@@ -4202,6 +4234,22 @@ function rkMe(body, top) {
     requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('is-on')));
   }
   me.hidden = false;
+}
+
+// «Ver todos los rangos»: los 10 niveles (la escala la manda el servidor).
+function rkScale(escala) {
+  const box = document.querySelector('[data-rk-ranks]');
+  const list = Array.isArray(escala) ? escala.filter((r) => rkRankOk(r) && Number.isFinite(Number(r.desde))) : [];
+  if (!box || !list.length) return;
+  const ol = box.querySelector('[data-rk-scale]');
+  ol.replaceChildren(
+    ...list.map((r) => {
+      const li = el('li', 'rk-ranks__item');
+      li.append(rkRank(r), el('span', 'rk-ranks__div', Number(r.divisiones) > 1 ? 'V → I' : 'Sin divisiones'), el('span', 'rk-ranks__min', Number(r.desde) > 0 ? `desde ≈ ${formatNumber(Number(r.desde))}` : 'desde tu 1.ª operación'));
+      return li;
+    })
+  );
+  box.hidden = false;
 }
 
 function rkPaint(body, first = false) {
@@ -4237,7 +4285,7 @@ function rkPaint(body, first = false) {
     if (f.puesto === 1) who.append(el('span', 'rk-step__crown', '♛'));
     const name = el('span', 'rk-step__name', f.nombre);
     if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
-    li.append(who, name, rkCount(el('span', 'rk-step__vol'), f.volumen, 300 + (RISE[f.puesto] ?? 0)), el('span', 'rk-step__base', rkOrdinal(f.puesto)));
+    li.append(who, name, rkRank(f.rango, 'rk-step__rank'), rkCount(el('span', 'rk-step__vol'), f.volumen, 300 + (RISE[f.puesto] ?? 0)), rkUnit('rk-step__unit'), el('span', 'rk-step__base', rkOrdinal(f.puesto)));
     podium.append(li);
   }
   top.slice(3).forEach((f, i) => {
@@ -4248,9 +4296,14 @@ function rkPaint(body, first = false) {
     bar.style.setProperty('--w', `${Math.max(2, Math.min(100, (Number(f.volumen) / lead) * 100)).toFixed(1)}%`);
     const name = el('span', 'rk-row__name', f.nombre);
     if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
-    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre), name, rkCount(el('span', 'rk-row__vol'), f.volumen, d), bar);
+    const whoBox = el('span', 'rk-row__who');
+    whoBox.append(name, rkRank(f.rango, 'rk-row__rank'));
+    const amt = el('span', 'rk-row__amt');
+    amt.append(rkCount(el('span', 'rk-row__vol'), f.volumen, d), rkUnit('rk-row__unit'));
+    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre), whoBox, amt, bar);
     list.append(li);
   });
+  rkScale(body.escala);
   const msg = document.querySelector('[data-rk-msg]');
   msg.textContent = body.atrasado ? 'El ranking lleva unas horas sin actualizarse. Vuelve a mirar en un rato.' : '';
   msg.hidden = !body.atrasado;
