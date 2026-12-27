@@ -158,7 +158,7 @@ describe('vigilancia-cron.mjs', () => {
     fakeFetch([
       [/^https:\/\/web\.test\/$/, () => new Response('<title>xztraders</title>')],
       [/api\.test\/api\/salud$/, () => Response.json({ ok: true, servicios: { api: 'ok', config: 'ok', base_datos: 'ok', correo: 'ok' } })],
-      [/db\.test\/rest\/v1\/estadisticas/, () => Response.json([{ clave: 'informe:enviado', valor: 1 }])],
+      [/db\.test\/rest\/v1\/estadisticas/, () => Response.json([{ clave: 'informe:enviado', valor: 1 }, { clave: 'correos:pasadas', valor: 1 }])],
       [/db\.test\/rest\/v1\/rpc\/sumar_estadisticas/, () => new Response(null, { status: 204 })],
       [/db\.test\/rest\/v1\/registros/, () => new Response(null, { status: 201 })],
     ]);
@@ -174,7 +174,7 @@ describe('vigilancia-cron.mjs', () => {
     fakeFetch([
       [/^https:\/\/web\.test\/$/, () => new Response('<title>xztraders</title>')],
       [/api\.test\/api\/salud$/, () => new Response('Bad gateway', { status: 502 })],
-      [/db\.test\/rest\/v1\/estadisticas/, () => Response.json([{ clave: 'informe:enviado', valor: 1 }])],
+      [/db\.test\/rest\/v1\/estadisticas/, () => Response.json([{ clave: 'informe:enviado', valor: 1 }, { clave: 'correos:pasadas', valor: 1 }])],
       [/db\.test\/rest\/v1\/rpc\/sumar_estadisticas/, () => new Response(null, { status: 204 })],
       [/db\.test\/rest\/v1\/registros/, () => new Response(null, { status: 201 })],
       [/api\.resend\.com\/emails/, () => Response.json({ id: '1' })],

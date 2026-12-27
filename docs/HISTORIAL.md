@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 27-12-2026 | Área de socios: fuera el buscador; arriba, «DIRECTOS» (a la pestaña de directos de YouTube) o «EN DIRECTO» en rojo cuando el dueño emite (`/api/directo`, cada 2 min) (v=20261227b) |
 | 27-12-2026 | Registro guiado `/empezar/`: quien vuelve a entrar por el enlace ya no se salta el paso del exchange (antes, en los 7 días siguientes, iba directo al formulario) (v=20261227a) |
 | 27-12-2026 | Panel de LBANK: el volumen de ayer ya no desaparece de 17:00 a 17:45 (España, invierno). Medido con la frescura: LBANK tarda unos 45 min en dar el día cerrado. Se usa lo último que se vio de hoy hasta que llega (solo servidor) |
 | 26-12-2026 | Cashback (`/socios/cashback/`): línea discreta bajo el subtítulo, «Solo se devuelve cuando operas en futuros en LBANK» (v=20261226k) |

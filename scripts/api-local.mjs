@@ -56,6 +56,11 @@ export function createLocalApi({ siteUrl = 'http://localhost:8766', origins = []
 
   const fakeLbank = async (url, opts) => {
     const u = new URL(url);
+    // YouTube (GET /api/directo): sin salir a internet, siempre «no en directo».
+    if (u.hostname === 'www.youtube.com') {
+      const data = { contents: [{ lockupViewModel: { contentId: 'xzLocal0001', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } }] };
+      return new Response(`<script>var ytInitialData = ${JSON.stringify(data)};</script>`, { headers: { 'Content-Type': 'text/html' } });
+    }
     if (!u.hostname.includes('lbank')) return fetch(url, opts);
     const p = Object.fromEntries(u.searchParams);
     const member = isMember(p.openId);

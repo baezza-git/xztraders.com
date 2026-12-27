@@ -36,6 +36,7 @@ import { SCALPING_COINS, SCALPING_TFS, fetchCandles, scalpingView } from './scal
 import { INTRADIA_COINS, INTRADIA_TFS, fetchIntradiaCandles, intradiaView } from './intradia.js';
 import { COINS } from './monedas.js';
 import { VELAS_MAX_PAGES, VELAS_TFS, okxBars } from './velas.js';
+import { DIRECTO, fetchLive, watchUrl } from './directo.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
 import { fetchTopTraders } from './ballenas.js';
@@ -71,6 +72,8 @@ export function resetState() {
   scalpingCache.clear();
   intradiaCache.clear();
   velasCache.clear();
+  liveYoutube = null;
+  liveYoutubeWarnedAt = 0;
   newsCache.clear();
   clearTranslations();
   cycleCache = null;
@@ -794,6 +797,33 @@ async function velas(request, env, { now, fetchImpl }) {
   return json({ ok: true, moneda: coin, tf, velas: velasCache.get(key).velas }, 200);
 }
 
+// GET /api/directo (src/directo.js): ¿está el dueño en directo en YouTube?
+// Para el botón «DIRECTOS» / «EN DIRECTO» de arriba del área de socios. Sin
+// sesión (es su canal público). YouTube se mira como mucho cada 2 minutos
+// (al minuto si falla); el aviso de fallo, como mucho cada 30 minutos.
+let liveYoutube = null; // { live, videoId, at, ok }
+let liveYoutubeWarnedAt = 0;
+const LIVE_WARN_MS = 30 * 60_000;
+
+async function directo(request, { now, fetchImpl }) {
+  const fresh = liveYoutube && now - liveYoutube.at < (liveYoutube.ok ? DIRECTO.ttlMs : DIRECTO.failTtlMs);
+  if (!fresh) {
+    try {
+      const found = await fetchLive(fetchImpl);
+      liveYoutube = { ...found, at: now, ok: true };
+    } catch (err) {
+      // Si falla, «no en directo» (la web enseña «DIRECTOS»): nunca un «EN DIRECTO» falso.
+      liveYoutube = { live: false, at: now, ok: false };
+      if (now - liveYoutubeWarnedAt >= LIVE_WARN_MS) {
+        liveYoutubeWarnedAt = now;
+        log('aviso', 'directo_fallo', { error: String(err?.message || err).slice(0, 200) });
+      }
+    }
+  }
+  const live = liveYoutube.live === true && Boolean(liveYoutube.videoId);
+  return json({ ok: liveYoutube.ok, live, url: live ? watchUrl(liveYoutube.videoId) : DIRECTO.streams }, 200, { 'Cache-Control': 'public, max-age=60' });
+}
+
 // Indicador XZ Intradía 1H (src/intradia.js): igual que el Scalping, con
 // sesión y depósito, y las velas en memoria un minuto.
 const INTRADIA_CACHE_MS = 60_000;
@@ -1179,7 +1209,7 @@ function me(request, env, { now }) {
 
 // Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
 // las mismas en config.path (lo comprueba test/funciones.test.js).
-export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
 
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
@@ -1241,6 +1271,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/velas') response = await velas(request, env, { now, fetchImpl });
+  else if (path === '/api/directo') response = await directo(request, { now, fetchImpl });
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });

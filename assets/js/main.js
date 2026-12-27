@@ -38,6 +38,7 @@ const API = {
   mapa: `${API_BASE}/api/mercado/mapa`,
   scalping: `${API_BASE}/api/mercado/scalping`,
   velas: `${API_BASE}/api/mercado/velas`,
+  directo: `${API_BASE}/api/directo`,
   intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
   noticias: `${API_BASE}/api/mercado/noticias`,
@@ -1135,128 +1136,48 @@ function initSignalsBot() {
   });
 }
 
-/* Buscador de secciones (barra de arriba en escritorio; Ctrl/⌘ + K en
-   cualquier pantalla): las mismas opciones del menú lateral, filtradas al
-   escribir. ↑ ↓ para moverse, Intro para abrir, Esc para cerrar. */
-const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/* Directos de YouTube (arriba, donde estaba el buscador): «DIRECTOS» lleva a
+   la pestaña de directos del canal; cuando el dueño está emitiendo, «EN
+   DIRECTO» en rojo y lleva al directo. GET /api/directo (src/directo.js), cada
+   2 minutos mientras la página está a la vista. Si el servidor no responde,
+   se queda en «DIRECTOS» (nunca un «EN DIRECTO» falso). */
+const LIVE_STREAMS = 'https://www.youtube.com/@baezza/streams';
+const LIVE_REFRESH_MS = 2 * 60_000;
+const LIVE_URL = /^https:\/\/www\.youtube\.com\/(watch\?v=[\w-]{11}|@baezza\/streams)$/;
 
-function searchIcon() {
-  const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-  svg.append(svgEl('circle', { cx: 11, cy: 11, r: 7, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }), svgEl('path', { d: 'm20 20-3.5-3.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-  return svg;
+function paintLive(btn, data) {
+  const live = Boolean(data?.live) && typeof data?.url === 'string' && LIVE_URL.test(data.url) && data.url.includes('watch?v=');
+  btn.classList.toggle('is-live', live);
+  btn.href = live ? data.url : LIVE_STREAMS;
+  btn.querySelector('.live-btn__txt').textContent = live ? 'EN DIRECTO' : 'DIRECTOS';
+  btn.setAttribute('aria-label', live ? 'En directo ahora en YouTube: ver el directo' : 'Directos de XZ TRADERS en YouTube');
+  btn.title = live ? 'Estamos en directo en YouTube' : 'Directos en YouTube';
 }
 
-function buildSearch(page) {
-  const items = [];
-  for (const [group, pages] of SIDE_GROUPS) {
-    for (const id of pages) {
-      const tab = MEMBER_TABS.find((t) => t.page === id);
-      if (tab && !tab.off) items.push({ label: tab.label, href: tab.href, icon: tab.icon, group, current: id === page });
+function buildLive() {
+  const btn = el('a', 'live-btn');
+  btn.target = '_blank';
+  btn.rel = 'noopener';
+  btn.dataset.live = '';
+  btn.append(el('span', 'live-btn__dot'), el('span', 'live-btn__txt', 'DIRECTOS'));
+  paintLive(btn, null);
+  let timer = 0;
+  const check = async () => {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    try {
+      const res = await fetch(API.directo, { cache: 'no-store' });
+      paintLive(btn, res.ok ? await res.json() : null);
+    } catch {
+      paintLive(btn, null);
     }
-  }
-  items.push({ label: 'Grupo Señales', href: '/socios/notificaciones/', icon: 'i-bell', group: 'Comunidad', current: page === 'notificaciones' });
-  items.push({ label: 'Soporte', href: LINKS.contact, icon: 'i-chat', group: 'Comunidad', external: true });
-  items.push({ label: 'Mi perfil', href: '/socios/perfil/', icon: 'i-user', group: 'Tu cuenta', current: page === 'perfil' });
-
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  const trigger = el('button', 'cmdk-btn');
-  trigger.type = 'button';
-  trigger.setAttribute('aria-label', 'Buscar una sección');
-  trigger.append(searchIcon(), el('span', '', 'Buscar sección…'), el('kbd', '', mac ? '⌘K' : 'Ctrl K'));
-
-  const box = el('div', 'cmdk');
-  box.hidden = true;
-  const backdrop = el('div', 'cmdk__backdrop');
-  const panel = el('div', 'cmdk__panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', 'Buscar una sección');
-  const field = el('label', 'cmdk__field');
-  const input = el('input', 'cmdk__input');
-  input.type = 'search';
-  input.placeholder = 'Buscar sección…';
-  input.autocomplete = 'off';
-  input.setAttribute('aria-label', 'Buscar sección');
-  field.append(searchIcon(), input, el('kbd', '', 'Esc'));
-  const list = el('ul', 'cmdk__list');
-  list.setAttribute('role', 'listbox');
-  const empty = el('p', 'cmdk__empty', 'No hay ninguna sección con ese nombre.');
-  panel.append(field, list, empty);
-  box.append(backdrop, panel);
-
-  let shown = [];
-  let active = 0;
-  const paint = () => {
-    const q = plain(input.value.trim());
-    shown = items.filter((it) => !q || plain(`${it.label} ${it.group}`).includes(q));
-    active = Math.min(active, Math.max(shown.length - 1, 0));
-    list.replaceChildren(
-      ...shown.map((it, i) => {
-        const li = el('li');
-        const a = el('a', `cmdk__item${i === active ? ' is-active' : ''}`);
-        a.href = it.href;
-        a.setAttribute('role', 'option');
-        if (it.external) {
-          a.target = '_blank';
-          a.rel = 'noopener';
-        }
-        if (it.current) a.setAttribute('aria-current', 'page');
-        a.append(icon(it.icon), el('span', 'cmdk__label', it.label), el('span', 'cmdk__group', it.group));
-        a.addEventListener('mousemove', () => {
-          if (active !== i) {
-            active = i;
-            paint();
-          }
-        });
-        li.append(a);
-        return li;
-      })
-    );
-    empty.hidden = shown.length > 0;
-    list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+    timer = setTimeout(check, LIVE_REFRESH_MS);
   };
-  const open = () => {
-    box.hidden = false;
-    document.body.classList.add('cmdk-open');
-    input.value = '';
-    active = 0;
-    paint();
-    input.focus();
-  };
-  const close = () => {
-    box.hidden = true;
-    document.body.classList.remove('cmdk-open');
-    trigger.focus({ preventScroll: true });
-  };
-
-  trigger.addEventListener('click', open);
-  backdrop.addEventListener('click', close);
-  input.addEventListener('input', () => {
-    active = 0;
-    paint();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check();
   });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!shown.length) return;
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
-      paint();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      list.querySelector('.is-active')?.click();
-    }
-  });
-  document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if (box.hidden) open();
-      else close();
-    } else if (e.key === 'Escape' && !box.hidden) {
-      close();
-    }
-  });
-  document.body.append(box);
-  return trigger;
+  check();
+  return btn;
 }
 
 function initMemberNav() {
@@ -1281,9 +1202,9 @@ function initMemberNav() {
     head.append(el('strong', '', title), el('span', '', subtitle));
     document.querySelector('.nav__inner .brand')?.after(head);
   }
-  // Buscador de secciones, a la derecha del título (solo se ve en escritorio).
-  const finder = buildSearch(page);
-  (document.querySelector('.nav__title') || document.querySelector('.nav__inner .brand'))?.after(finder);
+  // Directos de YouTube, a la derecha del título (donde estaba el buscador).
+  const live = buildLive();
+  (document.querySelector('.nav__title') || document.querySelector('.nav__inner .brand'))?.after(live);
 
   const build = (className) => {
     const nav = el('nav', className);

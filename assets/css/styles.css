@@ -11050,46 +11050,121 @@ body[data-page="panel"] .page-head + section {
 }
 
 /* ==========================================================================
-   Buscador de secciones (main.js, buildSearch): botón en la barra de arriba
-   (escritorio) y ventana con la lista de secciones (Ctrl/⌘ + K).
+   Directos de YouTube (main.js, buildLive): arriba, donde estaba el buscador.
+   «DIRECTOS» discreto; «EN DIRECTO» en rojo con el punto que late.
    ========================================================================== */
-.cmdk-btn {
-  display: none;
+.live-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  margin: 0 8px 0 auto;
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.live-btn:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--text);
+}
+
+.live-btn__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.live-btn.is-live {
+  border-color: rgba(255, 59, 48, 0.55);
+  background: #e5261a;
+  color: #fff;
+  box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.5);
+  animation: live-glow 2s ease-out infinite;
+}
+
+.live-btn.is-live:hover {
+  background: #ff3b30;
+}
+
+.live-btn.is-live .live-btn__dot {
+  background: #fff;
+  animation: live-dot 1.2s ease-in-out infinite;
+}
+
+@keyframes live-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes live-glow {
+  70% {
+    box-shadow: 0 0 0 8px rgba(255, 59, 48, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0);
+  }
+}
+
+/* Móvil (barra de abajo): no cabe con el nombre de la web, «Operar» y la foto:
+   arriba queda solo el símbolo del logo y el botón, más compacto. */
+@media (max-width: 1020px) {
+  body.has-tabbar .nav:has(.live-btn) .brand__name--site,
+  body.has-side .nav:has(.live-btn) .brand__name--site {
+    display: none;
+  }
+
+  .live-btn {
+    margin: 0 10px 0 auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav:has(.live-btn) .nav__inner {
+    gap: 10px;
+  }
+
+  .nav:has(.live-btn) .dash-nav {
+    gap: 8px;
+  }
+
+  .nav:has(.live-btn) .dash-nav .btn {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .live-btn {
+    gap: 5px;
+    margin-right: 0;
+    padding: 5px 8px;
+    font-size: 10.5px;
+    letter-spacing: 0.03em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-btn.is-live,
+  .live-btn.is-live .live-btn__dot {
+    animation: none;
+  }
 }
 
 @media (min-width: 1021px) {
-  body.has-side .cmdk-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    width: min(260px, 24vw);
-    margin: 0 12px 0 auto;
-    padding: 8px 10px 8px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--text-3);
-    font: inherit;
-    font-size: 13.5px;
-    cursor: pointer;
-    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
-  }
-
-  body.has-side .cmdk-btn:hover {
-    border-color: var(--violet-line);
-    background: rgba(139, 123, 255, 0.06);
-    color: var(--text-2);
-  }
-
-  body.has-side .cmdk-btn svg {
-    width: 15px;
-    height: 15px;
-    flex: none;
-  }
-
-  body.has-side .cmdk-btn span {
-    flex: 1;
-    text-align: left;
+  body.has-side .live-btn {
+    margin-right: 14px;
+    padding: 7px 13px;
+    font-size: 12px;
   }
 
   /* Menú lateral al estilo de un panel de control: títulos de grupo en
@@ -11120,135 +11195,6 @@ body[data-page="panel"] .page-head + section {
   }
 }
 
-.cmdk-btn kbd,
-.cmdk__field kbd {
-  padding: 1px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-
-.cmdk {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: grid;
-  justify-items: center;
-  align-items: start;
-  padding: 12vh 16px 16px;
-}
-
-.cmdk[hidden] {
-  display: none;
-}
-
-.cmdk__backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
-.cmdk__panel {
-  position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  width: min(560px, 100%);
-  max-height: min(520px, 76vh);
-  border: 1px solid rgba(139, 123, 255, 0.3);
-  border-radius: 16px;
-  background: #0b0b10;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
-  overflow: hidden;
-}
-
-.cmdk__field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  color: var(--text-3);
-}
-
-.cmdk__field svg {
-  width: 17px;
-  height: 17px;
-  flex: none;
-}
-
-.cmdk__input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 15px;
-}
-
-.cmdk__input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.cmdk__list {
-  padding: 6px;
-  overflow-y: auto;
-}
-
-.cmdk__item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  color: var(--text-2);
-  font-size: 14px;
-}
-
-.cmdk__item svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-.cmdk__item.is-active {
-  background: rgba(124, 108, 255, 0.16);
-  color: var(--text);
-}
-
-.cmdk__item.is-active svg {
-  color: var(--violet-hi);
-}
-
-.cmdk__label {
-  flex: 1;
-}
-
-.cmdk__group {
-  color: var(--text-3);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.cmdk__item[aria-current="page"] .cmdk__label::after {
-  content: " · aquí";
-  color: var(--text-3);
-}
-
-.cmdk__empty {
-  padding: 18px;
-  color: var(--text-3);
-  font-size: 14px;
-  text-align: center;
-}
 
 /* ==========================================================================
    Menú lateral con aspecto de panel de administración (main.js, buildSide):
