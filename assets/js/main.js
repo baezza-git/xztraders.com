@@ -3973,11 +3973,16 @@ function initVipDate() {
 
 /* Ranking semanal (/socios/ranking/; GET /api/ranking, src/ranking.js): el
    volumen de futuros en LBANK de los socios desde el lunes a las 00:00 de
-   China. Arriba, la cuenta atrás hasta que se reinicia y «tu puesto» (con lo
-   que te falta para subir); luego el podio de los 3 primeros y la lista.
+   China. Arriba, «Premios en USDT próximamente», la cuenta atrás (con
+   segundos) y «tu puesto» con una barra de lo que te falta para subir; luego
+   el podio de los 3 primeros y la lista.
+   Animaciones solo la primera vez que se pinta (no en cada actualización) y
+   nunca con «reducir movimiento»: el podio sube (3.º, 2.º, 1.º), las cifras
+   cuentan desde 0, las filas entran una a una y las barras crecen.
    El servidor ya manda el alias o el UID con asteriscos: aquí solo se pinta,
    siempre como texto. Cifras con «≈» y redondeadas a la baja. */
 const RK_REFRESH_MS = 5 * 60_000;
+const RK_COUNT_MS = 1100;
 const rkFloor = (n) => Math.max(0, Math.floor(Number(n) || 0));
 function rkVol(n) {
   const v = rkFloor(n);
@@ -3997,31 +4002,48 @@ function rkAvatar(name, cls = 'rk-av') {
 }
 const rkSafe = (f) => f && Number.isFinite(Number(f.puesto)) && typeof f.nombre === 'string' && Number.isFinite(Number(f.volumen));
 
+// Cifra que cuenta desde 0 hasta `value` (con «≈ … USDT»). Mientras cuenta,
+// lleva la clase rk-count; al acabar, el texto final exacto.
+function rkCount(node, value, delay = 0, fmt = rkVol) {
+  node.textContent = fmt(value);
+  if (!rkCount.on) return node;
+  node.classList.add('rk-count');
+  node.textContent = fmt(0);
+  const go = (t0) => {
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / RK_COUNT_MS);
+      node.textContent = fmt(value * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        node.textContent = fmt(value);
+        node.classList.remove('rk-count');
+      }
+    };
+    requestAnimationFrame(step);
+  };
+  setTimeout(() => requestAnimationFrame(go), delay);
+  return node;
+}
+
 function rkClock(fin) {
   const box = document.querySelector('[data-rk-clock]');
   if (!box || !Number.isFinite(fin)) return;
+  const two = (n) => String(n).padStart(2, '0');
   const paint = () => {
     const left = Math.max(0, fin - Date.now());
-    const d = Math.floor(left / 86_400_000);
-    const h = Math.floor((left % 86_400_000) / 3_600_000);
-    const m = Math.floor((left % 3_600_000) / 60_000);
-    box.querySelector('[data-rk-d]').textContent = String(d);
-    box.querySelector('[data-rk-h]').textContent = String(h).padStart(2, '0');
-    box.querySelector('[data-rk-m]').textContent = String(m).padStart(2, '0');
+    box.querySelector('[data-rk-d]').textContent = String(Math.floor(left / 86_400_000));
+    box.querySelector('[data-rk-h]').textContent = two(Math.floor((left % 86_400_000) / 3_600_000));
+    box.querySelector('[data-rk-m]').textContent = two(Math.floor((left % 3_600_000) / 60_000));
+    box.querySelector('[data-rk-s]').textContent = two(Math.floor((left % 60_000) / 1000));
+    box.classList.toggle('is-ending', left < 86_400_000); // el último día, en rojo
     box.hidden = false;
   };
   paint();
   clearInterval(rkClock.timer);
-  rkClock.timer = setInterval(paint, 30_000);
+  rkClock.timer = setInterval(paint, 1000);
 }
 
-function rkPaint(body) {
-  const top = (Array.isArray(body.top) ? body.top : []).filter(rkSafe).slice(0, 50);
-  const start = document.querySelector('[data-rk-start]');
-  if (start && Number.isFinite(body.semana)) start.textContent = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: 'numeric', minute: '2-digit' }).format(body.semana);
-  rkClock(Number(body.fin));
-
-  // Tu puesto.
+function rkMe(body, top) {
   const me = document.querySelector('[data-rk-me]');
   const trade = me.querySelector('[data-rk-trade]');
   trade.href = LINKS.trade;
@@ -4031,22 +4053,55 @@ function rkPaint(body) {
   me.querySelector('[data-rk-me-pos]').textContent = yo ? `#${yo.puesto}` : '—';
   const title = me.querySelector('[data-rk-me-title]');
   const sub = me.querySelector('[data-rk-me-sub]');
+  const goal = me.querySelector('[data-rk-goal]');
+  const bar = me.querySelector('[data-rk-bar]');
+  const label = trade.querySelector('[data-rk-trade-txt]');
+  label.textContent = 'Operar en LBANK';
+  trade.hidden = false;
+  const third = top.find((f) => Number(f.puesto) === 3);
+  let pct = null;
+  goal.textContent = '';
   if (IS_BINGX) {
     title.textContent = 'El ranking es de los socios de LBANK.';
     sub.textContent = 'Opera en futuros en LBANK con el enlace de XZ TRADERS y entra.';
     trade.hidden = true;
   } else if (!yo) {
     title.textContent = 'Aún no estás en el ranking.';
-    sub.textContent = 'Opera en futuros en LBANK esta semana y entra.';
+    sub.textContent = 'Con tu primera operación de futuros de esta semana, entras. ¿Hasta dónde subes?';
+    label.textContent = 'Entrar en el ranking';
   } else if (yo.puesto === 1) {
     title.textContent = `Vas el 1.º · ${rkVol(yo.volumen)}`;
-    sub.textContent = 'Nadie ha movido más esta semana.';
+    sub.textContent = 'Nadie ha movido más esta semana. Defiende el puesto.';
+    label.textContent = 'Defender el 1.º';
+    pct = 100;
   } else {
     const faltan = Math.max(1, Math.ceil(Number(yo.faltan) || 0));
     title.textContent = `Vas el ${rkOrdinal(yo.puesto)} · ${rkVol(yo.volumen)}`;
     sub.textContent = `Te faltan ≈ ${formatNumber(faltan)} USDT para el ${rkOrdinal(yo.puesto - 1)} puesto.`;
+    if (yo.puesto > 3 && third) goal.textContent = `Para el podio: ≈ ${formatNumber(Math.max(1, Math.ceil(Number(third.volumen) - Number(yo.volumen))))} USDT.`;
+    label.textContent = `Subir al ${rkOrdinal(yo.puesto - 1)}`;
+    const v = Number(yo.volumen) || 0;
+    pct = Math.max(3, Math.min(99, (v / (v + faltan)) * 100));
+  }
+  goal.hidden = !goal.textContent;
+  bar.parentElement.hidden = pct === null;
+  if (pct !== null) {
+    bar.style.setProperty('--p', `${pct.toFixed(1)}%`);
+    // Crece desde 0 (CSS: transición de width).
+    requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('is-on')));
   }
   me.hidden = false;
+}
+
+function rkPaint(body, first = false) {
+  const top = (Array.isArray(body.top) ? body.top : []).filter(rkSafe).slice(0, 50);
+  rkCount.on = first && !REDUCE_MOTION;
+  const start = document.querySelector('[data-rk-start]');
+  if (start && Number.isFinite(body.semana)) start.textContent = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: 'numeric', minute: '2-digit' }).format(body.semana);
+  rkClock(Number(body.fin));
+  rkMe(body, top);
+  const root = document.querySelector('[data-rk]');
+  if (rkCount.on) root.classList.add('rk-anim');
 
   // Podio (2.º, 1.º, 3.º) y la lista.
   const podium = document.querySelector('[data-rk-podium]');
@@ -4058,27 +4113,33 @@ function rkPaint(body) {
   podium.hidden = !top.length;
   list.hidden = top.length <= 3;
   const lead = Math.max(1, Number(top[0]?.volumen) || 1);
+  // Suben en orden: 3.º, 2.º y el 1.º el último (más tarde, con más brillo).
+  const RISE = { 3: 0, 2: 180, 1: 380 };
   for (const f of [top[1], top[0], top[2]]) {
     if (!f) continue;
     const li = el('li', `rk-step rk-step--${f.puesto}${f.yo ? ' is-me' : ''}`);
+    li.style.setProperty('--d', `${RISE[f.puesto] ?? 0}ms`);
     const medal = el('span', 'rk-step__medal', String(f.puesto));
     medal.setAttribute('aria-label', `${rkOrdinal(f.puesto)} puesto`);
     const who = el('span', 'rk-step__who');
     who.append(rkAvatar(f.nombre, 'rk-av rk-av--lg'), medal);
+    if (f.puesto === 1) who.append(el('span', 'rk-step__crown', '♛'));
     const name = el('span', 'rk-step__name', f.nombre);
     if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
-    li.append(who, name, el('span', 'rk-step__vol', rkVol(f.volumen)), el('span', 'rk-step__base', rkOrdinal(f.puesto)));
+    li.append(who, name, rkCount(el('span', 'rk-step__vol'), f.volumen, 300 + (RISE[f.puesto] ?? 0)), el('span', 'rk-step__base', rkOrdinal(f.puesto)));
     podium.append(li);
   }
-  for (const f of top.slice(3)) {
+  top.slice(3).forEach((f, i) => {
     const li = el('li', `rk-row${f.yo ? ' is-me' : ''}`);
+    const d = 600 + Math.min(i, 15) * 60;
+    li.style.setProperty('--d', `${d}ms`);
     const bar = el('span', 'rk-row__bar');
     bar.style.setProperty('--w', `${Math.max(2, Math.min(100, (Number(f.volumen) / lead) * 100)).toFixed(1)}%`);
     const name = el('span', 'rk-row__name', f.nombre);
     if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
-    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre), name, el('span', 'rk-row__vol', rkVol(f.volumen)), bar);
+    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre), name, rkCount(el('span', 'rk-row__vol'), f.volumen, d), bar);
     list.append(li);
-  }
+  });
   const msg = document.querySelector('[data-rk-msg]');
   msg.textContent = body.atrasado ? 'El ranking lleva unas horas sin actualizarse. Vuelve a mirar en un rato.' : '';
   msg.hidden = !body.atrasado;
@@ -4087,15 +4148,17 @@ function rkPaint(body) {
 async function initRanking() {
   const msg = document.querySelector('[data-rk-msg]');
   if (!msg || !session.get()) return;
+  let painted = false;
   const load = async () => {
     try {
       const res = await fetch(API.ranking, { headers: { Authorization: `Bearer ${session.get()}` }, cache: 'no-store' });
       const body = await res.json();
       if (body.code === 'no_session') return logout(true);
       if (!body.ok) throw new Error(body.code || 'error');
-      rkPaint(body);
+      rkPaint(body, !painted);
+      painted = true;
     } catch {
-      if (!document.querySelector('[data-rk-me]')?.hidden) return; // ya hay un ranking pintado
+      if (painted) return; // ya hay un ranking pintado
       msg.textContent = 'No hemos podido cargar el ranking. Inténtalo en unos minutos.';
       msg.hidden = false;
     }

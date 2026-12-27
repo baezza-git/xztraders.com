@@ -29,6 +29,8 @@ async function open(device, { token = memberToken(), routes = [] } = {}) {
   const p = await s.newPage({ device, token, routes });
   await p.page.goto(`${s.web}/socios/ranking/`);
   await p.page.waitForFunction(() => !document.querySelector('[data-rk-me]').hidden || !document.querySelector('[data-rk-msg]').hidden && !/Cargando/.test(document.querySelector('[data-rk-msg]').textContent));
+  // Las cifras cuentan desde 0: se espera a que acaben.
+  await p.page.waitForFunction(() => !document.querySelector('.rk-count'), null, { timeout: 8000 });
   return p;
 }
 const read = (page) =>
@@ -44,6 +46,10 @@ const read = (page) =>
       mePos: t('[data-rk-me-pos]'),
       meTitle: t('[data-rk-me-title]'),
       meSub: t('[data-rk-me-sub]'),
+      goal: document.querySelector('[data-rk-goal]').hidden ? null : t('[data-rk-goal]'),
+      bar: document.querySelector('.rk-me__track').hidden ? null : document.querySelector('[data-rk-bar]').style.getPropertyValue('--p'),
+      tradeTxt: t('[data-rk-trade-txt]'),
+      prize: t('[data-rk-prize]').replace(/\s+/g, ' '),
       trade: document.querySelector('[data-rk-trade]').href,
       tradeHidden: document.querySelector('[data-rk-trade]').hidden,
       empty: !document.querySelector('[data-rk-empty]').hidden,
@@ -85,8 +91,12 @@ describe('Ranking: pestaña nueva', () => {
     assert.equal(r.mePos, '#6');
     assert.equal(r.meTitle, 'Vas el 6.º · ≈ 22.050 USDT');
     assert.equal(r.meSub, 'Te faltan ≈ 18.060 USDT para el 5.º puesto.');
+    assert.equal(r.goal, 'Para el podio: ≈ 76.180 USDT.');
+    assert.equal(r.tradeTxt, 'Subir al 5.º');
+    assert.equal(r.bar, `${((22050.9 / (22050.9 + 18060)) * 100).toFixed(1)}%`, 'barra: lo que lleva frente al de delante');
     assert.match(r.trade, /lbank\.com/);
-    assert.match(r.clock, /^\d+d\d{2}h\d{2}min$/);
+    assert.match(r.clock, /^\d+d\d{2}h\d{2}min\d{2}s$/);
+    assert.equal(r.prize, 'Premios en USDT Próximamente');
     assert.ok(!r.html.includes('LBA900005'), 'nunca el UID entero');
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -101,7 +111,11 @@ describe('Ranking: cada caso', () => {
     const { page, ctx } = await open(DESKTOP, { routes: [[/\/api\/ranking/, json(body)]] });
     const r = await read(page);
     assert.equal(r.meTitle, 'Vas el 1.º · ≈ 184.320 USDT');
-    assert.equal(r.meSub, 'Nadie ha movido más esta semana.');
+    assert.equal(r.meSub, 'Nadie ha movido más esta semana. Defiende el puesto.');
+    assert.equal(r.tradeTxt, 'Defender el 1.º');
+    assert.equal(r.bar, '100.0%');
+    assert.equal(r.goal, null);
+    assert.equal(await page.locator('.rk-step--1 .rk-step__crown').count(), 1, 'la corona del 1.º');
     assert.match(r.podium[1][2], /rk-step--1 is-me/);
     assert.ok(await page.locator('.rk-me.is-top').count());
     await ctx.close();
@@ -111,7 +125,10 @@ describe('Ranking: cada caso', () => {
     const r = await read(page);
     assert.equal(r.mePos, '—');
     assert.equal(r.meTitle, 'Aún no estás en el ranking.');
+    assert.equal(r.meSub, 'Con tu primera operación de futuros de esta semana, entras. ¿Hasta dónde subes?');
+    assert.equal(r.tradeTxt, 'Entrar en el ranking');
     assert.equal(r.tradeHidden, false);
+    assert.equal(r.bar, null);
     assert.equal(r.podium.length, 2);
     assert.equal(r.listHidden, true, 'con 3 o menos, sin lista');
     await ctx.close();
@@ -133,7 +150,9 @@ describe('Ranking: cada caso', () => {
   it('lo que falta se redondea hacia arriba (nunca «0»)', async () => {
     const body = view({ total: 3, top: top(3, 2), yo: { puesto: 3, nombre: 'TraderMadrid', volumen: 98230, faltan: 0.2 } });
     const { page, ctx } = await open(MOBILE, { routes: [[/\/api\/ranking/, json(body)]] });
-    assert.equal((await read(page)).meSub, 'Te faltan ≈ 1 USDT para el 2.º puesto.');
+    const r = await read(page);
+    assert.equal(r.meSub, 'Te faltan ≈ 1 USDT para el 2.º puesto.');
+    assert.equal(r.goal, null, 'ya está en el podio');
     await ctx.close();
   });
   it('millones: en «M», redondeado a la baja', async () => {
@@ -173,6 +192,68 @@ describe('Ranking: cada caso', () => {
     const r = await read(page);
     assert.match(r.msg, /sin actualizarse/);
     assert.equal(r.podium.length, 3);
+    await ctx.close();
+  });
+});
+
+describe('Ranking: animaciones', () => {
+  const body = () => view({ total: 7, top: top7(), yo: { puesto: 5, nombre: 'Lucía_fx', volumen: 40110, faltan: 21090 } });
+  it('la primera vez: el podio sube, las cifras cuentan desde 0 hasta la exacta y la barra crece', async () => {
+    const p = await s.newPage({ device: MOBILE, token: memberToken(), routes: [[/\/api\/ranking/, json(body())]] });
+    await p.page.goto(`${s.web}/socios/ranking/`);
+    await p.page.waitForSelector('.rk-step');
+    const early = await p.page.evaluate(() => ({
+      anim: document.querySelector('[data-rk]').classList.contains('rk-anim'),
+      counting: document.querySelectorAll('.rk-count').length,
+      vol1: document.querySelector('.rk-step--1 .rk-step__vol').textContent,
+      rise: getComputedStyle(document.querySelector('.rk-step--1 .rk-step__base')).animationName,
+      rowIn: getComputedStyle(document.querySelector('.rk-row')).animationName,
+      delays: [...document.querySelectorAll('.rk-step')].map((li) => [li.className.match(/rk-step--(\d)/)[1], li.style.getPropertyValue('--d')]),
+    }));
+    assert.equal(early.anim, true);
+    assert.ok(early.counting >= 3, 'cuentan');
+    assert.notEqual(early.vol1, '≈ 184.320 USDT', 'aún no ha llegado');
+    assert.equal(early.rise, 'rk-rise');
+    assert.equal(early.rowIn, 'rk-in');
+    assert.deepEqual(Object.fromEntries(early.delays), { 1: '380ms', 2: '180ms', 3: '0ms' }, 'sube el 3.º, luego el 2.º y el 1.º el último');
+    await p.page.waitForFunction(() => !document.querySelector('.rk-count'), null, { timeout: 8000 });
+    assert.equal(await p.page.textContent('.rk-step--1 .rk-step__vol'), '≈ 184.320 USDT');
+    await p.page.waitForTimeout(1900);
+    const w = await p.page.evaluate(() => document.querySelector('[data-rk-bar]').getBoundingClientRect().width / document.querySelector('.rk-me__track').getBoundingClientRect().width);
+    assert.ok(Math.abs(w - 40110 / (40110 + 21090)) < 0.03, `barra al ${w}`);
+    await p.ctx.close();
+  });
+  it('con «reducir movimiento»: sin animaciones, todo quieto y exacto al momento', async () => {
+    const p = await s.newPage({ device: MOBILE, token: memberToken(), routes: [[/\/api\/ranking/, json(body())]] });
+    await p.page.emulateMedia({ reducedMotion: 'reduce' });
+    await p.page.goto(`${s.web}/socios/ranking/`);
+    await p.page.waitForSelector('.rk-step');
+    const r = await p.page.evaluate(() => ({
+      anim: document.querySelector('[data-rk]').classList.contains('rk-anim'),
+      counting: document.querySelectorAll('.rk-count').length,
+      vol1: document.querySelector('.rk-step--1 .rk-step__vol').textContent,
+      crown: getComputedStyle(document.querySelector('.rk-step__crown')).animationName,
+      shine: getComputedStyle(document.querySelector('.rk-prize'), '::after').animationName,
+    }));
+    assert.deepEqual(r, { anim: false, counting: 0, vol1: '≈ 184.320 USDT', crown: 'none', shine: 'none' });
+    await p.ctx.close();
+  });
+  it('al actualizarse (cada 5 min) no se repite la entrada', async () => {
+    const p = await s.newPage({ device: MOBILE, token: memberToken(), routes: [[/\/api\/ranking/, json(body())]] });
+    await p.page.clock.install();
+    await p.page.goto(`${s.web}/socios/ranking/`);
+    await p.page.waitForSelector('.rk-step');
+    await p.page.clock.runFor(3000);
+    await p.page.evaluate(() => document.querySelector('[data-rk]').classList.remove('rk-anim'));
+    await p.page.clock.runFor(5 * 60_000 + 1000);
+    await p.page.waitForTimeout(200);
+    const r = await p.page.evaluate(() => ({ anim: document.querySelector('[data-rk]').classList.contains('rk-anim'), counting: document.querySelectorAll('.rk-count').length }));
+    assert.deepEqual(r, { anim: false, counting: 0 });
+    await p.ctx.close();
+  });
+  it('el último día, la cuenta atrás en rojo', async () => {
+    const { page, ctx } = await open(MOBILE, { routes: [[/\/api\/ranking/, json(view({ fin: Date.now() + 5 * 3_600_000 }))]] });
+    assert.equal(await page.locator('.rk-clock.is-ending').count(), 1);
     await ctx.close();
   });
 });

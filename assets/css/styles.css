@@ -18054,3 +18054,227 @@ body[data-page="panel"] .page-head + section {
   }
 }
 
+
+/* Ranking: «Premios en USDT próximamente», barra de «tu puesto» y animaciones
+   (solo con .rk-anim, la primera vez, y nunca con «reducir movimiento»). */
+.rk-prize {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
+  margin: 14px 0 0;
+  overflow: hidden;
+  padding: 7px 14px 7px 11px;
+  border: 1px solid rgba(246, 199, 92, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(246, 199, 92, 0.16), rgba(246, 199, 92, 0.04));
+  color: #ffe7a3;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.rk-prize svg {
+  width: 16px;
+  height: 16px;
+  color: #f6c75c;
+}
+
+.rk-prize span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f6c75c;
+  color: #2a1c00;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Brillo que cruza la etiqueta cada pocos segundos */
+.rk-prize::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: rk-shine 3.6s ease-in-out 1s infinite;
+  content: "";
+}
+
+@keyframes rk-shine {
+  0% { transform: translateX(-120%); }
+  35%, 100% { transform: translateX(120%); }
+}
+
+.rk-clock.is-ending {
+  border-color: rgba(240, 82, 82, 0.5);
+}
+
+.rk-clock.is-ending b {
+  color: #ff8a8a;
+}
+
+.rk-me__goal {
+  margin: 3px 0 0;
+  color: #ffe7a3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rk-me__goal[hidden],
+.rk-me__track[hidden] {
+  display: none;
+}
+
+.rk-me__track {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.rk-me__bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--violet), var(--money));
+  box-shadow: 0 0 12px var(--money-glow);
+  transition: width 1.4s var(--ease) 0.3s;
+}
+
+.rk-me__bar.is-on {
+  width: var(--p, 0%);
+}
+
+.rk-me.is-top .rk-me__bar {
+  background: linear-gradient(90deg, #e0a93b, #ffe7a3);
+  box-shadow: 0 0 12px rgba(246, 199, 92, 0.45);
+}
+
+/* El botón de operar late suave para llamar la atención */
+.rk-me__btn {
+  animation: rk-cta 2.4s ease-in-out 1.6s infinite;
+}
+
+@keyframes rk-cta {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(139, 123, 255, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(139, 123, 255, 0.22); }
+}
+
+/* La corona del 1.º, flotando */
+.rk-step__crown {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  color: #f6c75c;
+  font-size: 22px;
+  line-height: 1;
+  text-shadow: 0 0 14px rgba(246, 199, 92, 0.7);
+  transform: translateX(-50%);
+  animation: rk-float 2.6s ease-in-out infinite;
+}
+
+@keyframes rk-float {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -4px); }
+}
+
+/* El 1.º: el halo dorado respira y un brillo cruza su escalón */
+.rk-step--1 .rk-av--lg {
+  animation: rk-halo 2.8s ease-in-out infinite;
+}
+
+@keyframes rk-halo {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(246, 199, 92, 0.32), 0 0 18px rgba(246, 199, 92, 0.25); }
+  50% { box-shadow: 0 0 0 7px rgba(246, 199, 92, 0.18), 0 0 34px rgba(246, 199, 92, 0.45); }
+}
+
+.rk-step--1 .rk-step__base {
+  position: relative;
+  overflow: hidden;
+}
+
+.rk-step--1 .rk-step__base::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 231, 163, 0.28) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: rk-shine 4.2s ease-in-out 1.8s infinite;
+  content: "";
+}
+
+.rk-step__vol,
+.rk-row__vol {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Entrada: el podio sube, los círculos caen, las filas entran y las barras crecen */
+.rk-anim .rk-step__base {
+  transform-origin: bottom;
+  animation: rk-rise 0.8s var(--ease) var(--d, 0ms) both;
+}
+
+.rk-anim .rk-step__who,
+.rk-anim .rk-step__name {
+  animation: rk-pop 0.7s var(--ease) calc(var(--d, 0ms) + 250ms) both;
+}
+
+.rk-anim .rk-step--1 .rk-step__who {
+  animation-name: rk-pop-big;
+}
+
+.rk-anim .rk-row {
+  animation: rk-in 0.55s var(--ease) var(--d, 0ms) both;
+}
+
+.rk-anim .rk-row__bar {
+  animation: rk-grow 1.2s var(--ease) calc(var(--d, 0ms) + 200ms) both;
+}
+
+.rk-anim .rk-me {
+  animation: rk-in 0.6s var(--ease) both;
+}
+
+@keyframes rk-rise {
+  from { opacity: 0; transform: scaleY(0); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes rk-pop {
+  from { opacity: 0; transform: translateY(-14px) scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes rk-pop-big {
+  0% { opacity: 0; transform: translateY(-24px) scale(0.6); }
+  70% { opacity: 1; transform: translateY(2px) scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes rk-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes rk-grow {
+  from { width: 0; }
+  to { width: var(--w, 0%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-prize::after,
+  .rk-me__btn,
+  .rk-step__crown,
+  .rk-step--1 .rk-av--lg,
+  .rk-step--1 .rk-step__base::after {
+    animation: none;
+  }
+
+  .rk-me__bar {
+    transition: none;
+  }
+}

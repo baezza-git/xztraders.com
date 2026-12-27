@@ -132,13 +132,15 @@ describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
   it('nada de torneo, racha, premio por operar, Miedo y codicia ni win rate', () => {
     assert.deepEqual(offenders(/\btorneos?\b|\brachas?\b|premio por operar|miedo y codicia|win[\s-]?rate/i), []);
   });
-  it('el Ranking (vuelve el 27-12-2026): semanal, de volumen de futuros en LBANK, sin premios ni UIDs enteros', () => {
+  it('el Ranking (vuelve el 27-12-2026): semanal, de volumen de futuros en LBANK, premios solo «próximamente», sin UIDs enteros', () => {
     const html = read('socios/ranking/index.html');
     assert.match(html, /<body data-page="ranking">/);
     assert.doesNotMatch(html, /http-equiv="refresh"/, 'ya no es una redirección');
     assert.match(html, /No es una recomendación de inversión/);
     assert.match(html, /UID con asteriscos/);
-    assert.doesNotMatch(html, /premio|gana(r|s)? (un|una|dinero)|sorteo/i);
+    // «Premios en USDT próximamente»: lo pidió el dueño el 27-12-2026. Nada de premio por operar ya ni sorteos.
+    assert.match(html, /Premios en USDT <span>Próximamente<\/span>/);
+    assert.doesNotMatch(html, /gana(r|s)? (un|una|dinero)|sorteo/i);
     const js = read('assets/js/main.js');
     assert.match(js, /\{ page: 'ranking', href: '\/socios\/ranking\/', label: 'Ranking', icon: 'i-trophy'/);
     assert.match(js, /\['General', \['panel', 'ranking',/);
@@ -168,7 +170,9 @@ describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
     assert.match(read('socios/cashback/index.html'), /<p class="cb-futures" data-cb-futures>[^<]+<\/p>/);
   });
   it('el cashback no está «próximamente»', () => {
-    assert.deepEqual(offenders(/pr[oó]ximamente/i), []);
+    // El único «Próximamente» permitido: «Premios en USDT» del Ranking (lo pidió el dueño el 27-12-2026).
+    const ok = /Premios en USDT\s*(<span>)?Próximamente(<\/span>)?/g;
+    assert.deepEqual(ALL_TEXT.filter(([, t]) => /pr[oó]ximamente/i.test(t.replace(ok, ''))).map(([f]) => f), []);
   });
   it('las páginas que hablan de cashback dicen «de la comisión»', () => {
     for (const f of ['index.html', 'socios/cashback/index.html']) assert.match(visible(read(f)), /10 % de (la|tu) comisi[oó]n/i, f);

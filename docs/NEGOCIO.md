@@ -44,7 +44,7 @@ Qué ofrece XZ TRADERS, cómo se habla de ello y lo que el dueño ha decidido. S
 | Qué | Cuándo |
 | --- | --- |
 | Torneo, racha «7 días», premio por operar del mes | 24-12-2026 |
-| Ranking mensual (el viejo). El 27-12-2026 el dueño pidió uno nuevo: semanal, volumen de futuros en LBANK, solo socios de la web, alias o UID con asteriscos, sin premios | 24-12-2026 |
+| Ranking mensual (el viejo). El 27-12-2026 el dueño pidió uno nuevo: semanal, volumen de futuros en LBANK, solo socios de la web, alias o UID con asteriscos. Premios: solo «Premios en USDT próximamente» (lo pidió el dueño); ni cifras ni premios inventados | 24-12-2026 |
 | Miedo y codicia | 24-12-2026 |
 | Win rate (y pedir claves de API de LBANK para calcularlo): «nada déjalo, no hagas eso» | dic. 2026 |
 | «Cashback próximamente» | 25-12-2026 |
