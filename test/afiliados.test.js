@@ -4,7 +4,7 @@ import { handleApi, resetState } from '../src/handler.js';
 import { createSession } from '../src/session.js';
 import { memoryAccounts } from '../src/cuentas.js';
 import { memoryStats } from '../src/estadisticas.js';
-import { exchangeDay } from '../src/afiliados.js';
+import { exchangeDay, exchangeStats } from '../src/afiliados.js';
 import { dayStart, DAY_MS } from '../src/history.js';
 
 // Datos de afiliado del panel de admin (GET /api/admin/exchange, src/afiliados.js).
@@ -141,6 +141,41 @@ describe('datos de afiliado (admin)', () => {
     // El dueño (24 h) y el equipo (10 min) no se vuelven a pedir.
     assert.equal(calls.filter((c) => c.endsWith('apiKeyToUid')).length, 1);
     assert.equal(calls.filter((c) => c.endsWith('team/list')).length, 1);
+  });
+
+  it('BingX: si el volumen va lento, los registros salen igual', async () => {
+    let t = NOW;
+    const slow = async (url) => {
+      const res = await fakeFetch(url);
+      // El volumen tarda 9 s: se pasa de los 8 s que hay para todo.
+      if (new URL(url).pathname.endsWith('commissionDataList')) {
+        await new Promise((r) => setImmediate(r));
+        t += 9_000;
+      }
+      return res;
+    };
+    const env = { ...ENV, LBANK_API_KEY: '' };
+    const { bingx } = await exchangeStats({ env, accounts, fetchImpl: slow, now: NOW, sleep: async () => {}, clock: () => t });
+    assert.deepEqual(bingx.errores, []);
+    assert.equal(bingx.equipo.total, 3);
+    assert.equal(bingx.operan, 2);
+  });
+
+  it('BingX: si falla una parte, la otra sale', async () => {
+    fail.add('/openApi/agent/v1/reward/commissionDataList');
+    const a = (await get()).exchange.bingx;
+    assert.equal(a.equipo.total, 3);
+    assert.equal(a.dias, undefined);
+    assert.equal(a.errores.length, 1);
+    assert.match(a.errores[0], /^volumen: /);
+
+    resetState();
+    fail = new Set(['/openApi/agent/v1/account/inviteAccountList']);
+    const b = (await get()).exchange.bingx;
+    assert.equal(b.operan, 2);
+    assert.equal(b.equipo, undefined);
+    assert.equal(b.errores.length, 1);
+    assert.match(b.errores[0], /^registros: /);
   });
 
   it('sin claves de BingX, solo LBANK', async () => {
