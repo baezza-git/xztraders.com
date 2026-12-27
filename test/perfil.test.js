@@ -86,6 +86,13 @@ describe('perfil del socio', () => {
     assert.equal(await db.update(account.id, { alias: 'Carlos' }), null);
   });
 
+  it('el rango de trader va con el perfil (por el volumen acumulado de la sesión)', async () => {
+    assert.equal((await api('GET')).rango, null, 'sin volumen: sin rango');
+    const rich = createSession({ uid: 'LBA000SOCIO', acc: account.id, stats: { lifetime: 1_650_000 } }, ENV.SESSION_SECRET, NOW);
+    assert.deepEqual((await api('GET', null, rich)).rango, { nivel: 'plata', nombre: 'Plata III', siguiente: { nombre: 'Plata II', faltan: 250_000 } });
+    assert.equal((await api('POST', { accion: 'alias', alias: 'Rico' }, rich)).rango.nombre, 'Plata III', 'también al guardar');
+  });
+
   it('ver el perfil, cambiar el alias y la foto', async () => {
     const r = await api('GET');
     assert.deepEqual(r.perfil, { alias: null, email: 'socio@example.com', exchange: 'lbank', uid: 'LBA000SOCIO', desde: account.created_at, foto: null });

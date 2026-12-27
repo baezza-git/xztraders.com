@@ -255,6 +255,12 @@ describe('niveles', () => {
     ]);
   });
 
+  it('el perfil lleva el rango de trader (Hierro V … Leyenda) por el volumen acumulado', () => {
+    assert.equal(buildProfile({ uid: 'LBA1', stats: { lifetime: 0 } }, ENV).rango, null);
+    assert.deepEqual(buildProfile({ uid: 'LBA1', stats: { lifetime: 150_000 } }, ENV).rango, { nivel: 'bronce', nombre: 'Bronce V', siguiente: { nombre: 'Bronce IV', faltan: 100_000 } });
+    assert.deepEqual(buildProfile({ uid: 'LBA1', stats: { lifetime: 60e6 } }, ENV).rango, { nivel: 'platino', nombre: 'Platino IV', siguiente: { nombre: 'Platino III', faltan: 10e6 } });
+    assert.equal(buildProfile({ uid: 'LBA1', stats: { lifetime: 2e9 } }, ENV).rango.siguiente, null);
+  });
   it('el perfil ya no trae premios del mes, torneo ni reto', () => {
     const p = buildProfile({ uid: 'LBA1', stats: { lifetime: 60e6, month: 35e6, previousMonth: 6e6 } }, ENV);
     assert.equal(p.goals, undefined);

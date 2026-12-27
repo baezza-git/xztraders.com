@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, it } from 'node:test';
 import { API_ROUTES, handleApi, resetState } from '../src/handler.js';
-import { RANKING, buildRanking, maskUid, publicName, rankingAccounts, rankingJobKey, rankingView, weekStart } from '../src/ranking.js';
+import { RANKING, buildRanking, photoRef, maskUid, publicName, rankingAccounts, rankingJobKey, rankingView, weekStart } from '../src/ranking.js';
 import { memoryAccounts } from '../src/cuentas.js';
 import { RANKS, RANK_NAMES, TIERS, rankForVolume, tierForVolume } from '../src/tiers.js';
 import { dayStart } from '../src/history.js';
@@ -109,12 +109,12 @@ describe('quién entra', () => {
     await db.insert({ email: 'd@example.com', exchange: 'lbank', uid: '88888888', verified: true, master: true });
     const rows = await db.forRanking();
     assert.deepEqual(rows.map((r) => r.uid), ['12345678']);
-    assert.deepEqual(Object.keys(rows[0]).sort(), ['alias', 'exchange', 'id', 'master', 'uid', 'verified']);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ['alias', 'exchange', 'foto_at', 'id', 'master', 'uid', 'verified']);
   });
   it('en Supabase pide solo lo necesario (sin email) y con los filtros', () => {
     const src = readFileSync(new URL('../src/cuentas.js', import.meta.url), 'utf8');
     const line = src.split('\n').find((l) => l.includes('forRanking: () =>'));
-    assert.match(line, /select=id,exchange,uid,alias,verified,master&exchange=eq\.lbank&verified=is\.true&master=is\.false/);
+    assert.match(line, /select=id,exchange,uid,alias,verified,master,foto_at&exchange=eq\.lbank&verified=is\.true&master=is\.false/);
     assert.doesNotMatch(line, /email|pass/);
   });
 });
@@ -411,6 +411,65 @@ describe('GET /api/ranking', () => {
     await handleApi(req(t), ENV, { now: NOW, store: memStore({ [RANKING.key]: saved }) });
     const again = await (await handleApi(req(t), ENV, { now: NOW + RANKING.cacheMs + 1, store: bad })).json();
     assert.equal(again.yo.puesto, 1);
+  });
+});
+
+describe('fotos de perfil en el ranking (GET /api/ranking/foto)', () => {
+  const JPEG = { type: 'image/jpeg', data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(50, 3)]).toString('base64') };
+  const photoReq = (tok, f, { method = 'GET', origin = 'https://xztraders.com' } = {}) =>
+    new Request(`https://xztraders-socios.netlify.app/api/ranking/foto?f=${encodeURIComponent(f)}`, { method, headers: { Origin: origin, ...(tok ? { Authorization: `Bearer ${tok}` } : {}) } });
+  const saved = () => ({ semana: LUNES, actualizado: NOW, filas: [
+    { id: 'a2', uid: 'LBA7XK9Q2', nombre: 'LB****Q2', volumen: 98000, foto: true },
+    { id: 'a1', uid: '12345678', nombre: 'Carlos', volumen: 15200 },
+  ] });
+  const memPhotos = (init = {}) => {
+    const m = new Map(Object.entries(init));
+    let reads = 0;
+    return { m, reads: () => reads, get: async (k) => (reads++, m.get(k) ?? null), set: async (k, v) => void m.set(k, v) };
+  };
+
+  it('buildRanking marca quién tiene foto (foto_at); la vista da una clave que no dice quién es', async () => {
+    const list = [acc('a1', '12345678', { foto_at: '2026-12-20T10:00:00Z' }), acc('a2', 'LBA7XK9Q2')];
+    const out = await buildRanking({ env: ENV, accounts: fakeAccounts(list), store: memStore(), fetchImpl: lbank({ 12345678: 10, LBA7XK9Q2: 20 }), now: NOW, sleep: noSleep });
+    assert.deepEqual(out.filas.map((f) => [f.uid, f.foto ?? false]), [['LBA7XK9Q2', false], ['12345678', true]]);
+    const v = rankingView(out, { acc: 'a2' }, NOW, ENV);
+    assert.equal(v.top[0].foto, undefined);
+    assert.equal(v.top[1].foto, photoRef(ENV, 'a1'));
+    assert.match(v.top[1].foto, /^[\w-]{22}$/);
+    assert.ok(!v.top[1].foto.includes('a1'));
+    assert.notEqual(photoRef(ENV, 'a1'), photoRef({ SESSION_SECRET: 'y'.repeat(40) }, 'a1'), 'depende del secreto');
+    assert.equal(rankingView(out, { acc: 'a2' }, NOW).top[1].foto, undefined, 'sin env, sin clave');
+  });
+  it('con sesión y clave del top: la foto (data URL); 10 min en memoria', async () => {
+    const store = memStore({ [RANKING.key]: saved() });
+    const photoStore = memPhotos({ 'v1/a2': JPEG });
+    const t = token({ uid: '12345678', acc: 'a1' });
+    const res = await handleApi(photoReq(t, photoRef(ENV, 'a2')), ENV, { now: NOW, store, photoStore });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, foto: `data:image/jpeg;base64,${JPEG.data}` });
+    assert.equal(res.headers.get('Cache-Control'), 'private, max-age=300');
+    await handleApi(photoReq(t, photoRef(ENV, 'a2')), ENV, { now: NOW + 5 * 60_000, store, photoStore });
+    assert.equal(photoStore.reads(), 1, 'de memoria');
+    photoStore.m.delete('v1/a2'); // quitó la foto
+    const later = await (await handleApi(photoReq(t, photoRef(ENV, 'a2')), ENV, { now: NOW + 11 * 60_000, store, photoStore })).json();
+    assert.deepEqual(later, { ok: true, foto: null });
+  });
+  it('sin sesión, clave rara, de alguien sin foto o fuera del top: nada', async () => {
+    const store = memStore({ [RANKING.key]: saved() });
+    const photoStore = memPhotos({ 'v1/a2': JPEG, 'v1/a1': JPEG, 'v1/zz': JPEG });
+    const t = token({ uid: '12345678', acc: 'a1' });
+    const call = async (tok, f, opt) => {
+      const r = await handleApi(photoReq(tok, f, opt), ENV, { now: NOW, store, photoStore });
+      return [r.status, (await r.json().catch(() => ({}))).code];
+    };
+    assert.deepEqual(await call(null, photoRef(ENV, 'a2')), [200, 'no_session']);
+    assert.deepEqual(await call(t, 'corta'), [400, 'bad_request']);
+    assert.deepEqual(await call(t, '../../v1/a2xxxxxxxxxxx'), [400, 'bad_request']);
+    assert.deepEqual(await call(t, photoRef(ENV, 'a1')), [404, 'not_found'], 'Carlos no tiene foto en el ranking');
+    assert.deepEqual(await call(t, photoRef(ENV, 'zz')), [404, 'not_found'], 'no está en el ranking');
+    assert.equal((await call(t, photoRef(ENV, 'a2'), { method: 'POST' }))[0], 405);
+    assert.equal((await call(t, photoRef(ENV, 'a2'), { origin: 'https://malo.example' }))[0], 403);
+    assert.equal(photoStore.reads(), 0);
   });
 });
 

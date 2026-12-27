@@ -18645,3 +18645,70 @@ body[data-page="panel"] .page-head + section {
     display: none;
   }
 }
+
+/* Rango de trader en el panel de inicio y en Mi perfil (main.js paintRankLine). */
+.rank-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 4px 0 2px;
+}
+
+.rank-line[hidden] {
+  display: none;
+}
+
+.rank-line__label {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.rank-line__next {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.rank-line__link {
+  color: var(--violet);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rank-line__link:hover {
+  text-decoration: underline;
+}
+
+.rank-line--prof {
+  margin: 2px 0 8px;
+}
+
+/* Foto de perfil en el ranking: encima de la inicial (rkPutPhoto). */
+.rk-av {
+  position: relative;
+  overflow: hidden;
+}
+
+.rk-av--lg {
+  overflow: visible;
+}
+
+.rk-av__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.rk-av.has-photo {
+  color: transparent;
+}
+
+@media (max-width: 560px) {
+  .rank-line--prof {
+    justify-content: center;
+  }
+}

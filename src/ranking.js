@@ -27,7 +27,7 @@ import { lbankGet } from './lbank.js';
 import { parseUid, readConfig } from './member.js';
 import { cleanAlias } from './perfil.js';
 import { DAY_MS, LBANK_OFFSET_MS, dayStart, syncHistory } from './history.js';
-import { RANK_DIVISIONS, RANK_NAMES, TIERS, rankForVolume } from './tiers.js';
+import { RANK_DIVISIONS, RANK_NAMES, TIERS, publicRank, rankForVolume } from './tiers.js';
 
 // Los 10 rangos para «Ver todos los rangos» de la web.
 const ESCALA = TIERS.map((t) => ({ nivel: t.id, nombre: RANK_NAMES[t.id], desde: t.min, divisiones: RANK_DIVISIONS[t.id].length }));
@@ -204,7 +204,7 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
     // El acumulado nunca baja (como el nivel): si LBANK da menos, el de antes.
     total = Math.max(Number(total) || 0, Number(prevVida[who.uid]?.total) || 0, Number(volumen) || 0);
     vida[who.uid] = { id: who.id, ...(since ? { since } : {}), total };
-    if (volumen > 0) filas.push({ id: who.id, uid: who.uid, nombre: publicName(who), volumen: Math.round(volumen * 100) / 100, total });
+    if (volumen > 0) filas.push({ id: who.id, uid: who.uid, nombre: publicName(who), volumen: Math.round(volumen * 100) / 100, total, ...(who.foto_at ? { foto: true } : {}) });
   }
   filas.sort((a, b) => b.volumen - a.volumen || String(a.nombre).localeCompare(String(b.nombre)));
   const data = { semana, fin: semana + 7 * DAY_MS, actualizado: now, socios: list.length, filas, vida };
@@ -221,15 +221,18 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
  * volumen, y su puesto. Sin UIDs enteros ni ids de cuenta.
  * `me`: { acc, uid } de su sesión.
  */
-export function rankingView(saved, me, now = Date.now()) {
+// Clave de la foto de un socio en el ranking (GET /api/ranking/foto?f=):
+// no dice quién es (ni id de cuenta ni UID).
+export const photoRef = (env, id) => createHmac('sha256', String(env?.SESSION_SECRET || '')).update(`ranking-foto:${id}`).digest('base64url').slice(0, 22);
+
+export function rankingView(saved, me, now = Date.now(), env = null) {
   const semana = weekStart(now);
   const fin = semana + 7 * DAY_MS;
   // Mi rango (esté o no en el ranking de esta semana) y lo que me falta para
   // el siguiente. Solo a mí: es mi propio volumen.
   const vida = saved?.vida && typeof saved.vida === 'object' ? Object.entries(saved.vida) : [];
   const mio = vida.find(([uid, v]) => (me?.acc != null && v?.id === me.acc) || (me?.uid && uid.toUpperCase() === String(me.uid).toUpperCase()))?.[1];
-  const r = mio ? rankForVolume(mio.total) : null;
-  const miRango = r ? { nivel: r.id, nombre: r.nombre, siguiente: r.siguiente ? { nombre: r.siguiente.nombre, faltan: Math.max(0, Math.round((r.siguiente.desde - mio.total) * 100) / 100) } : null } : null;
+  const miRango = mio ? publicRank(mio.total) : null;
   // Sin datos o de otra semana: la semana empieza de cero (el rango sigue).
   if (!saved || saved.semana !== semana || !Array.isArray(saved.filas)) return { ok: true, semana, fin, actualizado: null, total: 0, top: [], yo: null, miRango, escala: ESCALA };
   const filas = saved.filas;
@@ -240,7 +243,7 @@ export function rankingView(saved, me, now = Date.now()) {
     const r = rankForVolume(total);
     return r ? { nivel: r.id, nombre: r.nombre } : null;
   };
-  const top = filas.slice(0, RANKING.top).map((f, i) => ({ puesto: i + 1, nombre: f.nombre, volumen: f.volumen, rango: rango(f.total), ...(i === idx ? { yo: true } : {}) }));
+  const top = filas.slice(0, RANKING.top).map((f, i) => ({ puesto: i + 1, nombre: f.nombre, volumen: f.volumen, rango: rango(f.total), ...(f.foto && env ? { foto: photoRef(env, f.id) } : {}), ...(i === idx ? { yo: true } : {}) }));
   let yo = null;
   if (idx >= 0) {
     const f = filas[idx];

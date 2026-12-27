@@ -227,6 +227,15 @@ export const RANKS = TIERS.flatMap((t) =>
   RANK_DIVISIONS[t.id].map((min, i, all) => ({ id: t.id, nombre: all.length > 1 ? `${RANK_NAMES[t.id]} ${ROMAN[i]}` : RANK_NAMES[t.id], desde: min }))
 );
 
+// Lo que ve el socio de su propio rango: { nivel, nombre, siguiente:
+// { nombre, faltan } | null } o null sin volumen. Panel, Mi perfil y Ranking.
+export function publicRank(volume) {
+  const r = rankForVolume(volume);
+  if (!r) return null;
+  const v = Number(volume);
+  return { nivel: r.id, nombre: r.nombre, siguiente: r.siguiente ? { nombre: r.siguiente.nombre, faltan: Math.max(0, Math.round((r.siguiente.desde - v) * 100) / 100) } : null };
+}
+
 // { id, nombre, siguiente: { nombre, desde } | null } o null sin volumen.
 export function rankForVolume(volume) {
   const v = Number(volume);
@@ -329,6 +338,8 @@ export function buildProfile({ uid, at, stats, demo = false, master = false }, e
   const depositAmount = stats?.deposit?.amount ?? null;
   // Primera operación de futuros: cualquier volumen (LBANK o BingX).
   const traded = lifetime > 0;
+  // Rango de trader (Hierro V … Leyenda) por el mismo volumen acumulado.
+  const rango = publicRank(lifetime);
 
   const benefits = BENEFITS.map((b) => {
     const from = TIERS[tierIndex(b.tier)];
@@ -393,6 +404,7 @@ export function buildProfile({ uid, at, stats, demo = false, master = false }, e
       complete: stats?.complete !== false,
     },
     tier: { id: tier.id, name: tier.name, min: tier.min },
+    rango,
     // Todos los niveles, con lo que falta para los que aún no tiene.
     tiers: TIERS.map(({ id, name, min }) => ({ id, name, min, reached: lifetime >= min, ...(lifetime < min && remaining(lifetime, min)) })),
     next: next && { id: next.id, name: next.name, min: next.min, ...remaining(lifetime, next.min) },

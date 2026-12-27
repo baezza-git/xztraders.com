@@ -26,7 +26,7 @@ import { checkMember, parseUid, readConfig } from './member.js';
 import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession as readRawSession } from './session.js';
 import { AccountsError, MAIL_GAP_MS, RESET_HOURS, VERIFY_HOURS, accountsEnabled, checkPassword, dummyCheck, hashPassword, newToken, normalizeEmail, passwordProblem, resendMailer, resetEmail, supabaseAccounts, tokenHash, validToken, verifyEmail } from './cuentas.js';
 import { adminFailure, adminLocked, checkEmailLimits, checkLbankBudget, checkLoginLimits, recordFailedUid, resetLimits } from './limits.js';
-import { buildProfile, depositLocked, exchangeOf } from './tiers.js';
+import { buildProfile, depositLocked, exchangeOf, publicRank } from './tiers.js';
 import { achievementContext, evaluateAchievements } from './logros.js';
 import { DEMO_UID, demoStats, isDemoUid } from './demo.js';
 import { HEATMAP_COINS, HEATMAP_RANGES, buildHeatmap, fetchMarket } from './heatmap.js';
@@ -37,7 +37,7 @@ import { INTRADIA_COINS, INTRADIA_TFS, fetchIntradiaCandles, intradiaView } from
 import { COINS } from './monedas.js';
 import { VELAS_MAX_PAGES, VELAS_TFS, okxBars } from './velas.js';
 import { DIRECTO, fetchLive, watchUrl } from './directo.js';
-import { RANKING, rankingView } from './ranking.js';
+import { RANKING, photoRef, rankingView } from './ranking.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
 import { fetchTopTraders } from './ballenas.js';
@@ -49,7 +49,7 @@ import { liveStats } from './informe.js';
 import { exchangeStats, resetAfiliados } from './afiliados.js';
 import { kickbackCheck, resetKickback } from './kickback.js';
 import { revenue, resetRevenue } from './revenue.js';
-import { PROFILE_BODY_MAX, cleanAlias, parsePhoto, passwordChangedEmail, photoKey, profileOf } from './perfil.js';
+import { PROFILE_BODY_MAX, cleanAlias, parsePhoto, passwordChangedEmail, photoKey, photoUrl, profileOf } from './perfil.js';
 import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
@@ -75,6 +75,7 @@ export function resetState() {
   velasCache.clear();
   liveYoutube = null;
   rankingCache = null;
+  rankingPhotos = new Map();
   liveYoutubeWarnedAt = 0;
   newsCache.clear();
   clearTranslations();
@@ -638,7 +639,7 @@ async function profileAccount(request, env, c) {
   if (!session?.acc) return { error: json({ ok: false, code: 'no_session' }, 401) };
   const account = await c.accounts.byId(session.acc);
   if (!account?.verified) return { error: json({ ok: false, code: 'no_session' }, 401) };
-  return { account };
+  return { account, session };
 }
 
 async function readPhoto(store, id) {
@@ -655,9 +656,11 @@ async function readPhoto(store, id) {
 //   { accion: 'clave', actual, nueva }    contraseña nueva (aviso por email)
 function profile(request, env, ctx) {
   return withAccounts(env, ctx, async (c) => {
-    const { account, error } = await profileAccount(request, env, c);
+    const { account, session, error } = await profileAccount(request, env, c);
+    // Rango de trader (Hierro V … Leyenda) por su volumen acumulado (la sesión).
+    const rango = publicRank(session?.stats?.lifetime);
     if (error) return error;
-    if (request.method === 'GET') return json({ ok: true, perfil: profileOf(account, await readPhoto(c.photoStore, account.id)) }, 200);
+    if (request.method === 'GET') return json({ ok: true, rango, perfil: profileOf(account, await readPhoto(c.photoStore, account.id)) }, 200);
 
     let body = null;
     try {
@@ -674,7 +677,7 @@ function profile(request, env, ctx) {
       const saved = await c.accounts.update(account.id, { alias });
       if (!saved && alias) return json({ ok: false, code: 'alias_taken' }, 409);
       c.count?.('perfil:alias');
-      return json({ ok: true, perfil: profileOf(saved || { ...account, alias }, await readPhoto(c.photoStore, account.id)) }, 200);
+      return json({ ok: true, rango, perfil: profileOf(saved || { ...account, alias }, await readPhoto(c.photoStore, account.id)) }, 200);
     }
 
     if (body.accion === 'foto') {
@@ -682,14 +685,14 @@ function profile(request, env, ctx) {
       if (body.foto === null) {
         await c.photoStore.set(photoKey(account.id), null);
         await c.accounts.update(account.id, { foto_at: null });
-        return json({ ok: true, perfil: profileOf(account, null) }, 200);
+        return json({ ok: true, rango, perfil: profileOf(account, null) }, 200);
       }
       const photo = parsePhoto(body.foto);
       if (photo.error) return json({ ok: false, code: photo.error }, 400);
       await c.photoStore.set(photoKey(account.id), photo);
       await c.accounts.update(account.id, { foto_at: iso(c.now) });
       c.count?.('perfil:foto');
-      return json({ ok: true, perfil: profileOf(account, photo) }, 200);
+      return json({ ok: true, rango, perfil: profileOf(account, photo) }, 200);
     }
 
     if (body.accion === 'clave') {
@@ -818,7 +821,36 @@ async function ranking(request, env, { now, store }) {
     }
     rankingCache = { at: now, saved };
   }
-  return json(rankingView(rankingCache.saved, { acc: session.acc ?? null, uid: session.uid }, now), 200, { 'Cache-Control': 'private, no-store' });
+  return json(rankingView(rankingCache.saved, { acc: session.acc ?? null, uid: session.uid }, now, env), 200, { 'Cache-Control': 'private, no-store' });
+}
+
+// GET /api/ranking/foto?f=<clave>: la foto de perfil de un socio del top
+// (la clave la da /api/ranking; no dice quién es). Con sesión. Si quitó la
+// foto, { foto: null } y la web deja la inicial. 10 min en memoria.
+const RANKING_PHOTO_MS = 10 * 60_000;
+let rankingPhotos = new Map(); // id → { at, foto }
+async function rankingPhoto(request, env, { now, store, photoStore }) {
+  const session = memberSession(request, env, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  const ref = new URL(request.url).searchParams.get('f') || '';
+  if (!/^[\w-]{22}$/.test(ref)) return json({ ok: false, code: 'bad_request' }, 400);
+  if (!rankingCache || now - rankingCache.at > RANKING.cacheMs) {
+    try {
+      rankingCache = { at: now, saved: store ? await store.get(RANKING.key) : null };
+    } catch {
+      if (!rankingCache) return json({ ok: false, code: 'unavailable' }, 503);
+    }
+  }
+  const top = Array.isArray(rankingCache?.saved?.filas) ? rankingCache.saved.filas.slice(0, RANKING.top) : [];
+  const row = top.find((f) => f.foto && photoRef(env, f.id) === ref);
+  if (!row) return json({ ok: false, code: 'not_found' }, 404);
+  let hit = rankingPhotos.get(row.id);
+  if (!hit || now - hit.at > RANKING_PHOTO_MS) {
+    hit = { at: now, foto: photoUrl(await readPhoto(photoStore, row.id)) };
+    if (rankingPhotos.size >= 2 * RANKING.top) rankingPhotos = new Map();
+    rankingPhotos.set(row.id, hit);
+  }
+  return json({ ok: true, foto: hit.foto }, 200, { 'Cache-Control': 'private, max-age=300' });
 }
 
 // GET /api/directo (src/directo.js): ¿está el dueño en directo en YouTube?
@@ -1234,7 +1266,7 @@ function me(request, env, { now }) {
 
 // Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
 // las mismas en config.path (lo comprueba test/funciones.test.js).
-export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
 
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
@@ -1298,6 +1330,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/mercado/velas') response = await velas(request, env, { now, fetchImpl });
   else if (path === '/api/directo') response = await directo(request, { now, fetchImpl });
   else if (path === '/api/ranking') response = await ranking(request, env, { now, store });
+  else if (path === '/api/ranking/foto') response = await rankingPhoto(request, env, { now, store, photoStore });
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });

@@ -40,6 +40,7 @@ const API = {
   velas: `${API_BASE}/api/mercado/velas`,
   directo: `${API_BASE}/api/directo`,
   ranking: `${API_BASE}/api/ranking`,
+  rankingFoto: `${API_BASE}/api/ranking/foto`,
   intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
   noticias: `${API_BASE}/api/mercado/noticias`,
@@ -1601,8 +1602,10 @@ function initProfile() {
   }
 
   profileApi().then((res) => {
-    if (res.ok) apply(res.perfil);
-    else if (res.code === 'no_session') logout(true);
+    if (res.ok) {
+      apply(res.perfil);
+      paintRankLine(root.querySelector('[data-prof-rank]'), res.rango);
+    } else if (res.code === 'no_session') logout(true);
     else say(photoMsg, 'No se pudo cargar tu perfil. Recarga la página.');
   });
 
@@ -2994,6 +2997,7 @@ function renderDashboard(profile) {
   setText('[data-card-tier]', profile.tier.name.toUpperCase());
   document.querySelectorAll('[data-card-tier]').forEach((t) => (t.dataset.metal = profile.tier.id));
   setText('[data-tier-name]', profile.tier.name);
+  paintRankLine(document.querySelector('[data-home-rank]'), profile.rango);
   setText(
     '[data-tier-lead]',
     profile.pending
@@ -4109,6 +4113,23 @@ const rkUnit = (cls) => el('span', `rk-unit ${cls}`, RK_UNIT);
    color del nivel. Lo calcula el servidor por el Vol. Trading de siempre. */
 const RK_TIERS = ['socio', 'bronce', 'plata', 'oro', 'esmeralda', 'platino', 'diamante', 'elite', 'maestro', 'leyenda'];
 const rkRankOk = (r) => r && RK_TIERS.includes(r.nivel) && typeof r.nombre === 'string' && r.nombre.length <= 20;
+// «Tu rango: Plata III · ≈ N de Vol. Trading para Plata II» (panel de
+// inicio y Mi perfil; el rango llega del servidor). Sin rango, no sale.
+function paintRankLine(box, r) {
+  if (!box) return;
+  box.hidden = !rkRankOk(r);
+  if (box.hidden) return;
+  const next = r.siguiente && typeof r.siguiente.nombre === 'string' && Number.isFinite(Number(r.siguiente.faltan)) ? r.siguiente : null;
+  const link = el('a', 'rank-line__link', 'Ver ranking');
+  link.href = '/socios/ranking/';
+  box.replaceChildren(
+    el('span', 'rank-line__label', 'Rango de trader'),
+    rkRank(r, 'rk-rank--me'),
+    el('span', 'rank-line__next', next ? `≈ ${formatNumber(Math.max(1, Math.ceil(Number(next.faltan))))} de ${RK_UNIT} para ${next.nombre}` : 'El rango más alto.'),
+    link
+  );
+}
+
 function rkRank(r, cls = '') {
   const b = el('span', `rk-rank${cls ? ` ${cls}` : ''}`);
   if (!rkRankOk(r)) {
@@ -4123,8 +4144,9 @@ function rkRank(r, cls = '') {
 const rkOrdinal = (n) => `${n}.º`;
 // Inicial para el círculo: la primera letra o cifra del nombre.
 const rkInitial = (name) => (String(name).match(/[\p{L}\p{N}]/u)?.[0] || '#').toUpperCase();
-function rkAvatar(name, cls = 'rk-av') {
+function rkAvatar(name, cls = 'rk-av', foto = null) {
   const av = el('span', cls, rkInitial(name));
+  if (typeof foto === 'string' && /^[\w-]{22}$/.test(foto)) av.dataset.foto = foto;
   let h = 0;
   for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360;
   av.dataset.hue = String(Math.floor(h / 30)); // 12 tonos (CSS)
@@ -4236,6 +4258,41 @@ function rkMe(body, top) {
   me.hidden = false;
 }
 
+/* Fotos de perfil en el ranking: el servidor da una clave por foto
+   (/api/ranking → foto) y la foto se pide aparte (/api/ranking/foto), de 3
+   en 3. Se guardan mientras la página está abierta. Si no llega, la inicial. */
+const rkFotos = new Map(); // clave → data URL | null
+const RK_PHOTO_OK = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+function rkPutPhoto(av, url) {
+  if (!url || av.querySelector('img')) return;
+  const img = el('img', 'rk-av__img');
+  img.alt = '';
+  img.decoding = 'async';
+  img.src = url;
+  av.classList.add('has-photo');
+  av.append(img);
+}
+async function rkPhotos() {
+  const avs = [...document.querySelectorAll('[data-rk] [data-foto]')];
+  const pending = [];
+  for (const av of avs) {
+    const key = av.dataset.foto;
+    if (rkFotos.has(key)) rkPutPhoto(av, rkFotos.get(key));
+    else if (!pending.includes(key)) pending.push(key);
+  }
+  const one = async (key) => {
+    let url = null;
+    try {
+      const res = await fetch(`${API.rankingFoto}?f=${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${session.get()}` } });
+      const body = await res.json();
+      if (body.ok && typeof body.foto === 'string' && RK_PHOTO_OK.test(body.foto)) url = body.foto;
+    } catch {}
+    rkFotos.set(key, url);
+    document.querySelectorAll(`[data-rk] [data-foto="${key}"]`).forEach((av) => rkPutPhoto(av, url));
+  };
+  for (let i = 0; i < pending.length; i += 3) await Promise.all(pending.slice(i, i + 3).map(one));
+}
+
 // «Ver todos los rangos»: los 10 niveles (la escala la manda el servidor).
 function rkScale(escala) {
   const box = document.querySelector('[data-rk-ranks]');
@@ -4281,7 +4338,7 @@ function rkPaint(body, first = false) {
     const medal = el('span', 'rk-step__medal', String(f.puesto));
     medal.setAttribute('aria-label', `${rkOrdinal(f.puesto)} puesto`);
     const who = el('span', 'rk-step__who');
-    who.append(rkAvatar(f.nombre, 'rk-av rk-av--lg'), medal);
+    who.append(rkAvatar(f.nombre, 'rk-av rk-av--lg', f.foto), medal);
     if (f.puesto === 1) who.append(el('span', 'rk-step__crown', '♛'));
     const name = el('span', 'rk-step__name', f.nombre);
     if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
@@ -4300,10 +4357,11 @@ function rkPaint(body, first = false) {
     whoBox.append(name, rkRank(f.rango, 'rk-row__rank'));
     const amt = el('span', 'rk-row__amt');
     amt.append(rkCount(el('span', 'rk-row__vol'), f.volumen, d), rkUnit('rk-row__unit'));
-    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre), whoBox, amt, bar);
+    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre, 'rk-av', f.foto), whoBox, amt, bar);
     list.append(li);
   });
   rkScale(body.escala);
+  rkPhotos();
   const msg = document.querySelector('[data-rk-msg]');
   msg.textContent = body.atrasado ? 'El ranking lleva unas horas sin actualizarse. Vuelve a mirar en un rato.' : '';
   msg.hidden = !body.atrasado;
