@@ -7,11 +7,12 @@
    THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE; en el formato antiguo,
    thumbnailOverlayTimeStatusRenderer.style = LIVE o BADGE_STYLE_TYPE_LIVE_NOW).
    Los programados y los ya emitidos no cuentan. Si YouTube cambia la página
-   y no se puede leer, parseLive devuelve null y la web enseña «DIRECTOS».
+   y no se puede leer, parseLive devuelve null y la web enseña «YouTube».
    ========================================================================== */
 
 export const DIRECTO = {
-  streams: 'https://www.youtube.com/@baezza/streams',
+  streams: 'https://www.youtube.com/@baezza/streams', // de aquí se lee si hay directo
+  channel: 'https://www.youtube.com/@baezza/', // adonde lleva el botón «YouTube» si no hay directo
   ttlMs: 2 * 60_000, // cada cuánto se vuelve a mirar YouTube
   failTtlMs: 60_000, // si YouTube falla, se reintenta al minuto
   timeoutMs: 6_000,

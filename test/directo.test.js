@@ -1,4 +1,4 @@
-// «DIRECTOS» / «EN DIRECTO» del área de socios: GET /api/directo
+// «YouTube» / «EN DIRECTO» del área de socios: GET /api/directo
 // (src/directo.js). Cómo se lee la página de directos de YouTube (el directo
 // en emisión, los programados y los ya emitidos), la caché de 2 minutos, qué
 // pasa si YouTube falla o cambia la página (nunca un «EN DIRECTO» falso) y la
@@ -12,6 +12,7 @@ import { pendingLogs } from '../src/log.js';
 const ENV = { SESSION_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://xztraders.com' };
 const NOW = Date.UTC(2026, 11, 27, 18);
 const STREAMS = 'https://www.youtube.com/@baezza/streams';
+const CHANNEL = 'https://www.youtube.com/@baezza/';
 
 // Una pieza de la pestaña «Directos», como la da YouTube (lockupViewModel).
 const lockup = (id, badge = 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT', extra = {}) => ({
@@ -92,6 +93,7 @@ describe('fetchLive: la petición a YouTube', () => {
     assert.deepEqual(await fetchLive(fakeYoutube(LIVE, { calls })), { live: true, videoId: 'LiVe_-12345' });
     assert.equal(calls[0].url, STREAMS);
     assert.equal(DIRECTO.streams, STREAMS);
+    assert.equal(DIRECTO.channel, CHANNEL); // sin directo, el botón lleva al canal
     assert.match(calls[0].opts.headers.Cookie, /CONSENT=YES/);
     assert.match(calls[0].opts.headers['Accept-Language'], /^es/);
     assert.ok(calls[0].opts.signal instanceof AbortSignal);
@@ -110,7 +112,7 @@ describe('/api/directo', () => {
     assert.equal((await call({ method: 'POST' })).status, 405);
     const r = await call();
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: true, live: false, url: STREAMS });
+    assert.deepEqual(r.body, { ok: true, live: false, url: CHANNEL });
   });
 
   it('en directo: el enlace va al directo', async () => {
@@ -148,11 +150,11 @@ describe('/api/directo', () => {
     const t1 = NOW + DIRECTO.ttlMs;
     const r = await call({ fetchImpl, now: t1 });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: false, live: false, url: STREAMS });
+    assert.deepEqual(r.body, { ok: false, live: false, url: CHANNEL });
     assert.equal((await call({ fetchImpl, now: t1 + 30_000 })).body.ok, false);
     assert.equal(calls.length, 2, 'dentro del minuto no vuelve a preguntar');
     mode = 'raro'; // YouTube cambia la página
-    assert.deepEqual((await call({ fetchImpl, now: t1 + DIRECTO.failTtlMs })).body, { ok: false, live: false, url: STREAMS });
+    assert.deepEqual((await call({ fetchImpl, now: t1 + DIRECTO.failTtlMs })).body, { ok: false, live: false, url: CHANNEL });
     assert.equal(calls.length, 3);
     const avisos = pendingLogs().filter((l) => l.evento === 'directo_fallo');
     assert.equal(avisos.length, 1, 'un solo aviso en 30 minutos');

@@ -11050,8 +11050,8 @@ body[data-page="panel"] .page-head + section {
 }
 
 /* ==========================================================================
-   Directos de YouTube (main.js, buildLive): arriba, donde estaba el buscador.
-   «DIRECTOS» discreto; «EN DIRECTO» en rojo con el punto que late.
+   YouTube (main.js, buildLive): arriba, donde estaba el buscador. «YouTube»
+   discreto con su logo; «EN DIRECTO» en rojo con el punto que late.
    ========================================================================== */
 .live-btn {
   display: inline-flex;
@@ -11064,9 +11064,8 @@ body[data-page="panel"] .page-head + section {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.03);
   color: var(--text-2);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   text-decoration: none;
@@ -11078,17 +11077,35 @@ body[data-page="panel"] .page-head + section {
   color: var(--text);
 }
 
+.live-btn__yt {
+  width: 18px;
+  height: 13px;
+  flex: none;
+}
+
 .live-btn__dot {
+  display: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--text-3);
+  background: #fff;
+}
+
+.live-btn.is-live .live-btn__yt {
+  display: none;
+}
+
+.live-btn.is-live .live-btn__dot {
+  display: block;
 }
 
 .live-btn.is-live {
   border-color: rgba(255, 59, 48, 0.55);
   background: #e5261a;
   color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.5);
   animation: live-glow 2s ease-out infinite;
 }
@@ -11098,7 +11115,6 @@ body[data-page="panel"] .page-head + section {
 }
 
 .live-btn.is-live .live-btn__dot {
-  background: #fff;
   animation: live-dot 1.2s ease-in-out infinite;
 }
 
@@ -11148,6 +11164,10 @@ body[data-page="panel"] .page-head + section {
     gap: 5px;
     margin-right: 0;
     padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  .live-btn.is-live {
     font-size: 10.5px;
     letter-spacing: 0.03em;
   }
@@ -11164,7 +11184,6 @@ body[data-page="panel"] .page-head + section {
   body.has-side .live-btn {
     margin-right: 14px;
     padding: 7px 13px;
-    font-size: 12px;
   }
 
   /* Menú lateral al estilo de un panel de control: títulos de grupo en

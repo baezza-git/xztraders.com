@@ -1,12 +1,12 @@
-// Área de socios: sin buscador; arriba, «DIRECTOS» (a la pestaña de directos
-// de YouTube) o «EN DIRECTO» en rojo (al directo) según GET /api/directo.
+// Área de socios: sin buscador; arriba, «YouTube» con su logo (al canal) o
+// «EN DIRECTO» en rojo (al directo de ese momento) según GET /api/directo.
 // Móvil, 320 px y escritorio, sin salirse; si el servidor falla o manda algo
-// raro, «DIRECTOS» (nunca un «EN DIRECTO» falso ni un enlace fuera de YouTube).
+// raro, «YouTube» (nunca un «EN DIRECTO» falso ni un enlace fuera de YouTube).
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { DESKTOP, MOBILE, memberAccount, memberToken, overflow, start } from './ayuda.mjs';
 
-const STREAMS = 'https://www.youtube.com/@baezza/streams';
+const CHANNEL = 'https://www.youtube.com/@baezza/';
 const WATCH = 'https://www.youtube.com/watch?v=LiVe_-12345';
 const SMALL = { ...MOBILE, viewport: { width: 320, height: 640 } };
 
@@ -31,7 +31,7 @@ function directo(answer) {
   }];
   return { route, asked };
 }
-const OFF = { ok: true, live: false, url: STREAMS };
+const OFF = { ok: true, live: false, url: CHANNEL };
 const ON = { ok: true, live: true, url: WATCH };
 
 async function open(device, answer, path = '/socios/') {
@@ -44,7 +44,8 @@ async function open(device, answer, path = '/socios/') {
 const state = (page) => page.$eval('[data-live]', (b) => {
   const c = getComputedStyle(b);
   const r = b.getBoundingClientRect();
-  return { text: b.innerText.trim(), href: b.href, target: b.target, rel: b.rel, live: b.classList.contains('is-live'), bg: c.backgroundColor, visible: r.width > 0 && c.display !== 'none' && c.visibility !== 'hidden', left: r.left, right: r.right, vw: innerWidth };
+  const shown = (sel) => { const e = b.querySelector(sel); return Boolean(e) && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; };
+  return { icon: shown('.live-btn__yt'), dot: shown('.live-btn__dot'), text: b.innerText.trim(), href: b.href, target: b.target, rel: b.rel, live: b.classList.contains('is-live'), bg: c.backgroundColor, visible: r.width > 0 && c.display !== 'none' && c.visibility !== 'hidden', left: r.left, right: r.right, vw: innerWidth };
 });
 const waitText = (page, text) => page.waitForFunction((t) => document.querySelector('[data-live]')?.innerText.trim() === t, text, { timeout: 5000 });
 
@@ -60,13 +61,14 @@ describe('área de socios: buscador fuera, directos dentro', () => {
   });
 
   for (const [name, device] of [['móvil', MOBILE], ['320 px', SMALL], ['escritorio', DESKTOP]]) {
-    it(`${name}: sin directo, «DIRECTOS» discreto que lleva a la pestaña de directos (sin salirse)`, async () => {
+    it(`${name}: sin directo, «YouTube» con su logo, que lleva al canal (sin salirse)`, async () => {
       const { page, ctx, errors } = await open(device, OFF);
-      await waitText(page, 'DIRECTOS');
+      await waitText(page, 'YouTube');
       const b = await state(page);
       assert.equal(b.visible, true);
       assert.equal(b.live, false);
-      assert.equal(b.href, STREAMS);
+      assert.equal(b.href, CHANNEL);
+      assert.deepEqual([b.icon, b.dot], [true, false], 'el logo de YouTube, sin el punto');
       assert.equal(b.target, '_blank');
       assert.match(b.rel, /noopener/);
       assert.ok(b.left >= 0 && b.right <= b.vw, `cabe: ${b.left}-${b.right} de ${b.vw}`);
@@ -85,6 +87,7 @@ describe('área de socios: buscador fuera, directos dentro', () => {
       const b = await state(page);
       assert.equal(b.live, true);
       assert.equal(b.href, WATCH);
+      assert.deepEqual([b.icon, b.dot], [false, true], 'el punto rojo de directo, sin el logo');
       const [r, g, bl] = b.bg.match(/\d+/g).map(Number);
       assert.ok(r > 200 && g < 80 && bl < 80, `rojo: ${b.bg}`);
       assert.ok(b.left >= 0 && b.right <= b.vw);
@@ -102,26 +105,26 @@ describe('área de socios: buscador fuera, directos dentro', () => {
     }
   });
 
-  it('si el servidor falla o no responde: «DIRECTOS» (nunca EN DIRECTO)', async () => {
+  it('si el servidor falla o no responde: «YouTube» (nunca EN DIRECTO)', async () => {
     for (const answer of [500, 'abort', { ok: false, code: 'unavailable' }, 'no es json']) {
       const { page, ctx, errors } = await open(MOBILE, answer);
       await page.waitForTimeout(400);
       const b = await state(page);
-      assert.equal(b.text, 'DIRECTOS', String(answer));
+      assert.equal(b.text, 'YouTube', String(answer));
       assert.equal(b.live, false);
-      assert.equal(b.href, STREAMS);
+      assert.equal(b.href, CHANNEL);
       assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(e)), [], String(answer));
       await ctx.close();
     }
   });
 
   it('seguridad: un enlace raro del servidor no se usa (solo directos de YouTube)', async () => {
-    for (const url of ['javascript:alert(1)', 'https://evil.com/watch?v=LiVe_-12345', 'https://www.youtube.com.evil.com/watch?v=LiVe_-12345', 'https://www.youtube.com/watch?v=LiVe_-12345&x=1', 'https://www.youtube.com/@otro/streams', null, 42]) {
+    for (const url of ['javascript:alert(1)', 'https://evil.com/watch?v=LiVe_-12345', 'https://www.youtube.com.evil.com/watch?v=LiVe_-12345', 'https://www.youtube.com/watch?v=LiVe_-12345&x=1', 'https://www.youtube.com/@otro/streams', 'https://www.youtube.com/@baezza/', 'https://www.youtube.com/watch?v=corto', null, 42]) {
       const { page, ctx } = await open(MOBILE, { ok: true, live: true, url });
       await page.waitForTimeout(400);
       const b = await state(page);
-      assert.equal(b.text, 'DIRECTOS', String(url));
-      assert.equal(b.href, STREAMS, String(url));
+      assert.equal(b.text, 'YouTube', String(url));
+      assert.equal(b.href, CHANNEL, String(url));
       await ctx.close();
     }
   });
@@ -129,7 +132,7 @@ describe('área de socios: buscador fuera, directos dentro', () => {
   it('se actualiza solo: empieza y termina el directo (al volver a la pestaña o cada 2 min)', async () => {
     let answer = OFF;
     const { page, ctx, asked } = await open(MOBILE, () => answer);
-    await waitText(page, 'DIRECTOS');
+    await waitText(page, 'YouTube');
     answer = ON;
     // Vuelve a la pestaña: pregunta otra vez.
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -137,8 +140,8 @@ describe('área de socios: buscador fuera, directos dentro', () => {
     assert.equal((await state(page)).href, WATCH);
     answer = OFF;
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await waitText(page, 'DIRECTOS');
-    assert.equal((await state(page)).href, STREAMS);
+    await waitText(page, 'YouTube');
+    assert.equal((await state(page)).href, CHANNEL);
     assert.ok(asked.length >= 3);
     await ctx.close();
   });
@@ -149,7 +152,7 @@ describe('área de socios: buscador fuera, directos dentro', () => {
     const { page, ctx } = await s.newPage({ device: MOBILE, token: tk, routes: [d.route] });
     await page.clock.install();
     await page.goto(`${s.web}/socios/`);
-    await waitText(page, 'DIRECTOS');
+    await waitText(page, 'YouTube');
     const before = d.asked.length;
     answer = ON;
     await page.clock.runFor(2 * 60_000 + 1000);

@@ -798,7 +798,7 @@ async function velas(request, env, { now, fetchImpl }) {
 }
 
 // GET /api/directo (src/directo.js): ¿está el dueño en directo en YouTube?
-// Para el botón «DIRECTOS» / «EN DIRECTO» de arriba del área de socios. Sin
+// Para el botón «YouTube» / «EN DIRECTO» de arriba del área de socios. Sin
 // sesión (es su canal público). YouTube se mira como mucho cada 2 minutos
 // (al minuto si falla); el aviso de fallo, como mucho cada 30 minutos.
 let liveYoutube = null; // { live, videoId, at, ok }
@@ -812,7 +812,7 @@ async function directo(request, { now, fetchImpl }) {
       const found = await fetchLive(fetchImpl);
       liveYoutube = { ...found, at: now, ok: true };
     } catch (err) {
-      // Si falla, «no en directo» (la web enseña «DIRECTOS»): nunca un «EN DIRECTO» falso.
+      // Si falla, «no en directo» (la web enseña «YouTube»): nunca un «EN DIRECTO» falso.
       liveYoutube = { live: false, at: now, ok: false };
       if (now - liveYoutubeWarnedAt >= LIVE_WARN_MS) {
         liveYoutubeWarnedAt = now;
@@ -821,7 +821,7 @@ async function directo(request, { now, fetchImpl }) {
     }
   }
   const live = liveYoutube.live === true && Boolean(liveYoutube.videoId);
-  return json({ ok: liveYoutube.ok, live, url: live ? watchUrl(liveYoutube.videoId) : DIRECTO.streams }, 200, { 'Cache-Control': 'public, max-age=60' });
+  return json({ ok: liveYoutube.ok, live, url: live ? watchUrl(liveYoutube.videoId) : DIRECTO.channel }, 200, { 'Cache-Control': 'public, max-age=60' });
 }
 
 // Indicador XZ Intradía 1H (src/intradia.js): igual que el Scalping, con

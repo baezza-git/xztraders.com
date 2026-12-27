@@ -1136,22 +1136,28 @@ function initSignalsBot() {
   });
 }
 
-/* Directos de YouTube (arriba, donde estaba el buscador): «DIRECTOS» lleva a
-   la pestaña de directos del canal; cuando el dueño está emitiendo, «EN
-   DIRECTO» en rojo y lleva al directo. GET /api/directo (src/directo.js), cada
-   2 minutos mientras la página está a la vista. Si el servidor no responde,
-   se queda en «DIRECTOS» (nunca un «EN DIRECTO» falso). */
-const LIVE_STREAMS = 'https://www.youtube.com/@baezza/streams';
+/* YouTube (arriba, donde estaba el buscador): «YouTube» lleva al canal; cuando
+   el dueño está emitiendo, «EN DIRECTO» en rojo y lleva a ese directo. GET
+   /api/directo (src/directo.js), cada 2 minutos mientras la página está a la
+   vista. Si el servidor no responde, se queda en «YouTube» (nunca un «EN
+   DIRECTO» falso). Solo se aceptan enlaces a un vídeo de YouTube. */
+const LIVE_CHANNEL = 'https://www.youtube.com/@baezza/';
 const LIVE_REFRESH_MS = 2 * 60_000;
-const LIVE_URL = /^https:\/\/www\.youtube\.com\/(watch\?v=[\w-]{11}|@baezza\/streams)$/;
+const LIVE_WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/;
 
 function paintLive(btn, data) {
-  const live = Boolean(data?.live) && typeof data?.url === 'string' && LIVE_URL.test(data.url) && data.url.includes('watch?v=');
+  const live = data?.live === true && typeof data?.url === 'string' && LIVE_WATCH.test(data.url);
   btn.classList.toggle('is-live', live);
-  btn.href = live ? data.url : LIVE_STREAMS;
-  btn.querySelector('.live-btn__txt').textContent = live ? 'EN DIRECTO' : 'DIRECTOS';
-  btn.setAttribute('aria-label', live ? 'En directo ahora en YouTube: ver el directo' : 'Directos de XZ TRADERS en YouTube');
-  btn.title = live ? 'Estamos en directo en YouTube' : 'Directos en YouTube';
+  btn.href = live ? data.url : LIVE_CHANNEL;
+  btn.querySelector('.live-btn__txt').textContent = live ? 'EN DIRECTO' : 'YouTube';
+  btn.setAttribute('aria-label', live ? 'En directo ahora en YouTube: ver el directo' : 'XZ TRADERS en YouTube');
+  btn.title = live ? 'Estamos en directo en YouTube' : 'Nuestro canal de YouTube';
+}
+
+function ytIcon() {
+  const svg = svgEl('svg', { class: 'live-btn__yt', viewBox: '0 0 24 17', 'aria-hidden': 'true' });
+  svg.append(svgEl('rect', { width: 24, height: 17, rx: 4.5, fill: '#ff0033' }), svgEl('path', { d: 'M9.6 4.8v7.4L15.9 8.5z', fill: '#fff' }));
+  return svg;
 }
 
 function buildLive() {
@@ -1159,7 +1165,7 @@ function buildLive() {
   btn.target = '_blank';
   btn.rel = 'noopener';
   btn.dataset.live = '';
-  btn.append(el('span', 'live-btn__dot'), el('span', 'live-btn__txt', 'DIRECTOS'));
+  btn.append(ytIcon(), el('span', 'live-btn__dot'), el('span', 'live-btn__txt', 'YouTube'));
   paintLive(btn, null);
   let timer = 0;
   const check = async () => {
@@ -1202,7 +1208,7 @@ function initMemberNav() {
     head.append(el('strong', '', title), el('span', '', subtitle));
     document.querySelector('.nav__inner .brand')?.after(head);
   }
-  // Directos de YouTube, a la derecha del título (donde estaba el buscador).
+  // YouTube (o «EN DIRECTO»), a la derecha del título (donde estaba el buscador).
   const live = buildLive();
   (document.querySelector('.nav__title') || document.querySelector('.nav__inner .brand'))?.after(live);
 
@@ -5623,7 +5629,7 @@ async function initCycle() {
 
 // Elementos SVG (gráficos y el icono del buscador).
 function svgEl(tag, attrs = {}) {
-  // El espacio de nombres escrito aquí: svgEl también se usa al arrancar (buildSearch).
+  // El espacio de nombres escrito aquí: svgEl también se usa al arrancar (buildLive).
   const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
