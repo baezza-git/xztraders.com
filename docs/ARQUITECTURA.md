@@ -45,9 +45,10 @@ Cada página tiene `<body data-page="…">`, y `main.js` arranca lo suyo según 
 | `/socios/tradingview/`, `/socios/intradia/` | `tradingview`, `intradia` | Scalping 1 min e Intradía 1 H (indicadores calculados en la API) |
 | `/socios/volumen/`, `/socios/fibonacci/`, `/socios/ema/` | … | Herramientas de gráfico |
 | `/socios/liquidaciones/`, `/socios/ballenas/`, `/socios/ciclo/`, `/socios/noticias/`, `/socios/calendario/` | … | Mercado |
-| `/socios/perfil/` | `perfil` | Alias, foto y contraseña |
+| `/socios/perfil/` | `perfil` | Alias, foto y contraseña (el alias sale en el Ranking) |
+| `/socios/ranking/` | `ranking` | Ranking semanal de volumen de futuros en LBANK (`/api/ranking`). Para todos los socios, sin depósito |
 | `/socios/admin/` | `admin` | Administración (solo la cuenta master). Usa `assets/js/admin.js` |
-| `socios/{logros,miedo,premios,ranking,reto-10k,torneos,ventajas}/` | — | **Solo redirecciones** de funciones quitadas |
+| `socios/{logros,miedo,premios,reto-10k,torneos,ventajas}/` | — | **Solo redirecciones** de funciones quitadas |
 
 ### JavaScript y CSS
 
@@ -76,6 +77,7 @@ Funciones de `main.js` que conviene conocer:
 | Archivo | Cuándo | Qué hace |
 | --- | --- | --- |
 | `netlify/functions/api.mjs` | Cada petición a `/api/*` | Llama a `handleApi` (`src/handler.js`) con los almacenes de Blobs y `saveLogs: true`. Límite de 120 peticiones por minuto por IP en el CDN |
+| `ranking-cron.mjs` → `ranking-job.mjs` | Cada hora, en el minuto :41 | Ranking semanal (`src/ranking.js`): `tradeTotalNew` SELF de cada socio de LBANK desde el lunes 00:00 de China, despacio (1 cada 2,5 s). Lo guarda en Blobs (`socios-volumen`, `v1/ranking`). En segundo plano (hasta 15 min) |
 | `correos-cron.mjs` → `correos-job.mjs` | 16:07 y 17:07 UTC | Revisión de socios y emails automáticos (`src/correos.js`). La tarea larga va en segundo plano (hasta 15 min) |
 | `informe-cron.mjs` → `informe-job.mjs` | 07:37 UTC | Informe diario (`src/informe.js`) |
 | `vigilancia-cron.mjs` | Cada hora, en el minuto :23 | Vigilancia (`src/vigilancia.js`). A las 04 UTC borra los registros de más de 30 días |
@@ -94,6 +96,7 @@ Las tareas en segundo plano solo se ejecutan con una clave HMAC derivada de `SES
 | `/api/perfil` | GET, POST | Alias, foto y contraseña (`src/perfil.js`) |
 | `/api/logros`, `/api/academia` | GET | Logros (sin uso en el menú) y vídeos |
 | `/api/mercado/{mapa,scalping,intradia,noticias,ciclo,ballenas}` | GET | Datos de mercado (con caché) |
+| `/api/ranking` | GET | Ranking semanal (`src/ranking.js`): `{semana, fin, actualizado, total, top:[{puesto, nombre, volumen, yo?}], yo:{puesto, volumen, faltan}, atrasado?}`. Con sesión de socio. `nombre` = alias o UID con asteriscos (lo hace el servidor; nunca sale el UID entero ni el id de la cuenta). Lee lo que guarda ranking-job, como mucho una vez por minuto |
 | `/api/directo` | GET | ¿Está el dueño en directo en YouTube? (`src/directo.js`). Lee la pestaña «Directos» del canal (sin claves): `{ok, live, url}`. Sin sesión; YouTube se mira cada 2 min (al minuto si falla). Para el botón de arriba del área de socios (`buildLive` en main.js), que sustituye al buscador: «YouTube» lleva al canal (`https://www.youtube.com/@baezza/`) y, en directo, «EN DIRECTO» en rojo lleva a ese directo |
 | `/api/mercado/velas?moneda=ETH&tf=15m&paginas=3` | GET | Velas de OKX para Volume Profile, Fibonacci y EMA 200 (`src/velas.js`). Con sesión y depósito; unos segundos en caché. Si falla (503), la web las pide directamente a OKX |
 | `/api/visita` | POST | Visitas y pasos del registro (contadores) |

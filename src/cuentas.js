@@ -116,6 +116,8 @@ export function supabaseAccounts(env, fetchImpl = fetch) {
     // Solicitudes de cashback (admin y Excel del informe), las últimas primero.
     cashbackList: () => call(`?select=${CASHBACK_COLUMNS}&cb_estado=not.is.null&order=cb_solicitado_at.desc&limit=5000`),
     forMail: (limit = 1000) => call(`?select=*&verified=is.true&master=is.false&mail_optout=is.false&order=mail_checked_at.asc.nullsfirst&limit=${limit}`),
+    // Ranking semanal (src/ranking.js): socios de LBANK confirmados, sin la master. Sin emails.
+    forRanking: () => call('?select=id,exchange,uid,alias,verified,master&exchange=eq.lbank&verified=is.true&master=is.false&order=created_at.asc&limit=10000'),
     async insert(row) {
       const out = await call('', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
       if (out.conflict) return null;
@@ -149,6 +151,10 @@ export function memoryAccounts() {
         .filter((r) => r.cb_estado)
         .sort((a, b) => (Date.parse(b.cb_solicitado_at) || 0) - (Date.parse(a.cb_solicitado_at) || 0))
         .map(({ pass_hash, verify_hash, reset_hash, ...r }) => structuredClone(r)),
+    forRanking: async () =>
+      [...rows.values()]
+        .filter((r) => r.exchange === 'lbank' && r.verified && r.master !== true)
+        .map(({ id, exchange, uid, alias, verified, master }) => ({ id, exchange, uid, alias: alias ?? null, verified, master: master === true })),
     forMail: async (limit = 1000) =>
       [...rows.values()]
         .filter((r) => r.verified && r.master !== true && r.mail_optout !== true)

@@ -116,7 +116,7 @@ describe('versiones y estructura de las páginas', () => {
     }
   });
   it('las redirecciones de funciones quitadas siguen llevando a /socios/ (no se reviven)', () => {
-    for (const p of ['logros', 'miedo', 'premios', 'ranking', 'reto-10k', 'torneos']) assert.match(read(`socios/${p}/index.html`), /http-equiv="refresh" content="0; url=\/socios\//, p);
+    for (const p of ['logros', 'miedo', 'premios', 'reto-10k', 'torneos']) assert.match(read(`socios/${p}/index.html`), /http-equiv="refresh" content="0; url=\/socios\//, p);
   });
 });
 
@@ -129,8 +129,24 @@ describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
   it('BingX nunca con copy trading', () => {
     assert.deepEqual(offenders(/copy[\s-]?trad/i), []);
   });
-  it('nada de torneo, ranking, racha, premio por operar, Miedo y codicia ni win rate', () => {
-    assert.deepEqual(offenders(/\btorneos?\b|\branking\b|\brachas?\b|premio por operar|miedo y codicia|win[\s-]?rate/i), []);
+  it('nada de torneo, racha, premio por operar, Miedo y codicia ni win rate', () => {
+    assert.deepEqual(offenders(/\btorneos?\b|\brachas?\b|premio por operar|miedo y codicia|win[\s-]?rate/i), []);
+  });
+  it('el Ranking (vuelve el 27-12-2026): semanal, de volumen de futuros en LBANK, sin premios ni UIDs enteros', () => {
+    const html = read('socios/ranking/index.html');
+    assert.match(html, /<body data-page="ranking">/);
+    assert.doesNotMatch(html, /http-equiv="refresh"/, 'ya no es una redirección');
+    assert.match(html, /No es una recomendación de inversión/);
+    assert.match(html, /UID con asteriscos/);
+    assert.doesNotMatch(html, /premio|gana(r|s)? (un|una|dinero)|sorteo/i);
+    const js = read('assets/js/main.js');
+    assert.match(js, /\{ page: 'ranking', href: '\/socios\/ranking\/', label: 'Ranking', icon: 'i-trophy'/);
+    assert.match(js, /\['General', \['panel', 'ranking',/);
+    assert.match(js, /\['Tu progreso', \['ranking',/);
+    // El nombre lo manda el servidor (alias o UID con asteriscos): la web solo lo pinta como texto.
+    const fn = js.slice(js.indexOf('function rkPaint('), js.indexOf('async function initRanking('));
+    assert.doesNotMatch(fn, /innerHTML|insertAdjacentHTML/);
+    assert.ok(!/DEPOSIT_PAGES = \[[^\]]*'ranking'/.test(js), 'el ranking lo ven todos los socios, sin depósito');
   });
   it('el cashback es el 10 % de la COMISIÓN, nunca del volumen', () => {
     assert.deepEqual(offenders(/10\s*%\s*(del|de tu|de su|sobre el)\s+volumen|cashback[^.]{0,40}del volumen/i), []);

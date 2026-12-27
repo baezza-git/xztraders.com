@@ -2,7 +2,8 @@
    Perfil del socio (/socios/perfil/, GET y POST /api/perfil): alias, foto de
    perfil y cambio de contraseña. Solo con la sesión de una cuenta de email
    (acc); la cuenta demo no puede cambiar nada.
-   - Alias: en Supabase (socios.alias). Lo ve solo el socio (menú y saludo).
+   - Alias: en Supabase (socios.alias). En su menú y saludo, y en el Ranking
+     semanal (src/ranking.js), que lo ven los demás socios.
    - Foto: el navegador la recorta y la comprime (256 × 256); aquí solo se
      acepta JPEG, PNG o WebP de verdad (por sus primeros bytes) y de 200 KB
      como mucho. Se guarda en Netlify Blobs (store socios-fotos, v1/<cuenta>).

@@ -85,7 +85,7 @@ export function createLocalApi({ siteUrl = 'http://localhost:8766', origins = []
       res.end(String(err));
     }
   });
-  return { server, accounts, mails, members, stats, env };
+  return { server, accounts, mails, members, stats, env, store };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

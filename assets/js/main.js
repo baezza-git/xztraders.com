@@ -39,6 +39,7 @@ const API = {
   scalping: `${API_BASE}/api/mercado/scalping`,
   velas: `${API_BASE}/api/mercado/velas`,
   directo: `${API_BASE}/api/directo`,
+  ranking: `${API_BASE}/api/ranking`,
   intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
   noticias: `${API_BASE}/api/mercado/noticias`,
@@ -633,6 +634,8 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
+  // Ranking semanal de volumen de futuros en LBANK (src/ranking.js): para todos los socios.
+  { page: 'ranking', href: '/socios/ranking/', label: 'Ranking', icon: 'i-trophy', hot: true },
   // Scalping Japonés (antes «Mi Estrategia»): el tutorial de la estrategia (YouTube) y el Indicador Japonés.
   { page: 'estrategia', href: '/socios/estrategia/', label: 'Scalping Japonés', short: 'Japonés', icon: 'i-target' },
   { page: 'indicadores', href: '/socios/indicadores/', label: 'Indicadores', short: 'Indicad.', icon: 'i-indicator' },
@@ -692,7 +695,7 @@ function fitMemberNav() {
 // página. En móvil y tableta sigue la barra de abajo.
 const SIDE_GROUPS = [
   // Academia justo debajo de Scalping Japonés.
-  ['General', ['panel', 'estrategia', 'academia', 'indicadores']],
+  ['General', ['panel', 'ranking', 'estrategia', 'academia', 'indicadores']],
   // Operar: los gráficos con nuestros indicadores (1 minuto y 1 hora).
   ['Operar', ['tradingview', 'intradia']],
   // Ganar: los bonos de LBANK.
@@ -716,6 +719,7 @@ function fillPayClock(root = document) {
 const PAGE_META = {
   panel: ['Inicio', 'Tu nivel y tu actividad de trading'],
   perfil: ['Mi perfil', 'Tu alias, tu foto y tu contraseña'],
+  ranking: ['Ranking', 'Los que más mueven en futuros de LBANK esta semana'],
   estrategia: ['Scalping Japonés', 'El tutorial de la estrategia y el Indicador Japonés para TradingView'],
   indicadores: ['Indicadores', 'Tus indicadores para TradingView'],
   cashback: ['Cashback', `El 10 % de la comisión de cada operación, pagado cada día a las ${cbPayClock()}`],
@@ -887,7 +891,7 @@ const MARKET_HINTS = {
 };
 const MOBILE_GROUPS = [
   ['Estrategia', ['estrategia', 'academia']],
-  ['Tu progreso', ['indicadores', 'beneficios', 'exchanges']],
+  ['Tu progreso', ['ranking', 'indicadores', 'beneficios', 'exchanges']],
 ];
 
 // En la barra de abajo, el nombre corto si lo hay (Scalping Japonés → Japonés).
@@ -3965,6 +3969,141 @@ function initVipDate() {
   document.querySelectorAll('[data-alta]').forEach((el) => {
     el.textContent = `${month} · ${now.getFullYear()}`;
   });
+}
+
+/* Ranking semanal (/socios/ranking/; GET /api/ranking, src/ranking.js): el
+   volumen de futuros en LBANK de los socios desde el lunes a las 00:00 de
+   China. Arriba, la cuenta atrás hasta que se reinicia y «tu puesto» (con lo
+   que te falta para subir); luego el podio de los 3 primeros y la lista.
+   El servidor ya manda el alias o el UID con asteriscos: aquí solo se pinta,
+   siempre como texto. Cifras con «≈» y redondeadas a la baja. */
+const RK_REFRESH_MS = 5 * 60_000;
+const rkFloor = (n) => Math.max(0, Math.floor(Number(n) || 0));
+function rkVol(n) {
+  const v = rkFloor(n);
+  if (v >= 1e6) return `≈ ${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Math.floor(v / 1e5) / 10)} M USDT`;
+  return `≈ ${formatNumber(v)} USDT`;
+}
+const rkOrdinal = (n) => `${n}.º`;
+// Inicial para el círculo: la primera letra o cifra del nombre.
+const rkInitial = (name) => (String(name).match(/[\p{L}\p{N}]/u)?.[0] || '#').toUpperCase();
+function rkAvatar(name, cls = 'rk-av') {
+  const av = el('span', cls, rkInitial(name));
+  let h = 0;
+  for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360;
+  av.dataset.hue = String(Math.floor(h / 30)); // 12 tonos (CSS)
+  av.setAttribute('aria-hidden', 'true');
+  return av;
+}
+const rkSafe = (f) => f && Number.isFinite(Number(f.puesto)) && typeof f.nombre === 'string' && Number.isFinite(Number(f.volumen));
+
+function rkClock(fin) {
+  const box = document.querySelector('[data-rk-clock]');
+  if (!box || !Number.isFinite(fin)) return;
+  const paint = () => {
+    const left = Math.max(0, fin - Date.now());
+    const d = Math.floor(left / 86_400_000);
+    const h = Math.floor((left % 86_400_000) / 3_600_000);
+    const m = Math.floor((left % 3_600_000) / 60_000);
+    box.querySelector('[data-rk-d]').textContent = String(d);
+    box.querySelector('[data-rk-h]').textContent = String(h).padStart(2, '0');
+    box.querySelector('[data-rk-m]').textContent = String(m).padStart(2, '0');
+    box.hidden = false;
+  };
+  paint();
+  clearInterval(rkClock.timer);
+  rkClock.timer = setInterval(paint, 30_000);
+}
+
+function rkPaint(body) {
+  const top = (Array.isArray(body.top) ? body.top : []).filter(rkSafe).slice(0, 50);
+  const start = document.querySelector('[data-rk-start]');
+  if (start && Number.isFinite(body.semana)) start.textContent = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: 'numeric', minute: '2-digit' }).format(body.semana);
+  rkClock(Number(body.fin));
+
+  // Tu puesto.
+  const me = document.querySelector('[data-rk-me]');
+  const trade = me.querySelector('[data-rk-trade]');
+  trade.href = LINKS.trade;
+  const yo = rkSafe(body.yo) ? body.yo : null;
+  me.classList.toggle('is-in', Boolean(yo));
+  me.classList.toggle('is-top', Boolean(yo && yo.puesto <= 3));
+  me.querySelector('[data-rk-me-pos]').textContent = yo ? `#${yo.puesto}` : '—';
+  const title = me.querySelector('[data-rk-me-title]');
+  const sub = me.querySelector('[data-rk-me-sub]');
+  if (IS_BINGX) {
+    title.textContent = 'El ranking es de los socios de LBANK.';
+    sub.textContent = 'Opera en futuros en LBANK con el enlace de XZ TRADERS y entra.';
+    trade.hidden = true;
+  } else if (!yo) {
+    title.textContent = 'Aún no estás en el ranking.';
+    sub.textContent = 'Opera en futuros en LBANK esta semana y entra.';
+  } else if (yo.puesto === 1) {
+    title.textContent = `Vas el 1.º · ${rkVol(yo.volumen)}`;
+    sub.textContent = 'Nadie ha movido más esta semana.';
+  } else {
+    const faltan = Math.max(1, Math.ceil(Number(yo.faltan) || 0));
+    title.textContent = `Vas el ${rkOrdinal(yo.puesto)} · ${rkVol(yo.volumen)}`;
+    sub.textContent = `Te faltan ≈ ${formatNumber(faltan)} USDT para el ${rkOrdinal(yo.puesto - 1)} puesto.`;
+  }
+  me.hidden = false;
+
+  // Podio (2.º, 1.º, 3.º) y la lista.
+  const podium = document.querySelector('[data-rk-podium]');
+  const list = document.querySelector('[data-rk-list]');
+  const empty = document.querySelector('[data-rk-empty]');
+  podium.replaceChildren();
+  list.replaceChildren();
+  empty.hidden = top.length > 0;
+  podium.hidden = !top.length;
+  list.hidden = top.length <= 3;
+  const lead = Math.max(1, Number(top[0]?.volumen) || 1);
+  for (const f of [top[1], top[0], top[2]]) {
+    if (!f) continue;
+    const li = el('li', `rk-step rk-step--${f.puesto}${f.yo ? ' is-me' : ''}`);
+    const medal = el('span', 'rk-step__medal', String(f.puesto));
+    medal.setAttribute('aria-label', `${rkOrdinal(f.puesto)} puesto`);
+    const who = el('span', 'rk-step__who');
+    who.append(rkAvatar(f.nombre, 'rk-av rk-av--lg'), medal);
+    const name = el('span', 'rk-step__name', f.nombre);
+    if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
+    li.append(who, name, el('span', 'rk-step__vol', rkVol(f.volumen)), el('span', 'rk-step__base', rkOrdinal(f.puesto)));
+    podium.append(li);
+  }
+  for (const f of top.slice(3)) {
+    const li = el('li', `rk-row${f.yo ? ' is-me' : ''}`);
+    const bar = el('span', 'rk-row__bar');
+    bar.style.setProperty('--w', `${Math.max(2, Math.min(100, (Number(f.volumen) / lead) * 100)).toFixed(1)}%`);
+    const name = el('span', 'rk-row__name', f.nombre);
+    if (f.yo) name.append(el('span', 'rk-you', 'Tú'));
+    li.append(el('span', 'rk-row__pos', String(f.puesto)), rkAvatar(f.nombre), name, el('span', 'rk-row__vol', rkVol(f.volumen)), bar);
+    list.append(li);
+  }
+  const msg = document.querySelector('[data-rk-msg]');
+  msg.textContent = body.atrasado ? 'El ranking lleva unas horas sin actualizarse. Vuelve a mirar en un rato.' : '';
+  msg.hidden = !body.atrasado;
+}
+
+async function initRanking() {
+  const msg = document.querySelector('[data-rk-msg]');
+  if (!msg || !session.get()) return;
+  const load = async () => {
+    try {
+      const res = await fetch(API.ranking, { headers: { Authorization: `Bearer ${session.get()}` }, cache: 'no-store' });
+      const body = await res.json();
+      if (body.code === 'no_session') return logout(true);
+      if (!body.ok) throw new Error(body.code || 'error');
+      rkPaint(body);
+    } catch {
+      if (!document.querySelector('[data-rk-me]')?.hidden) return; // ya hay un ranking pintado
+      msg.textContent = 'No hemos podido cargar el ranking. Inténtalo en unos minutos.';
+      msg.hidden = false;
+    }
+  };
+  await load();
+  setInterval(() => {
+    if (document.visibilityState === 'visible') load();
+  }, RK_REFRESH_MS);
 }
 
 /* ==========================================================================
@@ -7356,6 +7495,7 @@ else {
     initLiquidations();
   }
   if (PAGE === 'academia' && !GATED) initAcademia();
+  if (PAGE === 'ranking') initRanking();
   if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
   if (PAGE === 'perfil') initProfile();
   if ((PAGE === 'tradingview' || PAGE === 'intradia') && !GATED) initTradingView();

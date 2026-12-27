@@ -20,7 +20,8 @@ Guía para Claude. Se carga en cada sesión. Primero las reglas del dueño, lueg
 - Web sencilla, poco texto, marketing sutil. Nada inventado: ni testimonios, ni resultados, ni cifras.
 - Cashback: siempre «**10 % de la comisión**», nunca «del volumen». Nunca prometas más de lo que recibe el socio («no podemos fallar»). Cifras aproximadas («≈») y redondeadas a la baja.
 - Mantén las frases «No es un pago» y «no es una recomendación de inversión».
-- **Quitado para siempre, no lo vuelvas a poner:** torneo, racha, premio por operar, ranking, Miedo y codicia, win rate.
+- **Quitado para siempre, no lo vuelvas a poner:** torneo, racha, premio por operar, Miedo y codicia, win rate.
+- **Ranking:** volvió el 27-12-2026 porque lo pidió el dueño, pero distinto: semanal, de volumen de futuros en LBANK, solo socios de la web, con alias o UID con asteriscos (nunca el UID entero) y sin premios (`/socios/ranking/`).
 - **BingX:** «futuros fáciles y transparentes». Nunca lo presentes con copy trading.
 - **LBANK sin «Recomendado».** El socio elige el exchange; en el registro no hay ninguno elegido de entrada.
 - El marketing largo de los exchanges (imágenes, razones) va **solo en el área privada** (`/socios/exchanges/`), no en la portada.
@@ -67,7 +68,7 @@ Mapa de archivos y rutas: `docs/ARQUITECTURA.md`.
 - La web siempre llama a `https://xztraders-socios.netlify.app`. En las pruebas, redirige esas peticiones a la API local con `ctx.route`. En Playwright, la ruta registrada la última se aplica primero.
 - Los navegadores automáticos (`navigator.webdriver`) no cuentan visitas ni mandan errores de la web.
 - El día de LBANK empieza a las 00:00 de UTC+8 (17:00 o 16:00 en España). El cashback lo paga LBANK al día siguiente a las 10:02 de China: 3:02 en España en invierno, 4:02 en verano (la web lo pone sola con `cbPayClock` y `<span data-cb-hora>`).
-- Las páginas `socios/{logros,miedo,premios,ranking,reto-10k,torneos,ventajas}/` son **solo redirecciones** de funciones quitadas. No las revivas.
+- Las páginas `socios/{logros,miedo,premios,reto-10k,torneos,ventajas}/` son **solo redirecciones** de funciones quitadas. No las revivas. (`socios/ranking/` volvió a ser una página de verdad: el ranking semanal.)
 - `main.js` arranca según `document.body.dataset.page` (`PAGE`), al final del archivo.
 - **GitHub Pages publica todo lo que no excluya `_config.yml`.** Si añades una carpeta o archivo interno en la raíz, añádelo a `exclude` (la prueba de seguridad lo comprueba para `src`, `docs`, `supabase`…).
 - No metas datos personales en el código: `test/seguridad.test.js` busca claves y emails personales en todo el repo.
