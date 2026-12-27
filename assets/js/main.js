@@ -7151,19 +7151,33 @@ function initSignup() {
   // Sin exchange elegido de entrada: lo elige el usuario (o viene en ?ex=).
   let state = { step: 0, ex: '', uid: '', email: '' };
   let resumed = false;
+  let savedEx = ''; // el exchange que eligió la otra vez (para el embudo)
+  // Recarga (o atrás/adelante) en la misma pestaña: sigue donde estaba. Cada
+  // vez que entra por el enlace es una visita nueva: siempre pasa por el
+  // exchange (nunca se lo salta); de lo guardado solo se rellenan UID y email.
+  const navType = (() => {
+    try {
+      return performance.getEntriesByType('navigation')[0]?.type || '';
+    } catch {
+      return '';
+    }
+  })();
+  const sameTab = (navType === 'reload' || navType === 'back_forward') && Number.isFinite(Number(history.state?.su));
   try {
     const saved = JSON.parse(localStorage.getItem(SIGNUP_KEY));
     if (saved && Date.now() - saved.at < SIGNUP_DAYS * 86_400_000) {
       // Guardado con los 4 pasos de antes (UID y datos separados).
       if (saved.v !== 2) saved.step = [0, 1, 2, 2, 3][saved.step] ?? 0;
-      state = { ...state, ...saved };
       // Vuelve a medias (no al principio ni con la cuenta ya creada).
-      resumed = state.step > 0 && state.step < 3;
+      resumed = saved.step > 0 && saved.step < 3;
+      savedEx = saved.ex === 'lbank' || saved.ex === 'bingx' ? saved.ex : '';
+      if (sameTab) state = { ...state, ...saved };
+      else state = { ...state, uid: String(saved.uid || ''), email: String(saved.email || ''), step: resumed ? 1 : 0 };
     }
   } catch {}
   const wanted = new URLSearchParams(location.search).get('ex');
   if (wanted === 'lbank' || wanted === 'bingx') state.ex = wanted;
-  if (resumed) track('vuelve');
+  if (resumed) trackFunnel('vuelve', { ex: savedEx });
   // Llega con el exchange elegido en la portada (?ex=): ya ha elegido.
   else if (state.ex && wanted) track('elige');
   const save = () => {
