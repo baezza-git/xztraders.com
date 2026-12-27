@@ -117,6 +117,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `salud_mal` | api (`/api/salud`) | aviso | La salud dio algo mal (`servicios`) |
 | `registros_limpieza`, `registros_sin_guardar` | vigilancia-cron, todas | info / aviso | Limpieza de 30 días; no se pudo guardar en la tabla `registros` (quedan en Netlify) |
 | `limite_bloqueado` | api | aviso | Alguien superó un límite (`ip`, `uid` o `uids`) |
+| `lbank_ayer_puente`, `lbank_ayer_puente_sin_guardar` | api | info / aviso | Tras la medianoche de China, el volumen de ayer sale de lo guardado porque `/trade/user` aún no lo trae (unos 45 min). El aviso: no se pudo guardar lo de hoy (Blobs) |
 | `lbank_fallo`, `bingx_fallo`, `lbank_cupo_agotado` | api | error / aviso | El exchange no respondió o dio error (`error`, `codigo`, `estado`) |
 | `cuentas_fallo` | api | error | Supabase o Resend fallaron al registrar, entrar, etc. |
 | `consulta_devuelto_fallo` | api | aviso | «Consultar UID»: LBANK no respondió lo que le devolvió a un socio un día (en la tabla sale «—») |
@@ -238,6 +239,18 @@ Las APIs de afiliados no documentan cada cuánto actualizan el volumen, el depó
 - **LBANK** (las cuentas de socio verificadas, como mucho 7): `saldo`, `info` (las señales de `user/info`), `vol` y `com` (volumen de futuros y comisión de anteayer, ayer y hoy, días en UTC+8), `tInfo` y `tVol` (hora exacta de cada consulta). Cada 12 minutos, también `totalDep`, `dep7`, `dep7Suma`, `dep7Ultimo` (hora del último depósito de los últimos 7 días). En cada pasada, además, `hoyVol`/`hoyCom` (future/tradeTotalNew: volumen de futuros de hoy, que según el documento de LBANK suma las horas ya cerradas) y `ops`, `opsVol`, `opsUltima`, `opsInsertada` (future/tradePageNew: operaciones sueltas de hoy con su hora). El documento de LBANK (Affiliate API V2.9) dice que trade/user solo trae hasta ayer (T-1), nunca el día en curso. Además, una fila `u='equipo'` con el dueño de la clave y todos sus invitados (userType ALL): `hoyVol`, `ops` y `ultimas` (las 30 últimas operaciones de hoy como [hora de la operación, hora en que LBANK la guardó, importe], sin identificadores). Sirve para medir cuánto tarda una operación en salir en la API. En BingX, además de `u='todos'` (commissionDataList v1, la que usa el panel), `u='todos-v2'` con la v2 de la documentación actual (businessType perpetualFutures), para comparar cuál se actualiza antes. La documentación de BingX (developers.bingx.com) no dice cada cuánto se actualizan; sí da límites: commissionDataList y depositDetailList, 20 por segundo por cuenta y 2 cada 10 s por IP; inviteRelationCheck, 20 por segundo.
 - **BingX** (si tiene claves): `u = 'todos'` con el volumen por día de todos los invitados, y los 5 que más operan con `vol`, `saldo`, `info` y, cada 12 minutos, los depósitos.
 - `exchange = 'meta'`: un resumen de cada pasada (y sus errores).
+
+**Conclusiones (26-12-2026, 3 días de datos, sin errores):**
+
+| Dato | Exchange | Cada cuánto |
+| --- | --- | --- |
+| Operación suelta (`future/tradePageNew`) | LBANK | 1–2 min (máx. ~5) |
+| Resumen de hoy (`future/tradeTotalNew`) | LBANK | Cada hora, hacia el minuto :34; suma justo hasta la hora en punto |
+| Día cerrado (`trade/user`) | LBANK | ~45 min tras la medianoche de China (un solo día medido) |
+| Saldo (`user/info`) | LBANK | Cada hora, hacia el minuto :14 |
+| Depósito | LBANK | ≤ 6 min (un solo depósito) |
+| Volumen de hoy (v1 y v2, iguales) | BingX | Cada pocos minutos |
+| Depósito | BingX | Sin datos |
 
 Los socios van anónimos (`u`, huella del UID con `SESSION_SECRET`). Solo lee. Se para sola el 28-12-2026 (`FRESCURA_HASTA` en `src/frescura.js`). Después: borrar `src/frescura.js`, `test/frescura.test.js`, los dos `netlify/functions/frescura-*.mjs` y la tabla (`drop table public.frescura;`).
 

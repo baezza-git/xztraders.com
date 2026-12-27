@@ -420,6 +420,94 @@ describe('/api', () => {
     assert.equal(failed.body.profile.volume.month, 12_000);
   });
 
+  describe('hueco de medianoche: el volumen de ayer no desaparece mientras trade/user no lo trae', () => {
+    // Día D de LBANK (7 de diciembre en UTC+8): 23:55 en China = 15:55 UTC.
+    const D = day(2026, 12, 7);
+    const ANTES = D + DAY_MS - 5 * 60_000; // 23:55 en China (16:55 en España)
+    const DESPUES = D + DAY_MS + 10 * 60_000; // 00:10 del día siguiente (17:10 en España)
+    const fills = [{ turnover: 300, fee: '0.18', feecurrency: 'USDT' }, { turnover: 200, fee: '0.12', feecurrency: 'USDT' }];
+    const base = { since: day(2026, 11, 20), futures: { [day(2026, 12, 3)]: 10_000 } };
+    const idx = (now, d) => Math.round((d - monthStarts(now).current) / DAY_MS);
+
+    it('a las 00:10 de China, ayer sigue contando con lo último que se vio (sin más llamadas a LBANK)', async () => {
+      const store = memoryStore();
+      const antes = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills } }, { now: ANTES, store })).body.profile;
+      assert.equal(antes.volume.lifetime, 10_500);
+      resetState();
+      const calls = [];
+      // Ya es el día siguiente: trade/user aún no trae D y las operaciones de hoy están vacías.
+      const p = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills: [] } }, { now: DESPUES, store, calls })).body.profile;
+      assert.equal(p.volume.lifetime, 10_500, 'el total no baja');
+      assert.equal(p.volume.month, 10_500);
+      assert.equal(p.volume.monthDays[idx(DESPUES, D)], 500);
+      // Su comisión también: el cashback de ayer no desaparece.
+      const ayer = p.cashback.days.find((x) => x.date === D);
+      assert.ok(ayer && ayer.cashback > 0, 'el cashback de ayer sigue');
+      assert.equal(calls.filter((c) => c.path.endsWith('/future/tradePageNew')).length, 1, 'solo las de hoy');
+    });
+
+    it('en cuanto trade/user trae el día cerrado, manda él (aunque sea distinto)', async () => {
+      const store = memoryStore();
+      await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills } }, { now: ANTES, store });
+      resetState();
+      const cerrado = { ...base, futures: { ...base.futures, [D]: 480 }, fills: [] };
+      const p = (await login('LBA0NOCHE', { LBA0NOCHE: cerrado }, { now: DESPUES + 40 * 60_000, store })).body.profile;
+      assert.equal(p.volume.monthDays[idx(DESPUES, D)], 480);
+      assert.equal(p.volume.lifetime, 10_480);
+    });
+
+    it('solo vale para ayer: dos días después, lo guardado no cuenta', async () => {
+      const store = memoryStore();
+      await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills } }, { now: ANTES, store });
+      resetState();
+      const p = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills: [] } }, { now: DESPUES + DAY_MS, store })).body.profile;
+      assert.equal(p.volume.lifetime, 10_000);
+    });
+
+    it('si LBANK falla en las operaciones de hoy, no borra lo guardado de ayer', async () => {
+      const store = memoryStore();
+      await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills } }, { now: ANTES, store });
+      resetState();
+      const p = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, failFills: true } }, { now: DESPUES, store })).body.profile;
+      assert.equal(p.volume.lifetime, 10_500);
+      resetState();
+      const otra = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills: [] } }, { now: DESPUES + 20 * 60_000, store })).body.profile;
+      assert.equal(otra.volume.lifetime, 10_500);
+    });
+
+    it('cada socio con lo suyo: lo guardado de uno no sirve a otro', async () => {
+      const store = memoryStore();
+      await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills } }, { now: ANTES, store });
+      resetState();
+      const otro = (await login('LBA0OTRO', { LBA0OTRO: { ...base, fills: [] } }, { now: DESPUES, store })).body.profile;
+      assert.equal(otro.volume.lifetime, 10_000);
+    });
+
+    it('sin almacén, o si el almacén falla, entra igual (como antes)', async () => {
+      const sin = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills: [] } }, { now: DESPUES })).body;
+      assert.equal(sin.ok, true);
+      assert.equal(sin.profile.volume.lifetime, 10_000);
+      resetState();
+      const roto = memoryStore();
+      const get = roto.get;
+      roto.get = async (k) => { if (k.startsWith('v1/hoy/')) throw new Error('blobs caído'); return get(k); };
+      roto.set = async (k, v) => { if (k.startsWith('v1/hoy/')) throw new Error('blobs caído'); roto.map.set(k, structuredClone(v)); };
+      const r = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills } }, { now: ANTES, store: roto })).body;
+      assert.equal(r.ok, true);
+      assert.equal(r.profile.volume.lifetime, 10_500);
+    });
+
+    it('lo guardado roto o raro (fecha mala, volumen negativo o texto) no cuenta', async () => {
+      for (const bad of [{ date: 'x', volume: 500 }, { date: D, volume: -5 }, { date: D, volume: 'mucho' }, 'basura', null]) {
+        resetState();
+        const store = memoryStore();
+        await store.set('v1/hoy/LBA0NOCHE', bad);
+        const p = (await login('LBA0NOCHE', { LBA0NOCHE: { ...base, fills: [] } }, { now: DESPUES, store })).body.profile;
+        assert.equal(p.volume.lifetime, 10_000, JSON.stringify(bad));
+      }
+    });
+  });
+
   it('cashback a la baja: solo sobre la comisión pagada de verdad (sin bonos)', async () => {
     const now = Date.UTC(2026, 11, 15, 12); // con el cashback ya empezado (CASHBACK.start)
     const fills = [{ turnover: 1000, fee: '0.6', feecurrency: 'USDT' }];

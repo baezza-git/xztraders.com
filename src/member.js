@@ -201,6 +201,42 @@ export async function paidFeeRatio({ id, uid, info, now, options, store = null }
   return ratio;
 }
 
+/*
+ * El hueco de medianoche de LBANK. Al empezar el día (00:00 en UTC+8, 17:00 o
+ * 16:00 en España), /trade/user tarda unos 45 minutos en dar el día de ayer
+ * (medido el 26-12-2026) y las operaciones sueltas ya son de hoy: sin esto, el
+ * volumen de ayer desaparece del panel ese rato. Se guarda lo último que se vio
+ * de hoy y, si mañana /trade/user aún no trae ese día, vale lo guardado. Solo
+ * para ayer y sin llamar más a LBANK; en cuanto /trade/user lo trae, manda él.
+ */
+export const BRIDGE_KEY = (uid) => `v1/hoy/${uid}`;
+
+export async function bridgeYesterday({ uid, today, days, fees, now, store }) {
+  if (!store || !uid) return;
+  const yesterday = dayStart(now) - DAY_MS;
+  let saved = null;
+  try {
+    saved = await store.get(BRIDGE_KEY(uid));
+  } catch {
+    saved = null;
+  }
+  const volume = Number(saved?.volume);
+  if (Number(saved?.date) === yesterday && volume > 0 && !(days[yesterday] > 0)) {
+    days[yesterday] = volume;
+    const fee = Number(saved.fee);
+    if (fee > 0) fees[yesterday] = fee;
+    log('info', 'lbank_ayer_puente', {});
+  }
+  // Lo de hoy (si LBANK respondió), para mañana.
+  if (today && Number(today.date) === dayStart(now)) {
+    try {
+      await store.set(BRIDGE_KEY(uid), { date: today.date, volume: Number(today.volume) || 0, fee: Number(today.fee) || 0 });
+    } catch (err) {
+      log('aviso', 'lbank_ayer_puente_sin_guardar', { error: String(err?.message || err) });
+    }
+  }
+}
+
 /**
  * Devuelve { ok: true, stats } o { ok: false, code } con code:
  * not_registered | not_direct.
@@ -254,6 +290,7 @@ export async function checkMember(id, config, fetchImpl = fetch, now = Date.now(
       days[today.date] = today.volume;
       if (today.fee > 0) fees[today.date] = today.fee;
     }
+    await bridgeYesterday({ uid, today, days, fees, now, store });
   }
 
   const paidRatio = await paidFeeRatio({ id: info.openId ? { openId: info.openId } : id, uid, info, now, options, store });

@@ -24,7 +24,7 @@ Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreg
 
 | Archivo | Qué prueba |
 | --- | --- |
-| `api.test.js` | Acceso, panel, niveles, sesión, límites e historial (LBANK falso) |
+| `api.test.js` | Acceso, panel, niveles, sesión, límites e historial (LBANK falso). También el hueco de medianoche: ayer sigue contando hasta que `/trade/user` lo trae, solo ayer, cada socio lo suyo, sin borrar si LBANK falla, sin almacén o con el almacén roto |
 | `cuentas.test.js`, `perfil.test.js` | Registro, verificación, contraseña, alias y foto |
 | `cashback.test.js`, `solicitudes.test.js` | Cálculo del 10 % y solicitudes |
 | `correos.test.js`, `informe.test.js`, `informe-job.test.js`, `estadisticas-admin.test.js` | Emails automáticos, informe y estadísticas |

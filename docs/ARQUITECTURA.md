@@ -151,7 +151,7 @@ Todas las tablas tienen RLS y solo `service_role` puede usarlas: la web nunca ha
 
 | Almacén | Contenido |
 | --- | --- |
-| `socios-volumen` | Historial de volumen por UID (caché) |
+| `socios-volumen` | Historial de volumen por UID (caché). También `v1/hoy/<uid>`: lo último que se vio de hoy en LBANK, para que ayer no desaparezca del panel en los ~45 min que tarda `/trade/user` tras la medianoche de China (`bridgeYesterday`, src/member.js) |
 | `socios-limites` | Límites contra el abuso y resultados recientes por UID |
 | `socios-fotos` | Fotos de perfil (`v1/<id>`) |
 | `socios-logros` | Logros |
