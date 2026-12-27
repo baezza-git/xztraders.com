@@ -1375,16 +1375,127 @@ function loadProfileOnce() {
   const data = sessionData();
   if (!data?.acc || data.demo || document.body.dataset.page === 'perfil') return;
   try {
-    if (profileCache() && sessionStorage.getItem('xz_perfil_ok')) return;
+    if (profileCache() && sessionStorage.getItem('xz_perfil_ok')) return maybeAliasPopup();
     sessionStorage.setItem('xz_perfil_ok', '1');
   } catch {}
-  const load = () => profileApi().then((res) => res.ok && saveProfile(res.perfil));
+  const load = () =>
+    profileApi().then((res) => {
+      if (!res.ok) return;
+      saveProfile(res.perfil);
+      maybeAliasPopup();
+    });
   if (document.prerendering) document.addEventListener('prerenderingchange', load, { once: true });
   else load();
 }
 
+/* Popup «Elige tu alias»: a quien aún no tiene alias, como mucho una vez cada
+   24 horas (por cuenta, en este navegador), para que salga con su nombre en
+   el Ranking semanal en lugar del UID con asteriscos. Ni en Mi perfil, ni en
+   la cuenta de prueba, ni en la master. El alias no se puede repetir: si otro
+   socio lo tiene, el servidor responde alias_taken. */
+const ALIAS_POP_MS = 24 * 3_600_000;
+const aliasPopKey = () => `xz_alias_pop:${sessionData()?.acc}`;
+
+function maybeAliasPopup() {
+  const data = sessionData();
+  if (!data?.acc || data.demo || data.master || document.body.dataset.page === 'perfil') return;
+  const cached = profileCache();
+  if (!cached || cached.alias) return;
+  let last = 0;
+  try {
+    last = Number(localStorage.getItem(aliasPopKey())) || 0;
+  } catch {}
+  if (Date.now() - last < ALIAS_POP_MS || document.querySelector('[data-alias-pop]')) return;
+  setTimeout(showAliasPopup, 1200);
+}
+
+function showAliasPopup() {
+  if (document.querySelector('[data-alias-pop]') || profileCache()?.alias) return;
+  try {
+    localStorage.setItem(aliasPopKey(), String(Date.now()));
+  } catch {}
+  const before = document.activeElement;
+  const pop = el('div', 'alias-pop');
+  pop.dataset.aliasPop = '';
+  const card = el('div', 'alias-pop__card');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'alias-pop-title');
+  const close = el('button', 'alias-pop__x');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Cerrar');
+  close.append(icon('i-close'));
+  const badge = el('span', 'alias-pop__icon');
+  badge.append(icon('i-trophy'));
+  const title = el('h2', 'alias-pop__title', 'Elige tu alias');
+  title.id = 'alias-pop-title';
+  const text = el('p', 'alias-pop__text', 'Así sales en el Ranking semanal, en lugar de tu UID con asteriscos. Que todos vean quién manda.');
+  const form = el('form', 'alias-pop__form');
+  form.noValidate = true;
+  const input = el('input', 'login__input alias-pop__input');
+  Object.assign(input, { type: 'text', name: 'alias', maxLength: 20, autocomplete: 'nickname', placeholder: 'Tu alias' });
+  input.setAttribute('aria-label', 'Alias');
+  const save = el('button', 'btn alias-pop__save', 'Guardar alias');
+  save.type = 'submit';
+  const msg = el('p', 'alias-pop__msg');
+  msg.setAttribute('role', 'status');
+  const later = el('button', 'alias-pop__later', 'Ahora no');
+  later.type = 'button';
+  const hint = el('p', 'alias-pop__hint', 'De 2 a 20 letras o números. No puede ser el de otro socio. Lo cambias cuando quieras en Mi perfil.');
+  form.append(input, save);
+  card.append(close, badge, title, text, form, msg, hint, later);
+  pop.append(card);
+  document.body.append(pop);
+  requestAnimationFrame(() => pop.classList.add('is-open'));
+  input.focus();
+
+  const shut = () => {
+    pop.classList.remove('is-open');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(() => pop.remove(), 250);
+    if (before && before.focus) before.focus();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') shut();
+    // El foco no sale del popup (Tab).
+    if (e.key === 'Tab') {
+      const items = [...card.querySelectorAll('button, input')].filter((n) => !n.disabled);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
+      else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  close.addEventListener('click', shut);
+  later.addEventListener('click', shut);
+  pop.addEventListener('click', (e) => e.target === pop && shut());
+  const say = (t, ok = false) => {
+    msg.textContent = t;
+    msg.classList.toggle('is-ok', ok);
+  };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const alias = input.value.replace(/\s+/g, ' ').trim();
+    if (alias.length < 2 || alias.length > 20 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(alias)) return say(PROFILE_ERRORS.bad_alias), input.focus();
+    save.disabled = true;
+    const res = await profileApi({ accion: 'alias', alias });
+    save.disabled = false;
+    if (!res.ok) {
+      if (res.code === 'no_session') return logout(true);
+      say(PROFILE_ERRORS[res.code] || PROFILE_ERRORS.unavailable);
+      return input.focus();
+    }
+    saveProfile(res.perfil);
+    card.classList.add('is-done');
+    say(`¡Listo, ${res.perfil.alias}! Así saldrás en el Ranking en la próxima actualización (cada hora).`, true);
+    setTimeout(shut, 2600);
+  });
+}
+
 const PROFILE_ERRORS = {
   bad_alias: 'Usa de 2 a 20 letras o números (vale espacio, punto, guion y guion bajo).',
+  alias_taken: 'Ese alias ya lo tiene otro socio. Prueba con otro.',
   photo_type: 'Sube una foto JPG, PNG o WebP.',
   photo_big: 'Esa foto pesa demasiado: prueba con otra.',
   photo_read: 'No se pudo leer esa foto: prueba con otra.',

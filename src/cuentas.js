@@ -138,6 +138,8 @@ export function memoryAccounts() {
   const find = (fn) => [...rows.values()].find(fn) || null;
   const clone = (r) => (r ? structuredClone(r) : null);
   const uidTaken = (row, ignoreId) => row.verified && find((r) => r.id !== ignoreId && r.verified && r.exchange === row.exchange && r.uid === row.uid);
+  // Como el índice socios_alias_unico: el alias, una sola vez (sin distinguir mayúsculas).
+  const aliasTaken = (row, ignoreId) => typeof row.alias === 'string' && find((r) => r.id !== ignoreId && typeof r.alias === 'string' && r.alias.toLowerCase() === row.alias.toLowerCase());
   return {
     rows,
     byId: async (id) => clone(rows.get(id) || null),
@@ -171,7 +173,7 @@ export function memoryAccounts() {
       const r = rows.get(id);
       if (!r) return null;
       const merged = { ...r, ...patch };
-      if (uidTaken(merged, id)) return null;
+      if (uidTaken(merged, id) || ('alias' in patch && aliasTaken(merged, id))) return null;
       rows.set(id, merged);
       return clone(merged);
     },

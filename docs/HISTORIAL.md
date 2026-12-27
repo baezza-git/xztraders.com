@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 28-12-2026 | Popup «Elige tu alias» a quien no tiene alias (una vez cada 24 h, no en Mi perfil, demo ni master), para salir con su nombre en el Ranking. El alias ya no se puede repetir entre socios (sin distinguir mayúsculas): índice `socios_alias_unico` y `alias_taken` (v=20261228a) |
 | 27-12-2026 | Ranking semanal nuevo (`/socios/ranking/`, pestaña «Ranking»): volumen de futuros en LBANK desde el lunes, solo socios de la web, con alias o UID con asteriscos. Cuenta atrás con segundos (en rojo el último día), «Premios en USDT próximamente», «tu puesto» con barra de lo que te falta para subir y para el podio, podio con corona y lista. Animaciones de entrada (podio que sube, cifras que cuentan, filas y barras) solo la primera vez y nunca con «reducir movimiento». Se calcula cada hora (`ranking-cron` → `ranking-job`, `/api/ranking`) (v=20261227c) |
 | 27-12-2026 | Área de socios: fuera el buscador; arriba, «YouTube» con su logo (al canal) o «EN DIRECTO» en rojo cuando el dueño emite (a ese directo) (`/api/directo`, cada 2 min) (v=20261227b) |
 | 27-12-2026 | Registro guiado `/empezar/`: quien vuelve a entrar por el enlace ya no se salta el paso del exchange (antes, en los 7 días siguientes, iba directo al formulario) (v=20261227a) |

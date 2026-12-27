@@ -109,9 +109,11 @@ export async function start() {
 /* Cuenta de socio verificada en la API local (para las páginas que la leen:
    perfil, cashback…). Devuelve la fila (con su id). */
 let seq = 0;
-export async function memberAccount(api, { email = `socio${++seq}x${Date.now().toString(36)}@example.com`, uid = `LBA9${String(seq).padStart(6, '0')}`, exchange = 'lbank', password = 'Clave-larga-123', master = false } = {}) {
+// Con alias por defecto (si no, sale el popup «Elige tu alias» y tapa la
+// página); `alias: null` para una cuenta sin alias (test-web/alias-popup).
+export async function memberAccount(api, { email = `socio${++seq}x${Date.now().toString(36)}@example.com`, uid = `LBA9${String(seq).padStart(6, '0')}`, exchange = 'lbank', password = 'Clave-larga-123', master = false, alias = `Socio${seq}${Date.now().toString(36).slice(-6)}` } = {}) {
   const { hashPassword } = await import('../src/cuentas.js');
-  const row = await api.accounts.insert({ email: master ? `master-${email}` : email, exchange, uid, pass_hash: await hashPassword(password) });
+  const row = await api.accounts.insert({ email: master ? `master-${email}` : email, exchange, uid, pass_hash: await hashPassword(password), ...(alias ? { alias } : {}) });
   // Un UID solo puede estar en una cuenta verificada: cada cuenta de prueba, el suyo.
   if (!(await api.accounts.update(row.id, { verified: true, verified_at: new Date().toISOString() }))) throw new Error(`UID ${uid} ya usado en otra cuenta de prueba`);
   return { ...row, password, email: master ? `master-${email}` : email };

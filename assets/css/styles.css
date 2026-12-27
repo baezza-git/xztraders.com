@@ -18278,3 +18278,169 @@ body[data-page="panel"] .page-head + section {
     transition: none;
   }
 }
+
+/* Popup «Elige tu alias» (main.js, showAliasPopup): una vez cada 24 h a quien
+   no tiene alias, para salir con su nombre en el Ranking. */
+.alias-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
+}
+
+.alias-pop.is-open {
+  opacity: 1;
+}
+
+.alias-pop__card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 400px);
+  padding: 28px 22px 18px;
+  border: 1px solid rgba(246, 199, 92, 0.35);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(120% 80% at 50% 0%, rgba(246, 199, 92, 0.14), transparent 60%), var(--surface);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  text-align: center;
+  transform: translateY(16px) scale(0.96);
+  transition: transform 0.35s var(--ease);
+}
+
+.alias-pop.is-open .alias-pop__card {
+  transform: none;
+}
+
+.alias-pop__x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.alias-pop__x svg {
+  width: 16px;
+  height: 16px;
+}
+
+.alias-pop__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #ffe7a3, #e0a93b);
+  color: #2a1c00;
+  box-shadow: 0 10px 30px -8px rgba(246, 199, 92, 0.55);
+  animation: rk-float-y 2.6s ease-in-out infinite;
+}
+
+@keyframes rk-float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.alias-pop__icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.alias-pop__title {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.alias-pop__text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.alias-pop__form {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.alias-pop__input {
+  width: 100%;
+  font-family: var(--font);
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+}
+
+.alias-pop__save {
+  justify-content: center;
+  width: 100%;
+}
+
+.alias-pop__msg {
+  min-height: 1.2em;
+  margin: 0;
+  color: #ff8a8a;
+  font-size: 13.5px;
+}
+
+.alias-pop__msg.is-ok {
+  color: var(--money);
+}
+
+.alias-pop__msg:empty {
+  min-height: 0;
+}
+
+.alias-pop__hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.alias-pop__later {
+  margin-top: 2px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.alias-pop__card.is-done .alias-pop__form,
+.alias-pop__card.is-done .alias-pop__hint,
+.alias-pop__card.is-done .alias-pop__later {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alias-pop,
+  .alias-pop__card {
+    transition: none;
+  }
+
+  .alias-pop__icon {
+    animation: none;
+  }
+}

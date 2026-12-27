@@ -669,7 +669,10 @@ function profile(request, env, ctx) {
     if (body.accion === 'alias') {
       const alias = cleanAlias(body.alias);
       if (alias === undefined) return json({ ok: false, code: 'bad_alias' }, 400);
+      // Único (sin distinguir mayúsculas): índice socios_alias_unico en Supabase;
+      // si otro socio ya lo tiene, update devuelve null (conflicto 409).
       const saved = await c.accounts.update(account.id, { alias });
+      if (!saved && alias) return json({ ok: false, code: 'alias_taken' }, 409);
       c.count?.('perfil:alias');
       return json({ ok: true, perfil: profileOf(saved || { ...account, alias }, await readPhoto(c.photoStore, account.id)) }, 200);
     }

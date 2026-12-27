@@ -59,6 +59,33 @@ describe('perfil del socio', () => {
     assert.equal((await api('POST', { accion: 'alias', alias: 'Demo' }, demo)).code, 'demo');
   });
 
+  it('el alias no se repite entre socios (sin distinguir mayúsculas): alias_taken', async () => {
+    const other = await accounts.insert({ email: 'otro@example.com', exchange: 'lbank', uid: 'LBA000OTRO', verified: true, alias: 'Carlos' });
+    for (const alias of ['Carlos', 'carlos', 'CARLOS', '  carlos ']) {
+      const r = await api('POST', { accion: 'alias', alias });
+      assert.deepEqual([r.status, r.ok, r.code], [409, false, 'alias_taken'], alias);
+    }
+    assert.equal((await accounts.byId(account.id)).alias ?? null, null, 'no se guarda');
+    assert.equal((await accounts.byId(other.id)).alias, 'Carlos', 'el otro sigue con el suyo');
+    // Otro distinto sí; volver a guardar el suyo propio (o cambiar mayúsculas) también.
+    assert.equal((await api('POST', { accion: 'alias', alias: 'Carlos2' })).perfil.alias, 'Carlos2');
+    assert.equal((await api('POST', { accion: 'alias', alias: 'carlos2' })).perfil.alias, 'carlos2');
+    // Quitarlo siempre se puede, y entonces otro lo puede usar.
+    assert.equal((await api('POST', { accion: 'alias', alias: '' })).perfil.alias, null);
+    const otherTok = createSession({ uid: 'LBA000OTRO', acc: other.id, stats: {} }, ENV.SESSION_SECRET, NOW);
+    assert.equal((await api('POST', { accion: 'alias', alias: 'carlos2' }, otherTok)).perfil.alias, 'carlos2');
+    assert.equal((await api('POST', { accion: 'alias', alias: 'Carlos2' })).code, 'alias_taken');
+  });
+
+  it('en Supabase, un índice único sobre lower(alias) (y el 409 se convierte en alias_taken)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../supabase/socios.sql', import.meta.url), 'utf8');
+    assert.match(sql, /create unique index if not exists socios_alias_unico on public\.socios \(lower\(alias\)\) where alias is not null;/);
+    const { supabaseAccounts } = await import('../src/cuentas.js');
+    const db = supabaseAccounts(ENV, async () => new Response('{"code":"23505"}', { status: 409 }));
+    assert.equal(await db.update(account.id, { alias: 'Carlos' }), null);
+  });
+
   it('ver el perfil, cambiar el alias y la foto', async () => {
     const r = await api('GET');
     assert.deepEqual(r.perfil, { alias: null, email: 'socio@example.com', exchange: 'lbank', uid: 'LBA000SOCIO', desde: account.created_at, foto: null });

@@ -45,7 +45,7 @@ Cada página tiene `<body data-page="…">`, y `main.js` arranca lo suyo según 
 | `/socios/tradingview/`, `/socios/intradia/` | `tradingview`, `intradia` | Scalping 1 min e Intradía 1 H (indicadores calculados en la API) |
 | `/socios/volumen/`, `/socios/fibonacci/`, `/socios/ema/` | … | Herramientas de gráfico |
 | `/socios/liquidaciones/`, `/socios/ballenas/`, `/socios/ciclo/`, `/socios/noticias/`, `/socios/calendario/` | … | Mercado |
-| `/socios/perfil/` | `perfil` | Alias, foto y contraseña (el alias sale en el Ranking) |
+| `/socios/perfil/` | `perfil` | Alias, foto y contraseña (el alias sale en el Ranking y no se repite: `alias_taken`). A quien no tiene alias, en las demás páginas sale el popup «Elige tu alias» una vez cada 24 h (`showAliasPopup`, `localStorage xz_alias_pop:<cuenta>`) |
 | `/socios/ranking/` | `ranking` | Ranking semanal de volumen de futuros en LBANK (`/api/ranking`). Para todos los socios, sin depósito |
 | `/socios/admin/` | `admin` | Administración (solo la cuenta master). Usa `assets/js/admin.js` |
 | `socios/{logros,miedo,premios,reto-10k,torneos,ventajas}/` | — | **Solo redirecciones** de funciones quitadas |
