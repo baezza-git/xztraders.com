@@ -739,7 +739,15 @@ const PAGE_META = {
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
   notificaciones: ['Grupo Señales', 'Date de alta en el bot con tu UID'],
 };
-const TIER_NAMES = { socio: 'XZ HIERRO', bronce: 'XZ BRONCE', plata: 'XZ PLATA', oro: 'XZ ORO', esmeralda: 'XZ ESMERALDA', platino: 'XZ PLATINO', diamante: 'XZ DIAMANTE', elite: 'XZ ÉLITE', maestro: 'XZ MAESTRO', leyenda: 'XZ LEYENDA' };
+const TIER_NAMES = { socio: 'Hierro', bronce: 'Bronce', plata: 'Plata', oro: 'Oro', esmeralda: 'Esmeralda', platino: 'Platino', diamante: 'Diamante', elite: 'Élite', maestro: 'Maestro', leyenda: 'Leyenda' };
+// Lo que sale debajo de tu nombre en el menú: tu rango (Plata III), que el
+// servidor guarda en la sesión; en sesiones antiguas, el nivel sin división.
+function myRankName() {
+  const st = sessionData()?.stats;
+  if (typeof st?.rango === 'string' && st.rango.length <= 20) return st.rango;
+  if (!(Number(st?.lifetime) > 0)) return 'Sin rango';
+  return TIER_NAMES[st?.tierId] || 'Socio';
+}
 // Para entrar al grupo VIP son los mismos pasos que para las señales: esta página.
 const VIP_PAGE = '/socios/notificaciones/';
 
@@ -844,7 +852,7 @@ function buildSide(page) {
 
   const user = el('div', 'side__user');
   const who = el('div', 'side__who');
-  who.append(el('code', '', ''), el('small', '', TIER_NAMES[sessionData()?.stats?.tierId] || 'Socio'));
+  who.append(el('code', '', ''), el('small', '', myRankName()));
   who.querySelector('code').dataset.uid = '';
   const eye = el('button', 'side__icon');
   eye.type = 'button';
@@ -1014,7 +1022,7 @@ function buildMobileMenu(page) {
   const who = el('div', 'mmenu__who');
   const uid = el('code', '', '');
   uid.dataset.uid = '';
-  const tier = el('small', '', TIER_NAMES[sessionData()?.stats?.tierId] || 'Socio');
+  const tier = el('small', '', myRankName());
   tier.dataset.meSub = tier.textContent;
   who.append(uid, tier);
   me.append(avatar, who);
@@ -1952,14 +1960,14 @@ function initLogin() {
 const TIER_LEADS = {
   socio: 'Ya eres trader XZ: todos los indicadores son tuyos.',
   bronce: 'Tu primer nivel de socio: tu volumen ya cuenta en XZ TRADERS.',
-  plata: 'Nivel PLATA: operas con constancia y se nota.',
+  plata: 'Plata: operas con constancia y se nota.',
   oro: 'Estás entre los socios que más operan.',
-  esmeralda: 'Nivel ESMERALDA: de los socios que más operan de XZ TRADERS.',
-  platino: 'Eres de los socios top de XZ TRADERS. En XZ DIAMANTE, mentoría 1 a 1 con Baezza.',
-  diamante: 'La mentoría 1 a 1 con Baezza ya es tuya. En XZ ÉLITE, el Grupo Privado.',
-  elite: 'Eres ÉLITE: ya estás en el Grupo Privado. En XZ MAESTRO, el WhatsApp de Baezza.',
-  maestro: 'Tienes el WhatsApp de Baezza. Solo te queda un nivel: XZ LEYENDA y el viaje con Baezza.',
-  leyenda: 'Eres LEYENDA: el nivel más alto de XZ TRADERS, con el viaje con Baezza.',
+  esmeralda: 'Esmeralda: de los socios que más operan de XZ TRADERS.',
+  platino: 'Eres de los socios top de XZ TRADERS. En Diamante, mentoría 1 a 1 con Baezza.',
+  diamante: 'La mentoría 1 a 1 con Baezza ya es tuya. En Élite, el Grupo Privado.',
+  elite: 'Eres Élite: ya estás en el Grupo Privado. En Maestro, el WhatsApp de Baezza.',
+  maestro: 'Tienes el WhatsApp de Baezza. Solo te queda un rango: Leyenda y el viaje con Baezza.',
+  leyenda: 'Eres Leyenda: el rango más alto de XZ TRADERS, con el viaje con Baezza.',
 };
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -2994,10 +3002,12 @@ function renderDashboard(profile) {
   // Cabecera y tarjeta
   currentUid = profile.uid;
   renderUid();
-  setText('[data-card-tier]', profile.tier.name.toUpperCase());
+  // Rango con división (Plata III); sin volumen, «Sin rango».
+  const rankName = rkRankOk(profile.rango) ? profile.rango.nombre : 'Sin rango';
+  setText('[data-card-tier]', rankName.toUpperCase());
   document.querySelectorAll('[data-card-tier]').forEach((t) => (t.dataset.metal = profile.tier.id));
-  setText('[data-tier-name]', profile.tier.name);
-  paintRankLine(document.querySelector('[data-home-rank]'), profile.rango);
+  setText('[data-tier-name]', rankName);
+  paintRankLine(document.querySelector('[data-home-rank]'), profile.rango, true);
   setText(
     '[data-tier-lead]',
     profile.pending
@@ -4115,16 +4125,16 @@ const RK_TIERS = ['socio', 'bronce', 'plata', 'oro', 'esmeralda', 'platino', 'di
 const rkRankOk = (r) => r && RK_TIERS.includes(r.nivel) && typeof r.nombre === 'string' && r.nombre.length <= 20;
 // «Tu rango: Plata III · ≈ N de Vol. Trading para Plata II» (panel de
 // inicio y Mi perfil; el rango llega del servidor). Sin rango, no sale.
-function paintRankLine(box, r) {
+function paintRankLine(box, r, short = false) {
   if (!box) return;
   box.hidden = !rkRankOk(r);
   if (box.hidden) return;
   const next = r.siguiente && typeof r.siguiente.nombre === 'string' && Number.isFinite(Number(r.siguiente.faltan)) ? r.siguiente : null;
   const link = el('a', 'rank-line__link', 'Ver ranking');
   link.href = '/socios/ranking/';
+  // short: en el panel el rango ya va en el título; solo lo que falta.
   box.replaceChildren(
-    el('span', 'rank-line__label', 'Rango de trader'),
-    rkRank(r, 'rk-rank--me'),
+    ...(short ? [] : [el('span', 'rank-line__label', 'Rango de trader'), rkRank(r, 'rk-rank--me')]),
     el('span', 'rank-line__next', next ? `≈ ${formatNumber(Math.max(1, Math.ceil(Number(next.faltan))))} de ${RK_UNIT} para ${next.nombre}` : 'El rango más alto.'),
     link
   );

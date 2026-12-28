@@ -22,15 +22,15 @@ describe('Rango en el panel de inicio', () => {
     const { page, ctx, errors } = await s.newPage({ device: MOBILE, token: memberToken({ lifetime: 25_000 }) });
     await page.goto(`${s.web}/socios/`);
     await page.waitForSelector('[data-home-rank]:not([hidden])');
-    assert.equal(await page.textContent('[data-home-rank]'), 'Rango de traderHierro IV≈ 15.000 de Vol. Trading para Hierro IIIVer ranking');
-    assert.equal(await page.getAttribute('[data-home-rank] .rk-rank', 'data-tier'), 'socio');
-    assert.equal(await page.getAttribute('[data-home-rank] a', 'href'), '/socios/ranking/');
+    assert.equal(await page.textContent('[data-home-rank]'), '≈ 15.000 de Vol. Trading para Hierro IIIVer ranking');
+    assert.equal(await page.textContent('[data-tier-name]'), 'Hierro IV');
+        assert.equal(await page.getAttribute('[data-home-rank] a', 'href'), '/socios/ranking/');
     assert.equal(await overflow(page), false);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
-  it('más arriba: Plata III; Leyenda: «El rango más alto»', async () => {
-    for (const [lifetime, text] of [[1_650_000, 'Rango de traderPlata III≈ 250.000 de Vol. Trading para Plata IIVer ranking'], [2e9, 'Rango de traderLeyendaEl rango más alto.Ver ranking']]) {
+  it('más arriba: lo que falta para Plata II; Leyenda: «El rango más alto»', async () => {
+    for (const [lifetime, text] of [[1_650_000, '≈ 250.000 de Vol. Trading para Plata IIVer ranking'], [2e9, 'El rango más alto.Ver ranking']]) {
       const { page, ctx } = await s.newPage({ device: DESKTOP, token: memberToken({ lifetime }) });
       await page.goto(`${s.web}/socios/`);
       await page.waitForSelector('[data-home-rank]:not([hidden])');
@@ -44,6 +44,38 @@ describe('Rango en el panel de inicio', () => {
     await page.waitForSelector('[data-tier-lead]');
     await page.waitForTimeout(800);
     assert.equal(await page.locator('[data-home-rank]').isHidden(), true);
+    await ctx.close();
+  });
+});
+
+describe('Rango en lugar de «Nivel XZ …»', () => {
+  it('el panel: «Rango Hierro IV» en el título y en la tarjeta; en el menú, tu rango', async () => {
+    for (const device of [MOBILE, DESKTOP]) {
+      const { page, ctx, errors } = await s.newPage({ device, token: memberToken({ lifetime: 25_000, extra: { rango: 'Hierro IV' } }) });
+      await page.goto(`${s.web}/socios/`);
+      await page.waitForSelector('[data-home-rank]:not([hidden])');
+      assert.equal((await page.textContent('.levelbox__title')).replace(/\s+/g, ' ').trim(), 'Rango Hierro IV');
+      assert.equal(await page.textContent('[data-card-tier]'), 'HIERRO IV');
+      assert.equal(await page.textContent('[data-home-rank]'), '≈ 15.000 de Vol. Trading para Hierro IIIVer ranking', 'sin repetir el rango');
+      if (device === DESKTOP) assert.match(await page.locator('.side').textContent(), /Hierro IV/);
+      assert.ok(!/XZ (HIERRO|SOCIO|BRONCE)/.test(await page.textContent('body')), 'ningún «XZ HIERRO»');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+  it('sin volumen: «Sin rango»; sesión antigua sin rango: el nivel sin «XZ»', async () => {
+    let { page, ctx } = await s.newPage({ device: DESKTOP, token: memberToken({ lifetime: 0 }) });
+    await page.goto(`${s.web}/socios/`);
+    await page.waitForSelector('[data-tier-lead]');
+    await page.waitForFunction(() => document.querySelector('[data-tier-name]').textContent === 'Sin rango');
+    assert.equal(await page.textContent('[data-card-tier]'), 'SIN RANGO');
+    assert.match(await page.locator('.side').textContent(), /Sin rango/);
+    await ctx.close();
+    ({ page, ctx } = await s.newPage({ device: DESKTOP, token: memberToken({ lifetime: 150_000, extra: { tierId: 'bronce' } }) }));
+    await page.goto(`${s.web}/socios/perfil/`);
+    await page.waitForSelector('.side');
+    assert.match(await page.locator('.side').textContent(), /Bronce/);
+    assert.doesNotMatch(await page.locator('.side').textContent(), /XZ BRONCE/);
     await ctx.close();
   });
 });

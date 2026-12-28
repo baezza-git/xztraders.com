@@ -5,7 +5,7 @@
    ========================================================================== */
 
 import { DAY_MS, dayStart, monthStarts, summarize } from './history.js';
-import { TIERS } from './tiers.js';
+import { TIERS, rankForVolume } from './tiers.js';
 import { CASHBACK, cashbackStats } from './cashback.js';
 
 export const DEMO_UID = 'PACOMASTER';
@@ -41,5 +41,5 @@ export function demoStats(now) {
   const published = (d) => d < today0 - DAY_MS || (d === today0 - DAY_MS && now >= today0 + 2 * 3_600_000);
   const volumes = Object.fromEntries(Object.entries(days).filter(([d]) => published(Number(d))));
   const fees = Object.fromEntries(Object.entries(volumes).map(([d, v]) => [d, v * CASHBACK.feeRate]));
-  return { since, deposit: { ok: true, amount: null }, deposited: true, ...totals, complete: true, tierId: TIERS[TIERS.length - 1].id, cashback: cashbackStats(volumes, fees, now) };
+  return { since, deposit: { ok: true, amount: null }, deposited: true, ...totals, complete: true, tierId: TIERS[TIERS.length - 1].id, rango: rankForVolume(totals.lifetime)?.nombre ?? null, cashback: cashbackStats(volumes, fees, now) };
 }

@@ -123,6 +123,13 @@ describe('versiones y estructura de las páginas', () => {
 describe('reglas de contenido del dueño (docs/NEGOCIO.md)', () => {
   const offenders = (re) => ALL_TEXT.filter(([, t]) => re.test(t)).map(([f]) => f);
 
+  it('los niveles sin «XZ» delante (Hierro, Plata…; lo pidió el dueño el 28-12-2026)', async () => {
+    // (Sin «SOCIO»: en Mi perfil, las iniciales «XZ» del avatar van seguidas de «Socio».)
+    const re = /XZ\s+(HIERRO|BRONCE|PLATA|ORO|ESMERALDA|PLATINO|DIAMANTE|ÉLITE|ELITE|MAESTRO|LEYENDA)\b/i;
+    assert.deepEqual(offenders(re), []);
+    const { TIERS } = await import('../src/tiers.js');
+    assert.ok(TIERS.every((t) => !/^XZ/i.test(t.name)), 'ni en el servidor (correos, ventajas, administración)');
+  });
   it('LBANK nunca «Recomendado» (el socio elige el exchange)', () => {
     assert.deepEqual(offenders(/recomendad[oa]/i), []);
   });

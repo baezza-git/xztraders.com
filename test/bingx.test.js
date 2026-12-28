@@ -62,6 +62,7 @@ describe('BingX', () => {
     assert.equal(r.ok, true);
     assert.equal(r.stats.exchange, 'bingx');
     assert.equal(r.stats.tierId, 'plata');
+    assert.equal(r.stats.rango, 'Plata V', 'el rango va en la sesión (menú)');
     assert.equal(r.stats.lifetime, 1_100_000);
     assert.equal(r.stats.deposit.ok, true); // saldo de 500
     const volume = calls.filter((c) => c.path.endsWith('/commissionDataList'));

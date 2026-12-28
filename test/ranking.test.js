@@ -232,7 +232,7 @@ describe('rango de trader (Hierro V … Leyenda) por el volumen acumulado', () =
     assert.equal(RANKS.length, 8 * 5 + 2);
     for (let i = 1; i < RANKS.length; i++) assert.ok(RANKS[i].desde > RANKS[i - 1].desde, RANKS[i].nombre);
     for (const t of TIERS) assert.equal(RANKS.find((r) => r.id === t.id).desde, t.min, t.id);
-    assert.deepEqual(TIERS.map((t) => t.name.replace('XZ ', '')), Object.values(RANK_NAMES).map((n) => n.toUpperCase()));
+    assert.deepEqual(TIERS.map((t) => t.name), Object.values(RANK_NAMES), 'mismo nombre, sin «XZ»');
     for (const t of TIERS) assert.equal(tierForVolume(RANKS.find((r) => r.id === t.id).desde).id, t.id);
   });
 

@@ -19,16 +19,16 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 | Nivel       | Volumen acumulado (USDT)     | Desbloquea                             |
 | ----------- | ---------------------------- | -------------------------------------- |
-| XZ HIERRO    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS, Indicador JAPONÉS (el de la estrategia, `/socios/estrategia/`), Bandas de Bollinger XZ TRADERS y Fibonacci XZ TRADERS |
-| XZ BRONCE   | 100.000                      | Oscilador XZ TRADERS                   |
-| XZ PLATA    | 1.000.000                    | Soportes y Resistencias XZ TRADERS     |
-| XZ ORO      | 2.500.000                    | Volume Profile XZ TRADERS              |
-| XZ ESMERALDA | 10.000.000                  | Mapa de liquidaciones (XZ TRADERS Heatmap, TradingView) |
-| XZ PLATINO  | 50.000.000                    | Señales XZ TRADERS                     |
-| XZ DIAMANTE | 100.000.000                   | Mentoría 1 a 1 con Baezza              |
-| XZ ÉLITE    | 250.000.000                   | Grupo Privado                          |
-| XZ MAESTRO  | 500.000.000                   | WhatsApp de Baezza                     |
-| XZ LEYENDA  | 1.000.000.000                  | Viaje con Baezza                       |
+| Hierro    | 0 (registrado con el enlace) | Grupo VIP de XZ TRADERS, Indicador JAPONÉS (el de la estrategia, `/socios/estrategia/`), Bandas de Bollinger XZ TRADERS y Fibonacci XZ TRADERS |
+| Bronce   | 100.000                      | Oscilador XZ TRADERS                   |
+| Plata    | 1.000.000                    | Soportes y Resistencias XZ TRADERS     |
+| Oro      | 2.500.000                    | Volume Profile XZ TRADERS              |
+| Esmeralda | 10.000.000                  | Mapa de liquidaciones (XZ TRADERS Heatmap, TradingView) |
+| Platino  | 50.000.000                    | Señales XZ TRADERS                     |
+| Diamante | 100.000.000                   | Mentoría 1 a 1 con Baezza              |
+| Élite    | 250.000.000                   | Grupo Privado                          |
+| Maestro  | 500.000.000                   | WhatsApp de Baezza                     |
+| Leyenda  | 1.000.000.000                  | Viaje con Baezza                       |
 
 **Cuenta de demostración.** El UID `PACOMASTER` entra sin LBANK con datos de ejemplo en el nivel más alto (`src/demo.js`): no recibe los enlaces de las ventajas.
 
@@ -68,7 +68,7 @@ Todo se calcula con el **volumen de trading en futuros** en LBANK (el spot no cu
 
 **Depósito mínimo: 100 USDT.** Sin 100 USDT depositados en LBANK todo sale bloqueado (`MIN_DEPOSIT` y `depositLocked` en `src/tiers.js`): las ventajas (también el grupo VIP) e indicadores, con candado y sin enlaces (la API no los manda); `/api/academia` y `/api/mercado/mapa` responden `no_deposit`; la web pone un candado en el menú y en Ranking, Logros, Liquidaciones y Academia enseña solo el aviso para depositar (`applyDepositGate` en `main.js`, con el estado del token de la sesión). Inicio y Bonos siguen abiertos. LBANK no cuenta igual todos los tipos de depósito (lo recibido por transferencia interna no sale como depósito), así que vale cualquiera de estas señales (`depositStatus` en `src/member.js`): saldo spot + futuros de `user/info` (`currencyTotalFeeAmt` + `contractTotalFeeAmt`) de 100 USDT o más; `totalDeposit` de `/money/net/deposit/total` (USDT desde el registro, sin restar retiradas; se actualiza con retraso) de 100 o más, o los depósitos de USDT completados en los últimos 7 días en `/money/detail/list` (al momento). Operar no basta. Una vez confirmado se guarda en Blobs (`v2/deposit/<UID>`); si no llega, las consultas no se repiten en 10 minutos salvo que `user/info` diga que hoy ha depositado, y si LBANK falla no se bloquea a nadie por el fallo.
 
-**Tareas de Inicio** (`profile.tasks`, `buildTasks` en `src/tiers.js`; `renderTasks` en `main.js`): de una en una, la de ahora destacada con su botón y las siguientes con candado: depositar 100 USDT (con lo que lleva y la [guía de LBANK](https://www.lbank.com/es/support/articles/34194005185305)), primera operación de futuros, XZ BRONCE y XZ PLATA. Con todas hechas, la sección desaparece.
+**Tareas de Inicio** (`profile.tasks`, `buildTasks` en `src/tiers.js`; `renderTasks` en `main.js`): de una en una, la de ahora destacada con su botón y las siguientes con candado: depositar 100 USDT (con lo que lleva y la [guía de LBANK](https://www.lbank.com/es/support/articles/34194005185305)), primera operación de futuros, Bronce y Plata. Con todas hechas, la sección desaparece.
 
 **2. Objetivos del mes.** Por el volumen del mes natural (calendario de LBANK, UTC+8). El premio se paga en USDT en la cuenta de LBANK del socio, en los primeros días del mes siguiente. Solo se paga el objetivo más alto alcanzado (no se suman) y el día 1 se empieza de cero. El panel y Recompensas enseñan el siguiente premio y lo que falta.
 
@@ -153,17 +153,17 @@ Se configuran en Netlify, en *Site configuration → Environment variables*. Nun
 | `ALLOWED_ORIGINS`       | No          | Otras webs que pueden usar la API, separadas por comas (xztraders.com y www.xztraders.com siempre están permitidas: `SITE_ORIGINS` en `src/handler.js`) |
 | `CONTACT_URL`           | No (`https://t.me/baezza`) | Adónde lleva una ventaja desbloqueada que no tiene enlace propio |
 | `URL_GRUPO_VIP`         | No          | Grupo VIP (desde el registro). Sin él, lleva al bot `@xztraders_aibot` |
-| `URL_INDICADOR`         | No          | Otro enlace para el Indicador JAPONÉS (por defecto, `tradingview.com/script/stIGX5O9`; desde XZ HIERRO, con depósito) |
+| `URL_INDICADOR`         | No          | Otro enlace para el Indicador JAPONÉS (por defecto, `tradingview.com/script/stIGX5O9`; desde Hierro, con depósito) |
 | `URL_BOLLINGER`         | No          | Otro enlace para las Bandas de Bollinger (por defecto, `tradingview.com/script/sotiocT3`) |
 | `URL_FIBONACCI`         | No          | Otro enlace para el Fibonacci (por defecto, `tradingview.com/script/iMc5lpBV`) |
 | `URL_OSCILADOR`         | No          | Otro enlace para el Oscilador (por defecto, `tradingview.com/script/1eGHEyv3`) |
 | `URL_SENALES`           | No          | Otro enlace para las Señales (por defecto, `tradingview.com/script/v5SOXPAv`)  |
 | `URL_MENTORIA`          | No          | Reserva de la mentoría 1 a 1                                           |
-| `URL_GRUPO_PRIVADO`     | No          | Otro enlace para el Grupo Privado (XZ ÉLITE; por defecto, la invitación de Telegram) |
-| `URL_LINEA_DIRECTA`     | No          | WhatsApp de Baezza (XZ MAESTRO): pon el enlace `https://wa.me/<número>` |
+| `URL_GRUPO_PRIVADO`     | No          | Otro enlace para el Grupo Privado (Élite; por defecto, la invitación de Telegram) |
+| `URL_LINEA_DIRECTA`     | No          | WhatsApp de Baezza (Maestro): pon el enlace `https://wa.me/<número>` |
 | `URL_VOLUME_PROFILE`    | No          | Otro enlace para el Volume Profile (por defecto, `tradingview.com/script/I8eiwOqZ`) |
 | `URL_MAPA_LIQUIDACIONES` | No        | Otro enlace para el mapa de liquidaciones (por defecto, `tradingview.com/script/8Cth9WV5`) |
-| `URL_VIAJE`             | No          | Reserva del viaje con Baezza (XZ LEYENDA)                              |
+| `URL_VIAJE`             | No          | Reserva del viaje con Baezza (Leyenda)                              |
 | `BINGX_API_KEY`         | Para BingX  | Clave de la API de agentes de BingX (acceso de socios de BingX). Márcala como secreta. Sin ella, el acceso con BingX sale como «muy pronto» |
 | `BINGX_API_SECRET`      | Para BingX  | Clave secreta de la misma API. Márcala como secreta |
 | `LOGIN_PASSWORD`        | No          | Contraseña de socios (la misma para todos). Sin ella (ahora), basta el UID; si se activa, hay que volver a poner el campo de contraseña en la portada. Márcala como secreta; si la cambias, las sesiones abiertas siguen valiendo hasta que caduquen (12 h) |
@@ -317,7 +317,7 @@ Web sencilla: frases cortas, con marketing, que inviten a operar como trader de 
 
 ## Alta de socio en 3 pasos
 
-`onboardCard()` (main.js) sustituye al antiguo aviso de bloqueo y a la lista de tareas mientras falte alguno de estos pasos: **Tu cuenta** (con nuestro enlace) → **Depósito** (100 USDT o USDC) → **1.ª operación**. Arriba, los 3 pasos y en cuál está; debajo, el paso de ahora: título, por qué, qué hacer (2 o 3 pasos cortos), uno o dos botones y «¿Dudas? Habla con Soporte» (Telegram). En las páginas bloqueadas, además, «Desbloquea X en N pasos». Con los 3 pasos hechos, el Inicio vuelve a la lista de niveles (XZ BRONCE, XZ PLATA).
+`onboardCard()` (main.js) sustituye al antiguo aviso de bloqueo y a la lista de tareas mientras falte alguno de estos pasos: **Tu cuenta** (con nuestro enlace) → **Depósito** (100 USDT o USDC) → **1.ª operación**. Arriba, los 3 pasos y en cuál está; debajo, el paso de ahora: título, por qué, qué hacer (2 o 3 pasos cortos), uno o dos botones y «¿Dudas? Habla con Soporte» (Telegram). En las páginas bloqueadas, además, «Desbloquea X en N pasos». Con los 3 pasos hechos, el Inicio vuelve a la lista de niveles (Bronce, Plata).
 
 **«¿No te detectamos? Encuentra el fallo»** (`uidDoctor`, paso 1): preguntas de sí o no para saber por qué el UID aún no sale como socio. Se abre solo si «Ya me he registrado» no lo encuentra.
 

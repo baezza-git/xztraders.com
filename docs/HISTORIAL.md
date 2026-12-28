@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 28-12-2026 | Fuera el «XZ» de los niveles (Hierro, Bronce, Plata…; lo pidió el dueño). En el panel, «Rango Hierro IV» en lugar de «Nivel XZ …» (título y tarjeta) y, en el menú, tu rango (`stats.rango` en la sesión; sin volumen, «Sin rango») (v=20261228d) |
 | 28-12-2026 | Rango de trader también en el panel de inicio y en Mi perfil (`profile.rango` y `rango` de `/api/perfil`, por el volumen acumulado de la sesión). Fotos de perfil en el ranking: `/api/ranking` da una clave por foto y la foto se pide con `GET /api/ranking/foto?f=` (con sesión, solo del top) (v=20261228c) |
 | 28-12-2026 | Ranking: las cifras dicen «Vol. Trading» en lugar de «USDT». Rango de trader debajo de cada alias (Hierro V … Leyenda, divisiones de la V a la I como en los juegos competitivos), por el volumen de futuros acumulado de siempre; «Tu rango» con lo que falta para el siguiente y «Rangos de trader» con los 10 niveles. El primer nivel se llama ahora XZ HIERRO (antes XZ SOCIO; el id sigue siendo `socio`) (v=20261228b) |
 | 28-12-2026 | Popup «Elige tu alias» a quien no tiene alias (una vez cada 24 h, no en Mi perfil, demo ni master), para salir con su nombre en el Ranking. El alias ya no se puede repetir entre socios (sin distinguir mayúsculas): índice `socios_alias_unico` y `alias_taken` (v=20261228a) |

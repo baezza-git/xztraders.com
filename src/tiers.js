@@ -11,16 +11,16 @@ import { buildCashback } from './cashback.js';
 
 // De menor a mayor. `min`: volumen acumulado mínimo en USDT.
 export const TIERS = [
-  { id: 'socio', name: 'XZ HIERRO', min: 0 },
-  { id: 'bronce', name: 'XZ BRONCE', min: 100_000 },
-  { id: 'plata', name: 'XZ PLATA', min: 1_000_000 },
-  { id: 'oro', name: 'XZ ORO', min: 2_500_000 },
-  { id: 'esmeralda', name: 'XZ ESMERALDA', min: 10_000_000 },
-  { id: 'platino', name: 'XZ PLATINO', min: 50_000_000 },
-  { id: 'diamante', name: 'XZ DIAMANTE', min: 100_000_000 },
-  { id: 'elite', name: 'XZ ÉLITE', min: 250_000_000 },
-  { id: 'maestro', name: 'XZ MAESTRO', min: 500_000_000 },
-  { id: 'leyenda', name: 'XZ LEYENDA', min: 1_000_000_000 },
+  { id: 'socio', name: 'Hierro', min: 0 },
+  { id: 'bronce', name: 'Bronce', min: 100_000 },
+  { id: 'plata', name: 'Plata', min: 1_000_000 },
+  { id: 'oro', name: 'Oro', min: 2_500_000 },
+  { id: 'esmeralda', name: 'Esmeralda', min: 10_000_000 },
+  { id: 'platino', name: 'Platino', min: 50_000_000 },
+  { id: 'diamante', name: 'Diamante', min: 100_000_000 },
+  { id: 'elite', name: 'Élite', min: 250_000_000 },
+  { id: 'maestro', name: 'Maestro', min: 500_000_000 },
+  { id: 'leyenda', name: 'Leyenda', min: 1_000_000_000 },
 ];
 
 // Guía oficial de LBANK para depositar (se enseña a quien aún no ha depositado).

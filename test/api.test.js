@@ -207,7 +207,7 @@ describe('niveles', () => {
     assert.equal(tierForVolume(1_000_000_000).id, 'leyenda');
   });
 
-  it('desde XZ PLATA (1M) cada nivel pide al menos el doble que el anterior', () => {
+  it('desde Plata (1M) cada nivel pide al menos el doble que el anterior', () => {
     const from = TIERS.findIndex((t) => t.id === 'plata');
     assert.equal(TIERS[from].min, 1_000_000);
     for (let i = from + 1; i < TIERS.length; i++) assert.ok(TIERS[i].min >= TIERS[i - 1].min * 2, TIERS[i].id);
@@ -243,15 +243,15 @@ describe('niveles', () => {
     const stats = { since: day(2026, 9, 10), lifetime: 120_000, month: 12_000, previousMonth: 18_000, monthDays: [], complete: true };
     const profile = buildProfile({ uid: 'LBA1', at: NOW, stats }, ENV);
     assert.equal(profile.tier.id, 'bronce');
-    assert.deepEqual(profile.next, { id: 'plata', name: 'XZ PLATA', min: 1_000_000, left: 880_000, trades: 85 });
+    assert.deepEqual(profile.next, { id: 'plata', name: 'Plata', min: 1_000_000, left: 880_000, trades: 85 });
     assert.equal(profile.progress, 2.22); // (120k − 100k) / (1M − 100k)
     assert.equal(profile.volume.month, 12_000);
     assert.equal(profile.volume.lifetime, 120_000);
     assert.equal(profile.since, day(2026, 9, 10));
     assert.deepEqual(profile.tiers.map((t) => t.id), TIERS.map((t) => t.id));
     assert.deepEqual(profile.tiers.slice(1, 3), [
-      { id: 'bronce', name: 'XZ BRONCE', min: 100_000, reached: true },
-      { id: 'plata', name: 'XZ PLATA', min: 1_000_000, reached: false, left: 880_000, trades: 85 },
+      { id: 'bronce', name: 'Bronce', min: 100_000, reached: true },
+      { id: 'plata', name: 'Plata', min: 1_000_000, reached: false, left: 880_000, trades: 85 },
     ]);
   });
 
@@ -291,12 +291,12 @@ describe('niveles', () => {
     const profile = buildProfile({ uid: 'LBA1', stats: { lifetime: 50_600_000 } }, ENV);
     const byId = Object.fromEntries(profile.benefits.map((b) => [b.id, b]));
     assert.equal(byId.indicador.url, ENV.URL_INDICADOR);
-    assert.equal(byId.mentoria.unlocked, false); // XZ DIAMANTE
+    assert.equal(byId.mentoria.unlocked, false); // Diamante
     assert.equal(byId.mentoria.url, undefined);
     assert.equal(at100M().mentoria.url, ENV.URL_MENTORIA);
   });
 
-  it('XZ HIERRO tiene el grupo VIP y los indicadores; el resto de ventajas va por nivel', () => {
+  it('Hierro tiene el grupo VIP y los indicadores; el resto de ventajas va por nivel', () => {
     assert.deepEqual(BENEFITS.filter((b) => b.tier === 'socio' && !b.category).map((b) => b.id), ['grupo-vip']);
     assert.deepEqual(BENEFITS.filter((b) => b.tier !== 'socio').map((b) => [b.id, b.tier]), [['mentoria', 'diamante'], ['grupo-privado', 'elite'], ['linea-directa', 'maestro'], ['viaje', 'leyenda']]);
   });
@@ -324,7 +324,7 @@ describe('niveles', () => {
     assert.equal(at('indicador', { ok: false, amount: 0 }).url, undefined);
   });
 
-  it('XZ ÉLITE da el enlace del Grupo Privado solo al desbloquearlo', () => {
+  it('Élite da el enlace del Grupo Privado solo al desbloquearlo', () => {
     const at = (lifetime) => buildProfile({ uid: 'LBA1', stats: { lifetime } }, ENV).benefits.find((b) => b.id === 'grupo-privado');
     assert.equal(at(249_999_999).url, undefined);
     assert.equal(at(250_000_000).url, 'https://t.me/+juhS3AVbSxtmZGU0');
@@ -335,7 +335,7 @@ describe('niveles', () => {
   });
 
   it('los nombres de nivel llevan XZ', () => {
-    assert.deepEqual(TIERS.map((t) => t.name), ['XZ HIERRO', 'XZ BRONCE', 'XZ PLATA', 'XZ ORO', 'XZ ESMERALDA', 'XZ PLATINO', 'XZ DIAMANTE', 'XZ ÉLITE', 'XZ MAESTRO', 'XZ LEYENDA']);
+    assert.deepEqual(TIERS.map((t) => t.name), ['Hierro', 'Bronce', 'Plata', 'Oro', 'Esmeralda', 'Platino', 'Diamante', 'Élite', 'Maestro', 'Leyenda']);
   });
 
   it('nivel más alto: sin siguiente y 100 %', () => {
@@ -394,6 +394,7 @@ describe('/api', () => {
     assert.equal(p.since, day(2026, 9, 10));
     assert.equal(p.checkedAt, NOW);
     assert.equal(readSession(body.token, ENV.SESSION_SECRET, NOW).stats.lifetime, 112_000);
+    assert.equal(readSession(body.token, ENV.SESSION_SECRET, NOW).stats.rango, 'Bronce V', 'el rango va en la sesión (menú)');
     // Registro + un tramo (del 10 de septiembre a hoy, menos de 90 días).
     assert.deepEqual(
       calls.map((c) => [c.path.split('/').pop(), c.params.tradeType, c.params.startTime]),
@@ -523,7 +524,7 @@ describe('/api', () => {
     assert.equal(today.cashback, 0.03);
   });
 
-  it('un registrado sin depósito es XZ HIERRO con todo bloqueado y sin enlaces', async () => {
+  it('un registrado sin depósito es Hierro con todo bloqueado y sin enlaces', async () => {
     const { body } = await login('LBA000NEW', users);
     assert.equal(body.profile.tier.id, 'socio');
     assert.equal(body.profile.volume.lifetime, 0);

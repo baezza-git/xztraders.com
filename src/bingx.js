@@ -20,7 +20,7 @@
 
 import { createHmac } from 'node:crypto';
 import { DAY_MS, summarize, syncHistory } from './history.js';
-import { MIN_DEPOSIT, tierForVolume } from './tiers.js';
+import { MIN_DEPOSIT, rankForVolume, tierForVolume } from './tiers.js';
 import { log } from './log.js';
 
 export const BINGX_URL = 'https://open-api.bingx.com';
@@ -156,6 +156,6 @@ export async function checkBingxMember(uid, config, fetchImpl = fetch, now = Dat
   const deposit = await depositStatus({ uid, relation, options, store, now });
   return {
     ok: true,
-    stats: { exchange: 'bingx', since: registered, deposit, deposited: deposit.ok, ...totals, complete: history.complete, tierId: tierForVolume(totals.lifetime).id },
+    stats: { exchange: 'bingx', since: registered, deposit, deposited: deposit.ok, ...totals, complete: history.complete, tierId: tierForVolume(totals.lifetime).id, rango: rankForVolume(totals.lifetime)?.nombre ?? null },
   };
 }
