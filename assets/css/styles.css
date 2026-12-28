@@ -18712,3 +18712,58 @@ body[data-page="panel"] .page-head + section {
     justify-content: center;
   }
 }
+
+/* Depósito pendiente: «La forma más fácil: envía USDT o USDC desde otro
+   exchange», destacado (main.js onboardCard, c.easy). */
+.onb__easy {
+  margin-top: 16px;
+  padding: 16px 16px 14px;
+  border: 1px solid rgba(var(--money-rgb, 46, 204, 143), 0.45);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(46, 204, 143, 0.12), rgba(46, 204, 143, 0.03));
+  box-shadow: 0 12px 34px -22px rgba(46, 204, 143, 0.7);
+}
+
+.onb__easy-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.onb__easy-head svg {
+  width: 18px;
+  height: 18px;
+  color: var(--money);
+}
+
+.onb__easy-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--money);
+  color: #04140c;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.onb__easy-title {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.onb__easy-how {
+  --c: 46, 204, 143;
+  margin-top: 12px;
+}
+
+.onb__easy-note {
+  margin: 12px 0 0;
+  color: var(--money);
+  font-size: 13.5px;
+  font-weight: 600;
+}

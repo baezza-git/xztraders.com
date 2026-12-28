@@ -2049,7 +2049,7 @@ function nextStep() {
       : { stage: 'uid', kicker: 'Paso 1 de 3', title: 'Activa tu cuenta de socio', text: 'Verifica tu UID y entra en XZ TRADERS.', cta: 'Verificar', href: tasks };
   }
   if (!stats.deposited) {
-    return { stage: 'deposito', kicker: 'Paso 2 de 3', title: `Desbloquea todo con ${MIN_DEPOSIT} USDT`, text: 'También vale USDC. Sigue siendo tu dinero.', cta: 'Depositar', href: tasks };
+    return { stage: 'deposito', kicker: 'Paso 2 de 3', title: `Desbloquea todo con ${MIN_DEPOSIT} USDT`, text: 'Lo más fácil: envía USDT o USDC desde otro exchange.', cta: 'Depositar', href: tasks };
   }
   if (!(stats.lifetime > 0)) {
     if (stats.complete === false) return null; // historial a medias: mejor no decir nada
@@ -2132,10 +2132,21 @@ function onbCopy(stage, pending) {
     };
   }
   if (stage === 2) {
+    // Lo pidió el dueño (28-12-2026): a muchos socios les cuesta depositar; lo
+    // más fácil es enviar USDT o USDC desde otro exchange. Va destacado.
     return {
       title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${ex}`,
       why: 'No es un pago: el dinero sigue siendo tuyo y operas con él.',
-      how: [`Abre ${ex} y pulsa «Depositar».`, `Elige USDT o USDC y deposita ${MIN_DEPOSIT} o más.`, 'Todo se desbloquea solo en unos minutos.'],
+      easy: {
+        title: 'Envía USDT o USDC desde otro exchange',
+        how: [
+          `En ${ex}, pulsa «Depositar», elige USDT o USDC y copia tu dirección.`,
+          'En tu otro exchange, pulsa «Retirar» y pega esa dirección.',
+          'Elige la misma red en los dos. Si no coincide, el dinero se puede perder.',
+          `Envía ${MIN_DEPOSIT} o un poco más: el envío tiene comisión y tienen que llegar ${MIN_DEPOSIT}.`,
+        ],
+        note: 'Llega en unos minutos y todo se desbloquea solo.',
+      },
     };
   }
   return {
@@ -2199,9 +2210,22 @@ function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_
 
   const now = el('div', 'onb__now');
   now.append(el('p', 'onb__kicker', `Paso ${stage} de 3 · Ahora`), el('h2', 'onb__title', c.title), el('p', 'onb__why', c.why));
-  const how = el('ol', 'onb__how');
-  c.how.forEach((t) => how.append(el('li', '', t)));
-  now.append(how);
+  if (c.how) {
+    const how = el('ol', 'onb__how');
+    c.how.forEach((t) => how.append(el('li', '', t)));
+    now.append(how);
+  }
+  // Depósito: «La forma más fácil», destacada.
+  if (c.easy) {
+    const easy = el('div', 'onb__easy');
+    easy.dataset.onbEasy = '';
+    const head = el('p', 'onb__easy-head');
+    head.append(icon('i-sparkles'), el('span', 'onb__easy-tag', 'La forma más fácil'));
+    const how = el('ol', 'onb__how onb__easy-how');
+    c.easy.how.forEach((t) => how.append(el('li', '', t)));
+    easy.append(head, el('p', 'onb__easy-title', c.easy.title), how, el('p', 'onb__easy-note', c.easy.note));
+    now.append(easy);
+  }
 
   if (stage === 2 && amount > 0) {
     const progress = el('div', 'onb__progress');
