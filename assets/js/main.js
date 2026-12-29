@@ -1217,8 +1217,8 @@ function buildLive() {
 }
 
 /* Arriba, al lado de YouTube (lo pidió el dueño el 29-12-2026): si la cuenta
-   del exchange está verificada, «✓ LBANK verificado» (o BingX); si no, «Sin
-   verificar» en ámbar, que lleva a la verificación del UID del Inicio
+   del exchange está verificada, «✓ LBANK verificado» (o BingX); si no, «LBANK
+   sin verificar» en ámbar (en el móvil, solo el nombre), que lleva a la verificación del UID del Inicio
    (/socios/#tareas: «Ya me he registrado», cambiar el UID, «¿No te
    detectamos?»). Sale del token de la sesión (stats.pending, como el
    siguiente paso); se repinta al guardar una sesión nueva. Demo o sin datos:
@@ -1247,8 +1247,8 @@ function paintVerify() {
   const ic = icon(ok ? 'i-shield' : 'i-alert');
   ic.setAttribute('class', 'verify-btn__ic');
   const text = el('span', 'verify-btn__txt');
-  if (ok) text.append(el('b', '', st.exchange), el('span', 'verify-btn__long', ' verificado'));
-  else text.textContent = 'Sin verificar';
+  // «LBANK verificado» / «LBANK sin verificar» (en el móvil, solo «LBANK»).
+  text.append(el('b', '', st.exchange), el('span', 'verify-btn__long', ok ? ' verificado' : ' sin verificar'));
   node.replaceChildren(ic, text);
 }
 

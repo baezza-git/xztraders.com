@@ -11397,6 +11397,11 @@ body[data-page="panel"] .page-head + section {
   transition: background-color 0.15s, border-color 0.15s;
 }
 
+.verify-btn.is-pending b {
+  color: #ffd38a;
+  font-weight: 700;
+}
+
 .verify-btn.is-pending:hover {
   border-color: rgba(245, 166, 35, 0.85);
   background: rgba(245, 166, 35, 0.2);

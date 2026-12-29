@@ -1,5 +1,5 @@
 // Arriba, al lado de YouTube: «✓ LBANK verificado» (o BingX) si la cuenta del
-// exchange está verificada; «Sin verificar» si no, que lleva a la verificación
+// exchange está verificada; «LBANK sin verificar» (en ámbar) si no, que lleva a la verificación
 // del UID del Inicio (/socios/#tareas). Lo pidió el dueño el 29-12-2026.
 // Sale del token de la sesión; se repinta al verificarse; demo: nada; cabe en
 // todos los anchos (la foto del perfil no se sale).
@@ -56,11 +56,26 @@ describe('Verificado: qué dice', () => {
     it(`sin verificar (${pending}): «Sin verificar», en ámbar, lleva a la verificación`, async () => {
       const { page, ctx, errors } = await open(tok({ pending }, { deposited: false }));
       const b = await badge(page);
-      assert.deepEqual(b, { hidden: false, text: 'Sin verificar', href: '/socios/#tareas', ok: false, pending: true, label: 'Cuenta de LBANK sin verificar: verifica tu UID', afterYoutube: true });
+      assert.deepEqual(b, { hidden: false, text: 'LBANK sin verificar', href: '/socios/#tareas', ok: false, pending: true, label: 'Cuenta de LBANK sin verificar: verifica tu UID', afterYoutube: true });
       assert.deepEqual(errors, []);
       await ctx.close();
     });
   }
+
+  it('BingX sin verificar: «BingX sin verificar»; en el móvil, solo el nombre, en ámbar', async () => {
+    const t = tok({ pending: 'not_registered' }, { exchange: 'bingx', deposited: false });
+    const { page, ctx } = await open(t);
+    assert.equal((await badge(page)).text, 'BingX sin verificar');
+    await ctx.close();
+    const m = await open(t, { device: MOBILE });
+    const b = await badge(m.page);
+    assert.equal(b.text, 'BingX');
+    assert.equal(b.pending, true);
+    assert.equal(b.href, '/socios/#tareas');
+    const color = await m.page.$eval('[data-verify]', (n) => getComputedStyle(n).color);
+    assert.equal(color, 'rgb(255, 195, 92)', 'ámbar');
+    await m.ctx.close();
+  });
 
   it('cuenta de demostración: no sale', async () => {
     const now = Date.now();
@@ -92,7 +107,7 @@ describe('Verificado: «Sin verificar» lleva a verificar', () => {
     let profile = null; // el panel que ya tiene la página, ya sin «pending»
     const routes = [[/\/api\/login$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, token: verified, profile }) })]];
     const { page, ctx, errors } = await open(tok({ pending: 'not_registered' }, { deposited: false }), { path: '/socios/', routes });
-    assert.equal((await badge(page)).text, 'Sin verificar');
+    assert.equal((await badge(page)).text, 'LBANK sin verificar');
     await page.getByRole('button', { name: 'Ya me he registrado' }).waitFor();
     profile = await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((k) => k.endsWith(':me'));
