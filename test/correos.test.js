@@ -41,13 +41,17 @@ describe('emails automáticos: calendario', () => {
     }
     return sent;
   };
-  it('cada fase manda sus 3 emails en los días previstos y para', () => {
-    assert.deepEqual(simulate('uid'), SEQUENCES.uid);
-    assert.deepEqual(simulate('deposito'), SEQUENCES.deposito);
-    assert.deepEqual(simulate('operar'), SEQUENCES.operar);
+  it('cada fase manda sus 6 emails en los días previstos y para', () => {
+    assert.deepEqual(simulate('uid', {}, 60), [1, 3, 7, 12, 20, 30]);
+    assert.deepEqual(simulate('deposito', {}, 60), [1, 4, 10, 15, 22, 35]);
+    assert.deepEqual(simulate('operar', {}, 60), [1, 3, 8, 13, 20, 30]);
   });
   it('inactivo: desde que cumple 30 días sin operar', () => {
-    assert.deepEqual(simulate('inactivo', { since: T0 }, 40), [0, 7, 30]);
+    assert.deepEqual(simulate('inactivo', { since: T0 }, 60), [0, 7, 14, 21, 30, 45]);
+  });
+  it('quien ya recibió los 3 de antes: los nuevos, uno cada 2 días como mínimo', () => {
+    // Lleva 40 días en «deposito» con los 3 de antes: el 4.º ya toca, el 5.º 2 días después.
+    assert.deepEqual(simulate('deposito', {}, 20, { mail_stage: 'deposito', mail_stage_at: new Date(T0 - 40 * DAY).toISOString(), mail_step: 3, mail_last_at: new Date(T0 - 30 * DAY).toISOString() }), [0, 2, 4]);
   });
   it('activo: nada, salvo la enhorabuena al llegar desde el embudo', () => {
     assert.deepEqual(simulate('activo'), []);
@@ -74,7 +78,40 @@ describe('emails automáticos: textos', () => {
         assert.doesNotMatch(email.text, /LBANK/); // el exchange de la cuenta (BingX)
       });
     }
-    assert.equal(mailContent('uid', 3, { ex: 'LBANK' }), null);
+    assert.equal(mailContent('uid', 6, { ex: 'LBANK' }), null);
+  });
+  const all = (ex) => Object.entries(SEQUENCES).flatMap(([stage, seq]) => seq.map((_, step) => ({ stage, step, c: mailContent(stage, step, { ex, days: 45 }) })));
+  it('6 modelos distintos por fase, sin asuntos repetidos', () => {
+    for (const ex of ['LBANK', 'BingX']) {
+      const list = all(ex);
+      assert.equal(list.length, 24);
+      assert.ok(list.every((m) => m.c && m.c.subject && m.c.title && m.c.button && m.c.path.startsWith('/socios/')), ex);
+      assert.equal(new Set(list.map((m) => m.c.subject)).size, 24, `${ex}: asuntos repetidos`);
+    }
+  });
+  it('reglas: cashback «10 % de la comisión» solo en LBANK; «No es un pago» en el depósito; riesgo al hablar del mercado', () => {
+    const text = (m) => [m.c.subject, m.c.preheader, m.c.title, ...[].concat(m.c.intro), ...(m.c.points || []), m.c.foot || '', m.c.note || ''].join(' ');
+    for (const m of all('LBANK')) {
+      const t = text(m);
+      if (/cashback/i.test(t)) assert.match(t, /10 % de la comisión/, `${m.stage}-${m.step}`);
+      assert.doesNotMatch(t, /del volumen|torneo|racha|premio|miedo y codicia|win rate|garantiz|seguro que ganas|copy ?trading|recomendado/i, `${m.stage}-${m.step}`);
+      if (/no espera|se mueve|se ha movido/i.test(t)) assert.ok(m.c.note, `${m.stage}-${m.step}: falta el aviso de riesgo`);
+      if (m.stage === 'deposito') assert.match(m.c.foot, /No es un pago/, `${m.stage}-${m.step}`);
+    }
+    assert.ok(all('LBANK').some((m) => /cashback.*10 % de la comisión/.test(text(m))), 'LBANK: el cashback sale');
+    for (const m of all('BingX')) {
+      const t = text(m);
+      assert.doesNotMatch(t, /cashback|LBANK|ranking semanal/i, `BingX ${m.stage}-${m.step}: el cashback y el ranking son de LBANK`);
+      assert.doesNotMatch(t, /copy ?trading/i);
+      assert.notEqual(m.c.path, '/socios/ranking/');
+    }
+    assert.ok(all('BingX').some((m) => /futuros fáciles y transparentes/i.test(text(m))));
+    assert.ok(all('LBANK').some((m) => m.c.note && /No es una recomendación de inversión/.test(m.c.note)));
+  });
+  it('el último de cada fase lo dice («último»), y el de inactivo es la despedida', () => {
+    for (const stage of ['uid', 'deposito', 'operar']) assert.match(mailContent(stage, 5, { ex: 'LBANK' }).subject, /[Úú]ltim/);
+    assert.equal(mailContent('inactivo', 5, { ex: 'LBANK', days: 75 }).subject, '¿Seguimos contando contigo?');
+    assert.match(mailContent('inactivo', 5, { ex: 'LBANK', days: 75 }).intro[0], /75 días/);
   });
 });
 

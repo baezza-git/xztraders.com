@@ -10,7 +10,7 @@
      activo     ha operado en los últimos 30 días (no se le escribe)
      inactivo   lleva 30 días o más sin operar
 
-   Cada fase tiene hasta 3 emails (SEQUENCES: días desde que entró en la fase).
+   Cada fase tiene hasta 6 emails (SEQUENCES: días desde que entró en la fase).
    Al cambiar de fase se empieza la serie de la nueva. Al pasar a activo desde
    uid, deposito u operar, un email de «ya tienes todo desbloqueado».
    Nunca más de un email cada 2 días (MIN_GAP_MS), y nada a las cuentas master
@@ -27,11 +27,14 @@ const DAY = 86_400_000;
 export const INACTIVE_DAYS = 30;
 export const MIN_GAP_MS = 2 * DAY - 3 * 3_600_000; // 2 días (con margen por la hora del cron)
 export const RECHECK_MS = 20 * 3_600_000; // cada cuenta, una vez al día
+// Más modelos para rescatar socios (lo pidió el dueño el 29-12-2026): 6 por
+// fase. Los 3 nuevos de uid, deposito y operar van detrás de los de antes; en
+// inactivo, el de despedida («¿Seguimos contando contigo?») pasa al final.
 export const SEQUENCES = {
-  uid: [1, 3, 7],
-  deposito: [1, 4, 10],
-  operar: [1, 3, 8],
-  inactivo: [0, 7, 30], // desde que cumple 30 días sin operar
+  uid: [1, 3, 7, 12, 20, 30],
+  deposito: [1, 4, 10, 15, 22, 35],
+  operar: [1, 3, 8, 13, 20, 30],
+  inactivo: [0, 7, 14, 21, 30, 45], // desde que cumple 30 días sin operar
 };
 
 // ---------- Fase de la cuenta
@@ -92,6 +95,16 @@ export const unsubApi = (env, id) => `${apiUrl(env)}/api/baja?u=${encodeURICompo
 
 const RISK = 'Operar con futuros tiene riesgo: puedes perder dinero. Empieza con poco y opera solo con lo que puedas permitirte perder. Esto no es asesoramiento financiero.';
 const DEPOSIT = `${MIN_DEPOSIT} USDT o USDC`;
+// En los que hablan del mercado: el riesgo y «no es una recomendación de inversión».
+const RISK_MARKET = 'Operar con futuros tiene riesgo: puedes perder dinero. Opera solo con lo que puedas permitirte perder. No es una recomendación de inversión.';
+// Operar más barato: el cashback es solo de LBANK (lo paga LBANK). En BingX, «futuros fáciles y transparentes».
+const cheaper = (ex) =>
+  ex === 'LBANK'
+    ? 'Operas más barato: con el cashback de XZ TRADERS recuperas el 10 % de la comisión de tus futuros en LBANK, cada día.'
+    : 'Futuros fáciles y transparentes en BingX, con los indicadores y las herramientas de XZ TRADERS.';
+// El ranking semanal es solo de LBANK; el rango de trader, de los dos.
+const rankLine = (ex) => (ex === 'LBANK' ? 'Tu rango de trader y el ranking semanal.' : 'Tu rango de trader, de Hierro a Leyenda.');
+const inside = (ex) => ['La estrategia Scalping Japonés, paso a paso.', 'La academia de XZ TRADERS, desde cero.', 'El grupo VIP con señales y el mercado de cada día.', 'Los indicadores XZ TRADERS para TradingView.', 'Herramientas en directo: liquidaciones, ballenas, ciclo de Bitcoin, noticias y calendario.', rankLine(ex)];
 
 // Cada email: asunto, preheader, título, párrafos, lista, botón y enlace (ruta de la web).
 export function mailContent(stage, step, { ex, days = INACTIVE_DAYS }) {
@@ -123,6 +136,33 @@ export function mailContent(stage, step, { ex, days = INACTIVE_DAYS }) {
         button: 'Activar mi cuenta',
         path: '/socios/',
       },
+      {
+        subject: 'Tu UID, arreglado en 1 minuto',
+        preheader: `Así encuentras el número correcto en ${ex}.`,
+        title: 'Arréglalo en 1 minuto',
+        intro: [`Tu cuenta sigue bloqueada porque no encontramos tu UID como socio de XZ TRADERS en ${ex}. Casi siempre es un número mal copiado.`],
+        points: [`Abre ${ex} y entra en tu perfil.`, 'Copia el UID (tu número de usuario).', 'Pégalo en tu panel con «Cambiar mi UID».', `¿Tu cuenta de ${ex} no es de nuestro enlace? Crea una nueva con él: son 2 minutos.`],
+        button: 'Arreglar mi UID',
+        path: '/socios/#tareas',
+      },
+      {
+        subject: 'Lo que te estás perdiendo',
+        preheader: 'Tu área de socios está lista. Solo falta tu UID.',
+        title: 'Todo esto te espera',
+        intro: ['Cada día que tu cuenta sigue sin activar, te pierdes el mercado con nuestras herramientas:'],
+        points: inside(ex),
+        foot: cheaper(ex),
+        button: 'Activar mi cuenta ahora',
+        path: '/socios/#tareas',
+      },
+      {
+        subject: 'Última llamada: activa tu cuenta',
+        preheader: 'Es el último email que te mandamos sobre esto.',
+        title: 'Última llamada',
+        intro: [`Es el último aviso sobre tu UID. Tu área de socios de XZ TRADERS sigue esperándote: solo tienes que vincular tu cuenta de ${ex}.`, '¿Te has atascado? Escríbenos a Soporte y lo resolvemos contigo hoy.'],
+        button: 'Activar mi cuenta',
+        path: '/socios/#tareas',
+      },
     ],
     deposito: [
       {
@@ -149,6 +189,36 @@ export function mailContent(stage, step, { ex, days = INACTIVE_DAYS }) {
         preheader: 'Te queda un paso para entrar a la estrategia, la academia y el grupo VIP.',
         title: 'Te queda un paso',
         intro: [`Tu cuenta está lista, pero la estrategia, la academia y el grupo VIP siguen bloqueados hasta tu depósito de ${DEPOSIT} en ${ex}.`, '¿Tienes alguna duda sobre cómo depositar? Escríbenos a Soporte y te ayudamos.'],
+        foot: `No es un pago: el dinero sigue en tu cuenta de ${ex}.`,
+        button: 'Completar mi acceso',
+        path: '/socios/',
+      },
+      {
+        subject: 'La forma más fácil de depositar',
+        preheader: `Envía ${DEPOSIT} desde otro exchange. En minutos está.`,
+        title: 'Deposita en 4 pasos',
+        intro: ['Lo más fácil es enviar USDT o USDC desde otro exchange:'],
+        points: [`En ${ex}, pulsa «Depositar», elige USDT o USDC y copia tu dirección.`, 'En tu otro exchange, pulsa «Retirar» y pega esa dirección.', 'Elige la misma red en los dos.', `Envía ${MIN_DEPOSIT} o un poco más: el envío tiene comisión.`],
+        foot: `No es un pago: el dinero sigue en tu cuenta de ${ex} y es tuyo.`,
+        button: 'Ver la guía en mi panel',
+        path: '/socios/#tareas',
+      },
+      {
+        subject: 'El mercado no espera',
+        preheader: 'Mientras tu acceso sigue bloqueado, el mercado se mueve cada día.',
+        title: 'El mercado se mueve cada día',
+        intro: ['Cripto no cierra: hay movimientos cada día, y sin tus herramientas los ves tarde. Con tu depósito se abre todo:'],
+        points: [cheaper(ex), 'Las señales del grupo VIP.', 'Liquidaciones y ballenas en directo.', 'La estrategia Scalping Japonés y la academia.'],
+        foot: `No es un pago: el dinero sigue en tu cuenta de ${ex}.`,
+        note: RISK_MARKET,
+        button: 'Desbloquear mi acceso',
+        path: '/socios/',
+      },
+      {
+        subject: 'Último aviso: tu acceso sigue a medias',
+        preheader: 'Es el último email que te mandamos sobre tu depósito.',
+        title: 'Último aviso',
+        intro: [`Es el último email sobre tu depósito. Con ${DEPOSIT} en ${ex} desbloqueas la estrategia, la academia, el grupo VIP y las herramientas.`, '¿Algo te frena? Escríbenos a Soporte: te ayudamos paso a paso.'],
         foot: `No es un pago: el dinero sigue en tu cuenta de ${ex}.`,
         button: 'Completar mi acceso',
         path: '/socios/',
@@ -183,6 +253,36 @@ export function mailContent(stage, step, { ex, days = INACTIVE_DAYS }) {
         button: 'Ir a mis indicadores',
         path: '/socios/indicadores/',
       },
+      {
+        subject: 'Tu primera operación en 5 pasos',
+        preheader: 'Primero pasa tus USDT de Spot a Futuros. Después, a operar.',
+        title: 'Tu primera operación en 5 pasos',
+        intro: ['Sin dudas, paso a paso:'],
+        points: [`En ${ex}, ve a «Activos» y pulsa «Transferir».`, 'De «Spot» a «Futuros»: pon tus USDT y confirma.', 'Entra en «Futuros» y elige BTC/USDT.', 'Apalancamiento bajo (1x o 2x) e importe pequeño.', 'Pulsa Long (sube) o Short (baja). Luego, «Cerrar».'],
+        foot: 'Vale cualquier operación, aunque sea pequeña: tus indicadores se desbloquean solos.',
+        note: RISK_MARKET,
+        button: 'Ver la guía',
+        path: '/socios/',
+      },
+      {
+        subject: 'Opera más barato desde la primera',
+        preheader: 'Tu depósito ya está. Ahora, opera con ventaja.',
+        title: 'Opera con ventaja',
+        intro: ['Ya tienes el depósito: estás a una operación de tenerlo todo.'],
+        points: [cheaper(ex), 'Todos los indicadores XZ TRADERS para TradingView.', rankLine(ex), 'Las señales del grupo VIP.'],
+        note: RISK_MARKET,
+        button: 'Hacer mi primera operación',
+        path: '/socios/',
+      },
+      {
+        subject: 'Último paso para tenerlo todo',
+        preheader: 'Es el último email que te mandamos sobre tu primera operación.',
+        title: 'Te queda un paso',
+        intro: [`Es el último aviso: tu depósito está en ${ex}, pero tus indicadores siguen bloqueados hasta tu primera operación de futuros.`, '¿Te da respeto empezar? Escríbenos a Soporte y lo vemos contigo.'],
+        note: RISK_MARKET,
+        button: 'Desbloquear mis indicadores',
+        path: '/socios/indicadores/',
+      },
     ],
     inactivo: [
       {
@@ -202,6 +302,35 @@ export function mailContent(stage, step, { ex, days = INACTIVE_DAYS }) {
         note: RISK,
         button: 'Repasar la estrategia',
         path: '/socios/estrategia/',
+      },
+      {
+        subject: 'El mercado se ha movido sin ti',
+        preheader: 'Mira qué ha pasado mientras no estabas.',
+        title: 'Mientras no estabas',
+        intro: [`Llevas ${days} días sin operar y el mercado no ha parado. En tu panel lo tienes todo para ponerte al día en 5 minutos:`],
+        points: ['Liquidaciones y ballenas en directo.', 'Noticias y calendario económico.', 'El ciclo de Bitcoin.', 'Las señales del grupo VIP.'],
+        note: RISK_MARKET,
+        button: 'Ponerme al día',
+        path: '/socios/',
+      },
+      {
+        subject: 'Vuelve operando más barato',
+        preheader: 'Tus ventajas de socio siguen activas.',
+        title: 'Tus ventajas siguen aquí',
+        intro: ['Tu acceso de socio sigue activo. Si vuelves a operar, lo haces con ventaja:'],
+        points: [cheaper(ex), 'Todos tus indicadores XZ TRADERS.', 'La estrategia Scalping Japonés.'],
+        note: RISK_MARKET,
+        button: 'Volver a operar',
+        path: '/socios/',
+      },
+      {
+        subject: 'Tu rango de trader te espera',
+        preheader: ex === 'LBANK' ? 'Cada operación suma a tu rango y al ranking semanal.' : 'Cada operación suma a tu rango de trader.',
+        title: 'Sube de rango',
+        intro: [ex === 'LBANK' ? 'Cada operación de futuros suma a tu rango de trader (de Hierro a Leyenda) y te mete en el ranking semanal de los socios.' : 'Cada operación de futuros suma a tu rango de trader, de Hierro a Leyenda.', `Llevas ${days} días sin sumar. Mira dónde estás y cuánto te falta para el siguiente.`],
+        note: RISK_MARKET,
+        button: 'Ver mi rango',
+        path: ex === 'LBANK' ? '/socios/ranking/' : '/socios/',
       },
       {
         subject: '¿Seguimos contando contigo?',
