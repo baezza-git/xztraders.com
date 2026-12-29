@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MONEY, SALDOS_KEY, dayBounds, estimateResults, madridStart, memberMoney, moneyAccounts } from '../src/dinero.js';
+import { LIQ_KEY, MONEY, SALDOS_KEY, dayBounds, daySummary, estimateResults, madridStart, memberMoney, monthLiquidations, moneyAccounts } from '../src/dinero.js';
 import { bingxSign } from '../src/bingx.js';
 
 // Dinero de los socios para el informe diario (lo pidió el dueño el
@@ -170,5 +170,46 @@ describe('dinero de los socios: resultado estimado (estimateResults)', () => {
   });
   it('sin datos: vacío', () => {
     assert.deepEqual(estimateResults(null, new Set()), { perdidas: [], ganancias: [], retiradas: [] });
+  });
+});
+
+// Liquidaciones estimadas por día y acumuladas del mes (lo pidió el dueño).
+describe('dinero de los socios: liquidaciones por día y del mes', () => {
+  const store = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, set: async (k, v) => m.set(k, v) }; };
+  const res = {
+    perdidas: [{ resultado: -980, liquidacion: true }, { resultado: -300.4, liquidacion: false }, { resultado: -20, liquidacion: true }],
+    ganancias: [{ resultado: 50 }],
+  };
+  it('resumen del día: cuántas liquidaciones y cuánto se perdió en ellas', () => {
+    assert.deepEqual(daySummary(res), { liquidaciones: 2, liquidado: 1000, perdidas: 3, perdido: 1300.4, ganancias: 1, ganado: 50 });
+    assert.deepEqual(daySummary({ perdidas: [], ganancias: [] }), { liquidaciones: 0, liquidado: 0, perdidas: 0, perdido: 0, ganancias: 0, ganado: 0 });
+  });
+  it('suma el mes día a día; repetir el informe del mismo día no cuenta dos veces; otro mes empieza de cero', async () => {
+    const s = store();
+    const d = (liquidaciones, liquidado) => ({ liquidaciones, liquidado, perdidas: liquidaciones, perdido: liquidado, ganancias: 0, ganado: 0 });
+    await monthLiquidations({ store: s, day: '2026-11-30', resumen: d(5, 5000) });
+    await monthLiquidations({ store: s, day: '2026-12-27', resumen: d(1, 400) });
+    await monthLiquidations({ store: s, day: '2026-12-28', resumen: d(2, 900) });
+    let m = await monthLiquidations({ store: s, day: '2026-12-28', resumen: d(3, 1000) }); // repetido: sustituye
+    assert.equal(m.mes, '2026-12');
+    assert.deepEqual(m.dias.map((x) => [x.day, x.liquidaciones]), [['2026-12-27', 1], ['2026-12-28', 3]]);
+    assert.deepEqual([m.total.liquidaciones, m.total.liquidado], [4, 1400], 'noviembre no cuenta');
+    // Sin resumen (el primer día, o sin datos): solo lee, no guarda.
+    m = await monthLiquidations({ store: s, day: '2026-12-29' });
+    assert.deepEqual([m.dias.length, m.total.liquidaciones], [2, 4]);
+    assert.ok(!s.m.get(LIQ_KEY).dias['2026-12-29']);
+    // Enero empieza de cero.
+    m = await monthLiquidations({ store: s, day: '2027-01-01', resumen: d(1, 100) });
+    assert.deepEqual([m.mes, m.dias.length, m.total.liquidaciones], ['2027-01', 1, 1]);
+  });
+  it('guarda solo los últimos 100 días y aguanta datos rotos', async () => {
+    const s = store();
+    s.m.set(LIQ_KEY, { dias: { '2026-01-01': { liquidaciones: 9 }, '2026-12-01': { liquidaciones: 'x', liquidado: null } } });
+    const m = await monthLiquidations({ store: s, day: '2026-12-28', resumen: daySummary(res) });
+    assert.ok(!s.m.get(LIQ_KEY).dias['2026-01-01'], 'el de hace casi un año se borra');
+    assert.deepEqual([m.dias.length, m.total.liquidaciones, m.total.liquidado], [2, 2, 1000]);
+    const empty = store();
+    empty.m.set(LIQ_KEY, 'basura');
+    assert.equal((await monthLiquidations({ store: empty, day: '2026-12-28' })).total.liquidaciones, 0);
   });
 });

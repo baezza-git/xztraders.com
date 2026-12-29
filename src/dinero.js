@@ -212,3 +212,35 @@ export function estimateResults(money, operaron) {
   out.retiradas.sort((x, y) => x.resultado - y.resultado);
   return out;
 }
+
+/* ---------- Liquidaciones por día y del mes (lo pidió el dueño el 29-12-2026)
+   Cada informe guarda el resumen estimado de su día en v1/informe/liquidaciones
+   ({ dias: { 'AAAA-MM-DD': { liquidaciones, liquidado, perdidas, perdido, ganancias, ganado } } }).
+   Si el informe se repite el mismo día, se sobrescribe (no cuenta dos veces).
+   Se guardan los últimos 100 días. */
+export const LIQ_KEY = 'v1/informe/liquidaciones';
+const KEEP_DAYS = 100;
+
+export function daySummary(res) {
+  const liq = res.perdidas.filter((p) => p.liquidacion);
+  const sum = (list) => round2(Math.abs(list.reduce((n, x) => n + x.resultado, 0)));
+  return { liquidaciones: liq.length, liquidado: sum(liq), perdidas: res.perdidas.length, perdido: sum(res.perdidas), ganancias: res.ganancias.length, ganado: sum(res.ganancias) };
+}
+
+// Guarda el día (si hay resumen) y devuelve los días del mes de `day` y su suma.
+// { mes: 'AAAA-MM', dias: [{ day, ...resumen }] (del 1 en adelante), total: { liquidaciones, liquidado, perdidas, perdido, ganancias, ganado } }
+export async function monthLiquidations({ store, day, resumen = null }) {
+  const saved = (await store.get(LIQ_KEY)) || {};
+  const dias = saved.dias && typeof saved.dias === 'object' ? { ...saved.dias } : {};
+  if (resumen) {
+    dias[day] = resumen;
+    const oldest = new Date(Date.parse(`${day}T12:00:00Z`) - KEEP_DAYS * DAY).toISOString().slice(0, 10);
+    for (const d of Object.keys(dias)) if (d < oldest) delete dias[d];
+    await store.set(LIQ_KEY, { dias });
+  }
+  const mes = day.slice(0, 7);
+  const list = Object.keys(dias).filter((d) => d.startsWith(mes) && d <= day).sort().map((d) => ({ day: d, ...dias[d] }));
+  const total = { liquidaciones: 0, liquidado: 0, perdidas: 0, perdido: 0, ganancias: 0, ganado: 0 };
+  for (const d of list) for (const k of Object.keys(total)) total[k] = round2(total[k] + (Number(d[k]) || 0));
+  return { mes, dias: list, total };
+}

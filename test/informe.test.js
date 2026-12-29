@@ -218,6 +218,9 @@ describe('informe diario: dinero de los socios, pérdidas y liquidaciones', () =
     assert.match(html, /3000 → 200/);
     assert.match(html, /💰 Ballena · ballena@x\.com · LBANK LBA1/);
     assert.match(html, /no dan por la API las ganancias, las pérdidas, las liquidaciones ni las retiradas/);
+    assert.match(html, /⚠️ Liquidaciones estimadas/);
+    assert.match(html, /Liquidaciones ayer/);
+    assert.match(html, /≈ −720 USDT/);
     assert.match(html, /Mercado ayer/);
     assert.match(html, /49\.200/);
     assert.doesNotMatch(html, /OKX\)|Liquidado|liquidación más grande/, 'ya no salen las liquidaciones del mercado');
@@ -268,9 +271,54 @@ describe('informe diario: dinero de los socios, pérdidas y liquidaciones', () =
     assert.ok(asked.includes('www.okx.com') && asked.some((h) => h.includes('lbank')));
     assert.match(sent[0].subject, /💰 1 depósito grande/);
     assert.ok(m.has('v1/informe/saldos'), 'guarda los saldos para mañana');
+    // El primer día no hay con qué comparar: no guarda el día, pero sale el mes (vacío).
+    assert.equal(r.mes.dias.length, 0);
+    assert.ok(!m.get('v1/informe/liquidaciones'));
     const sent2 = [];
     const r2 = await sendReport({ env, accounts: accs, stats: memoryStats(), mailer: async (x) => sent2.push(x), now: NOW });
     assert.equal(r2.money, null);
     assert.equal(r2.market, null);
+  });
+
+  it('liquidaciones del mes en el email: ayer, el acumulado y día a día; sendReport guarda el día', async () => {
+    const mes = { mes: '2026-12', dias: [{ day: '2026-12-21', liquidaciones: 2, liquidado: 1500 }, { day: '2026-12-22', liquidaciones: 0, liquidado: 0 }, { day: '2026-12-23', liquidaciones: 1, liquidado: 720 }], total: { liquidaciones: 3, liquidado: 2220, perdidas: 6, perdido: 4100, ganancias: 2, ganado: 300 } };
+    const r = { ...buildReport({ accounts, stats: {}, now: NOW, money, volume }), mes };
+    const { html, text } = reportEmail(r);
+    assert.match(html, /Liquidaciones en diciembre/);
+    assert.match(html, /≈ −2220 USDT · 3 días medidos/);
+    assert.match(html, /Pérdidas en diciembre \(con y sin liquidación\): <b>6<\/b> · ≈ −4100 USDT/);
+    assert.match(html, /23\/12.*?−720 USDT/s);
+    assert.match(html, /Total diciembre/);
+    assert.match(html, /Se mide desde el 21 de diciembre/);
+    assert.ok(html.indexOf('23/12') < html.indexOf('21/12'), 'el día más reciente, primero');
+    assert.match(text, /Liquidaciones estimadas: ayer 1 · en diciembre 3 \(−2220 USDT, 3 días medidos\)/);
+    // Mes completo desde el día 1: sin la nota.
+    assert.doesNotMatch(reportEmail({ ...r, mes: { ...mes, dias: [{ day: '2026-12-01', liquidaciones: 0, liquidado: 0 }] } }).html, /Se mide desde/);
+    // Sin almacén: sin mes, el informe sale igual.
+    assert.match(reportEmail({ ...r, mes: undefined }).html, /Liquidaciones en el mes/);
+  });
+
+  it('sendReport con saldo anterior: guarda las liquidaciones del día y las suma al mes', async () => {
+    const accs = memoryAccounts();
+    const a = await accs.insert({ email: 'liq@x.com', exchange: 'lbank', uid: 'LBA0LIQ' });
+    await accs.update(a.id, { verified: true, mail_stage: 'activo' });
+    const m = new Map([['v1/informe/saldos', { at: AYER - 2 * 3_600_000, saldos: { [a.id]: 1000 } }], ['v1/informe/liquidaciones', { dias: { '2026-12-20': { liquidaciones: 2, liquidado: 800, perdidas: 2, perdido: 800, ganancias: 0, ganado: 0 } } }]]);
+    const store = { get: async (k) => m.get(k) ?? null, set: async (k, v) => m.set(k, v) };
+    const fetchImpl = async (url) => {
+      const u = new URL(url);
+      if (u.host.includes('okx')) return Response.json({ code: '0', data: [] });
+      if (u.pathname.endsWith('/invite/user/info')) return Response.json({ result: true, error_code: 0, data: { currencyTotalFeeAmt: '100', contractTotalFeeAmt: '0' } });
+      return Response.json({ result: true, error_code: 0, data: [] });
+    };
+    // Sin volumen guardado no se sabe quién operó: la bajada cuenta como pérdida (o retirada) y como posible liquidación.
+    const r = await sendReport({ env: { ...env, LBANK_API_KEY: 'k', LBANK_API_SECRET: 's' }, accounts: accs, stats: memoryStats(), mailer: async () => {}, now: NOW, store, fetchImpl, sleep: async () => {} });
+    assert.deepEqual([r.mes.total.liquidaciones, r.mes.total.liquidado], [3, 1700]);
+    assert.deepEqual(m.get('v1/informe/liquidaciones').dias[day], { liquidaciones: 1, liquidado: 900, perdidas: 1, perdido: 900, ganancias: 0, ganado: 0 });
+    // Si falla el almacén al sumar el mes, el informe sale igual.
+    const broken = { get: async (k) => { if (k === 'v1/informe/liquidaciones') throw new Error('caído'); return m.get(k) ?? null; }, set: async (k, v) => m.set(k, v) };
+    const sent = [];
+    const r2 = await sendReport({ env: { ...env, LBANK_API_KEY: 'k', LBANK_API_SECRET: 's' }, accounts: accs, stats: memoryStats(), mailer: async (x) => sent.push(x), now: NOW, store: broken, fetchImpl, sleep: async () => {} });
+    assert.equal(r2.mes, undefined);
+    assert.equal(sent.length, 1);
   });
 });

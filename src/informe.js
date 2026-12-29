@@ -17,7 +17,7 @@ import { madridDay } from './estadisticas.js';
 import { EXCHANGES } from './tiers.js';
 import { cashbackSummary, cashbackWorkbook } from './solicitudes.js';
 import { log } from './log.js';
-import { MONEY, dayBounds, estimateResults, memberMoney } from './dinero.js';
+import { MONEY, dayBounds, daySummary, estimateResults, memberMoney, monthLiquidations } from './dinero.js';
 import { marketDay } from './mercado-dia.js';
 import { memberVolumes } from './panel.js';
 
@@ -462,6 +462,7 @@ function moneyHtml(r, { h2, kpis, table }) {
     ['Vol. Trading ayer', v ? fmt(v.total) : '—', v ? `${fmt(v.operaron)} socios operaron` : 'sin datos de volumen'],
     ['Socios mirados', fmt(m.leidos), m.fallos || m.sinTiempo ? `${fmt(m.fallos + m.sinTiempo)} sin leer` : 'todos bien'],
   ]);
+  out += monthHtml(r, { h2, kpis, table });
   if (res?.perdidas.length) {
     out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#f3c98b">Perdieron dinero operando (estimado)</td></tr>`;
     out += table(['Socio · saldo antes → ahora', 'Resultado'], res.perdidas.map((p) => [`${p.liquidacion ? '⚠️ POSIBLE LIQUIDACIÓN · ' : ''}${who(p)} · saldo ${fmt(p.antes)} → ${fmt(p.ahora)}${p.depositado ? ` (+${fmt(p.depositado)} dep.)` : ''}`, `${signed(p.resultado)} USDT${p.incierto ? ' (o retirada)' : ''}`]));
@@ -483,6 +484,29 @@ function moneyHtml(r, { h2, kpis, table }) {
   return out;
 }
 
+const monthName = (mes) => new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`));
+const lost = (n) => (n ? `≈ −${fmt(Math.round(n))} USDT` : '0 USDT');
+
+// Liquidaciones estimadas: las de ayer, el acumulado del mes y día a día.
+function monthHtml(r, { kpis, table }) {
+  const mk = r.mes;
+  const res = r.resultados;
+  const first = r.money?.total?.antes == null;
+  const liq = first || !res ? null : liquidations(r);
+  const name = mk ? monthName(mk.mes) : '';
+  let out = `<tr><td style="padding:18px 28px 6px;font-size:13px;font-weight:600;color:#f3c98b">⚠️ Liquidaciones estimadas</td></tr>`;
+  out += kpis([
+    ['Liquidaciones ayer', liq ? fmt(liq.length) : '—', liq ? lost(Math.abs(sumOf(liq))) : 'desde mañana'],
+    [`Liquidaciones en ${name || 'el mes'}`, mk ? fmt(mk.total.liquidaciones) : '—', mk ? `${lost(mk.total.liquidado)} · ${fmt(mk.dias.length)} día${mk.dias.length === 1 ? '' : 's'} medido${mk.dias.length === 1 ? '' : 's'}` : 'sin datos'],
+  ]);
+  if (mk) out += `<tr><td style="padding:8px 28px 0;font-size:13px;color:#e4e4ec">Pérdidas en ${name} (con y sin liquidación): <b>${fmt(mk.total.perdidas)}</b> · ${lost(mk.total.perdido)}</td></tr>`;
+  if (mk?.dias.length) {
+    out += table(['Día', 'Liquidaciones', 'Perdido'], [...mk.dias].reverse().map((d) => [d.day.slice(8, 10) + '/' + d.day.slice(5, 7), fmt(d.liquidaciones), d.liquidado ? `−${fmt(Math.round(d.liquidado))} USDT` : '—']).concat([[`Total ${name}`, fmt(mk.total.liquidaciones), mk.total.liquidado ? `−${fmt(Math.round(mk.total.liquidado))} USDT` : '—']]));
+    if (mk.dias[0].day.slice(8) !== '01') out += `<tr><td style="padding:6px 28px 0;font-size:12px;color:#686874">Se mide desde el ${Number(mk.dias[0].day.slice(8))} de ${name}: antes no se guardaba.</td></tr>`;
+  }
+  return out;
+}
+
 function volumeHtml(v, table) {
   if (!v?.top.length) return '';
   return `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Más volumen ayer</td></tr>${table(['Socio', 'Vol. Trading'], v.top.map((a) => [who(a), fmt(a.vol)]))}`;
@@ -499,6 +523,7 @@ function moneyText(r) {
   const res = r.resultados;
   const name = (x) => x.alias || x.email;
   return [
+    r.mes ? `Liquidaciones estimadas: ayer ${r.money.total.antes == null || !res ? '—' : liquidations(r).length} · en ${monthName(r.mes.mes)} ${r.mes.total.liquidaciones} (−${Math.round(r.mes.total.liquidado)} USDT, ${r.mes.dias.length} días medidos)` : null,
     res?.perdidas.length ? `Perdieron dinero operando (estimado): ${res.perdidas.map((p) => `${p.liquidacion ? 'POSIBLE LIQUIDACIÓN ' : ''}${name(p)}: ${p.resultado} USDT`).join(', ')}` : null,
     res?.ganancias.length ? `Ganaron (estimado): ${res.ganancias.map((p) => `${name(p)}: +${p.resultado} USDT`).join(', ')}` : null,
     res?.retiradas.length ? `Bajó el saldo sin operar (posible retirada): ${res.retiradas.map((p) => `${name(p)}: ${p.antes} → ${p.ahora}`).join(', ')}` : null,
@@ -581,6 +606,15 @@ export async function sendReport({ env, accounts, stats, mailer, check = null, n
     }
   }
   const report = buildReport({ accounts: all, stats: week[0], week, now, cashback, uidChecks, money, market, volume });
+  // Liquidaciones del mes: guarda el día (si hubo con qué comparar) y suma el mes.
+  if (store) {
+    try {
+      const resumen = report.resultados && money?.total?.antes != null ? daySummary(report.resultados) : null;
+      report.mes = await monthLiquidations({ store, day, resumen });
+    } catch (err) {
+      log('aviso', 'informe_mes_fallo', { error: err.message });
+    }
+  }
   // El Excel va siempre que haya alguna solicitud (pendientes y todas).
   const attachments = report.cashback.total ? [{ filename: `cashback-solicitudes-${madridDay(now)}.xlsx`, content: cashbackWorkbook(cashback).toString('base64') }] : [];
   await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }), attachments });
