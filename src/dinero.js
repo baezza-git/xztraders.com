@@ -7,8 +7,12 @@
      /money/detail/list (IN_DEPOSIT) y BingX depositDetailList.
    - Saldo de ahora (LBANK user/info: spot + futuros; BingX balanceVolume) y
      el del informe anterior (v1/informe/saldos en el almacén del volumen).
-     LBANK y BingX NO dan las retiradas por la API: una bajada grande de saldo
-     puede ser una retirada o pérdidas al operar, y así se dice en el informe.
+   - Resultado estimado de cada socio (el dueño quiere ver quién pierde dinero
+     operando y las liquidaciones de SUS socios): LBANK y BingX NO dan por la
+     API ni las ganancias y pérdidas, ni las liquidaciones, ni las retiradas.
+     Se estima: saldo de ahora − saldo anterior − lo depositado entre medias.
+     Si operó: pérdida o ganancia estimada (perder la mitad o más de golpe:
+     «posible liquidación»). Si no operó y el saldo bajó: posible retirada.
    Solo socios confirmados que ya son referidos (sin fase «uid») y sin la
    cuenta master. LBANK deja 5 consultas cada 10 s: una cada paceMs, con un
    reintento a los 10 s y un tope de tiempo; lo que falle, se cuenta.
@@ -28,8 +32,9 @@ const BX_DEPOSIT_PATH = '/openApi/agent/v1/asset/depositDetailList';
 export const SALDOS_KEY = 'v1/informe/saldos';
 export const MONEY = {
   bigDeposit: 1000, // USDT: «depósito grande»
-  bigDrop: 500, // USDT y…
-  bigDropShare: 0.3, // …30 % del saldo anterior: «bajada grande de saldo»
+  minResult: 1, // USDT: menos que esto es ruido (redondeos)
+  liquidationShare: 0.5, // perder la mitad del saldo o más en un día: «posible liquidación»
+  minWithdrawal: 20, // USDT: bajada sin operar para decir «posible retirada»
   paceMs: 2_500,
   bxPaceMs: 300,
   retryMs: 10_000,
@@ -75,10 +80,10 @@ export function moneyAccounts(list) {
 }
 
 /**
- * { depositos: [{ id, email, alias, exchange, uid, amount, asset, time, grande }],
- *   saldos: [{ id, email, alias, exchange, uid, antes, ahora, cambio }] (todos los que se leyeron),
- *   bajadas: los de saldos con una bajada grande, total: { ahora, antes }, desdeSaldos,
- *   socios, leidos, fallos, sinTiempo, ok }
+ * { depositos: [{ id, email, alias, exchange, uid, amount, asset, time, grande }] (los de ayer),
+ *   saldos: [{ id, email, alias, exchange, uid, antes, ahora, cambio, depositado }] (todos los
+ *   que se leyeron; depositado: USDT/USDC desde el saldo anterior), total: { ahora, antes },
+ *   desdeSaldos, socios, leidos, fallos, sinTiempo, ok }
  */
 export async function memberMoney({ env, accounts, store, day, now = Date.now(), fetchImpl = fetch, sleep = (t) => new Promise((r) => setTimeout(r, t)), clock = Date.now, budgetMs = MONEY.budgetMs }) {
   const list = moneyAccounts(accounts);
@@ -94,6 +99,9 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
     log('aviso', 'dinero_saldos_sin_leer', { error: err.message });
   }
   const before = prev?.saldos && typeof prev.saldos === 'object' ? prev.saldos : {};
+  // Depósitos desde el saldo anterior (para el resultado) y los de ayer (para la lista).
+  const prevAt = Number(prev?.at) || 0;
+  const from = prevAt && prevAt < desde ? Math.max(prevAt, now - 7 * DAY) : desde;
   const deadline = clock() + budgetMs;
   let first = true;
   const lbank = async (path, params) => {
@@ -129,24 +137,27 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
       if (a.exchange === 'lbank') {
         const info = await lbank(USER_INFO_PATH, a.ask);
         ahora = accountBalance(info);
-        const rows = await lbank(MONEY_DETAIL_PATH, { ...a.ask, userType: 'SELF', subInOutType: 'IN_DEPOSIT', startTime: desde, endTime: Math.min(hasta, now), start: 0, pageSize: 100 });
+        const rows = await lbank(MONEY_DETAIL_PATH, { ...a.ask, userType: 'SELF', subInOutType: 'IN_DEPOSIT', startTime: from, endTime: now, start: 0, pageSize: 100 });
         deps = (Array.isArray(rows) ? rows : Array.isArray(rows?.resultList) ? rows.resultList : [])
           .filter((d) => !d?.status || String(d.status).toLowerCase() === 'completed')
           .map((d) => ({ amount: Number(d?.assetNum) || 0, asset: String(d?.assetCode || 'USDT').toUpperCase().slice(0, 12), time: Number(d?.createTime) || Number(d?.updateTime) || null }));
       } else {
         const rel = await bingx(BX_RELATION_PATH, { uid: a.key });
         ahora = Number(rel?.balanceVolume) || 0;
-        const data = await bingx(BX_DEPOSIT_PATH, { uid: a.key, bizType: 1, startTime: desde, endTime: Math.min(hasta, now), pageIndex: 1, pageSize: 100 });
+        const data = await bingx(BX_DEPOSIT_PATH, { uid: a.key, bizType: 1, startTime: from, endTime: now, pageIndex: 1, pageSize: 100 });
         deps = (data?.list || []).map((d) => ({ amount: Number(d?.currencyAmountVolume) || 0, asset: String(d?.currencyName || 'USDT').toUpperCase().slice(0, 12), time: Number(d?.bizTime) || null }));
       }
+      let depositado = 0;
       for (const d of deps) {
-        if (!(d.amount > 0) || (d.time && (d.time < desde || d.time >= hasta))) continue;
+        if (!(d.amount > 0)) continue;
+        if (prevAt && (!d.time || d.time >= prevAt) && STABLES.includes(d.asset)) depositado += d.amount;
+        if (d.time && (d.time < desde || d.time >= hasta)) continue;
         depositos.push({ ...who, amount: round2(d.amount), asset: d.asset, time: d.time, grande: STABLES.includes(d.asset) && d.amount >= MONEY.bigDeposit });
       }
       ahora = round2(ahora);
       nowSaldos[a.id] = ahora;
       const antes = Object.hasOwn(before, a.id) ? round2(before[a.id]) : null;
-      saldos.push({ ...who, antes, ahora, cambio: antes == null ? null : round2(ahora - antes) });
+      saldos.push({ ...who, antes, ahora, cambio: antes == null ? null : round2(ahora - antes), depositado: round2(depositado) });
     } catch (err) {
       fallos += 1;
       log('aviso', 'dinero_socio_fallo', { exchange: a.exchange, error: String(err?.message || err).slice(0, 200) });
@@ -160,10 +171,9 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
       log('aviso', 'dinero_saldos_sin_guardar', { error: err.message });
     }
   }
-  const bajadas = saldos.filter((s) => s.antes != null && s.antes - s.ahora >= MONEY.bigDrop && s.antes - s.ahora >= s.antes * MONEY.bigDropShare).sort((x, y) => x.cambio - y.cambio);
   const compared = saldos.filter((s) => s.antes != null);
   depositos.sort((x, y) => Number(y.grande) - Number(x.grande) || y.amount - x.amount);
-  log(fallos || sinTiempo ? 'aviso' : 'info', 'dinero_socios', { socios: list.length, leidos: saldos.length, depositos: depositos.length, grandes: depositos.filter((d) => d.grande).length, bajadas: bajadas.length, fallos, sin_tiempo: sinTiempo });
+  log(fallos || sinTiempo ? 'aviso' : 'info', 'dinero_socios', { socios: list.length, leidos: saldos.length, depositos: depositos.length, grandes: depositos.filter((d) => d.grande).length, fallos, sin_tiempo: sinTiempo });
   return {
     ok: saldos.length > 0 || list.length === 0,
     socios: list.length,
@@ -172,8 +182,33 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
     sinTiempo,
     depositos,
     saldos,
-    bajadas,
     desdeSaldos: Number(prev?.at) || null,
     total: { ahora: round2(saldos.reduce((n, s) => n + s.ahora, 0)), antes: compared.length ? round2(compared.reduce((n, s) => n + s.antes, 0)) : null, ahoraComparable: round2(compared.reduce((n, s) => n + s.ahora, 0)) },
   };
+}
+
+/**
+ * Resultado estimado de cada socio desde el informe anterior (no lo da ningún
+ * exchange): saldo de ahora − saldo anterior − depositado. `operaron`: Set de
+ * los id que operaron (volumen de futuros ayer u hoy), o null si no se sabe:
+ * entonces toda bajada va a «perdidas» con `incierto` (pérdida o retirada).
+ * { perdidas: [...{ resultado, liquidacion }], ganancias: [...], retiradas: [...] }
+ */
+export function estimateResults(money, operaron) {
+  const out = { perdidas: [], ganancias: [], retiradas: [] };
+  for (const s of money?.saldos || []) {
+    if (s.antes == null) continue;
+    const resultado = round2(s.ahora - s.antes - (s.depositado || 0));
+    const base = s.antes + (s.depositado || 0);
+    if (!operaron || operaron.has(s.id)) {
+      if (resultado <= -MONEY.minResult) out.perdidas.push({ ...s, resultado, liquidacion: base > 0 && -resultado >= base * MONEY.liquidationShare, ...(operaron ? {} : { incierto: true }) });
+      else if (resultado >= MONEY.minResult) out.ganancias.push({ ...s, resultado });
+    } else if (resultado <= -MONEY.minWithdrawal) {
+      out.retiradas.push({ ...s, resultado });
+    }
+  }
+  out.perdidas.sort((x, y) => x.resultado - y.resultado);
+  out.ganancias.sort((x, y) => y.resultado - x.resultado);
+  out.retiradas.sort((x, y) => x.resultado - y.resultado);
+  return out;
 }

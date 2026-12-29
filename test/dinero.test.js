@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MONEY, SALDOS_KEY, dayBounds, madridStart, memberMoney, moneyAccounts } from '../src/dinero.js';
+import { MONEY, SALDOS_KEY, dayBounds, estimateResults, madridStart, memberMoney, moneyAccounts } from '../src/dinero.js';
 import { bingxSign } from '../src/bingx.js';
 
 // Dinero de los socios para el informe diario (lo pidió el dueño el
@@ -76,9 +76,9 @@ describe('dinero de los socios: memberMoney', () => {
   };
   const bx = { 87654321: { balance: 1500, deposits: [{ currencyName: 'USDT', currencyAmountVolume: '1200', bizTime: desde + 1000 }] } };
   const accounts = [acc('ballena', 'LBA0BALLENA', { alias: 'Ballena' }), acc('retira', 'LBA0RETIRA'), acc('pierde', 'LBA0PIERDE'), acc('pend', 'LBA0PENDIENTE'), acc('btc', 'LBA0BTC'), acc('bx', '87654321', { exchange: 'bingx' })];
-  const prev = { at: NOW - 86_400_000, saldos: { ballena: 500, retira: 3000, pierde: 1000, pend: 10, btc: 10, bx: 300 } };
+  const prev = { at: desde - 3_600_000, saldos: { ballena: 500, retira: 3000, pierde: 1000, pend: 10, btc: 10, bx: 300 } };
 
-  it('depósitos de ayer (grandes primero), saldo de ahora y bajadas grandes', async () => {
+  it('depósitos de ayer (grandes primero), saldo de ahora y lo depositado desde el saldo anterior', async () => {
     const store = mapStore({ [SALDOS_KEY]: prev });
     const calls = [];
     const m = await memberMoney({ env: ENV, accounts, store, day: DAY, now: NOW, fetchImpl: fakeExchanges({ lb, bx, calls }), sleep: noSleep });
@@ -87,19 +87,23 @@ describe('dinero de los socios: memberMoney', () => {
     assert.equal(m.depositos[0].alias, 'Ballena');
     const s = Object.fromEntries(m.saldos.map((x) => [x.id, x]));
     assert.deepEqual([s.ballena.antes, s.ballena.ahora, s.ballena.cambio], [500, 3000, 2500], 'spot + futuros');
-    // Bajadas grandes: 500 o más y el 30 % del saldo. «pierde»: −300 (no llega a 500).
-    assert.deepEqual(m.bajadas.map((x) => [x.id, x.cambio]), [['retira', -2800]]);
+    // Depositado desde el saldo anterior (USDT/USDC, aunque sea de antes de ayer; el BTC no).
+    assert.deepEqual([s.ballena.depositado, s.bx.depositado, s.retira.depositado, s.btc.depositado], [2550, 1200, 900, 0]);
     assert.deepEqual(m.total, { ahora: 3000 + 200 + 700 + 10 + 10 + 1500, antes: 4820, ahoraComparable: 5420 });
     // Guarda los saldos de hoy para mañana.
     assert.deepEqual(store.m.get(SALDOS_KEY), { at: NOW, saldos: { ballena: 3000, retira: 200, pierde: 700, pend: 10, btc: 10, bx: 1500 } });
-    // Los días pedidos: el de ayer en Madrid.
+    // Los depósitos se piden desde el saldo anterior (o desde ayer) hasta ahora.
     const dep = calls.find((c) => c.path.endsWith('/money/detail/list'));
-    assert.deepEqual([Number(dep.p.startTime), Number(dep.p.endTime)], [desde, hasta]);
+    assert.deepEqual([Number(dep.p.startTime), Number(dep.p.endTime)], [desde - 3_600_000, NOW]);
+    // Si el saldo anterior es de después del inicio de ayer, desde ayer (la lista de depósitos de ayer, entera).
+    const late = [];
+    await memberMoney({ env: ENV, accounts: accounts.slice(0, 1), store: mapStore({ [SALDOS_KEY]: { ...prev, at: desde + 8 * 3_600_000 } }), day: DAY, now: NOW, fetchImpl: fakeExchanges({ lb, bx, calls: late }), sleep: noSleep });
+    assert.equal(Number(late.find((c) => c.path.endsWith('/money/detail/list')).p.startTime), desde);
   });
 
-  it('el primer día (sin saldos guardados): sin bajadas, «antes» vacío', async () => {
+  it('el primer día (sin saldos guardados): «antes» vacío, sin resultados', async () => {
     const m = await memberMoney({ env: ENV, accounts, store: mapStore(), day: DAY, now: NOW, fetchImpl: fakeExchanges({ lb, bx }), sleep: noSleep });
-    assert.equal(m.bajadas.length, 0);
+    assert.deepEqual(estimateResults(m, new Set(['ballena', 'retira'])), { perdidas: [], ganancias: [], retiradas: [] });
     assert.equal(m.total.antes, null);
     assert.ok(m.saldos.every((x) => x.antes === null && x.cambio === null));
   });
@@ -111,7 +115,7 @@ describe('dinero de los socios: memberMoney', () => {
     assert.deepEqual([m.leidos, m.fallos], [5, 1]);
     assert.ok(waits.includes(MONEY.retryMs), 'reintenta pasado el límite de LBANK');
     assert.equal(store.m.get(SALDOS_KEY).saldos.retira, 3000, 'se queda el de antes');
-    assert.ok(!m.bajadas.length);
+    assert.ok(!m.saldos.some((x) => x.id === 'retira'));
   });
 
   it('pausa entre consultas a LBANK (5 cada 10 s) y tope de tiempo', async () => {
@@ -128,5 +132,43 @@ describe('dinero de los socios: memberMoney', () => {
     assert.deepEqual(m.saldos.map((x) => x.id), ['bx']);
     const none = await memberMoney({ env: {}, accounts, store: null, day: DAY, now: NOW, fetchImpl: () => assert.fail('no debe llamar'), sleep: noSleep });
     assert.equal(none.leidos, 0);
+  });
+});
+
+// Lo que el dueño quiere ver: quién perdió dinero operando y las posibles
+// liquidaciones de SUS socios. Ningún exchange lo da: se estima con el saldo.
+describe('dinero de los socios: resultado estimado (estimateResults)', () => {
+  const row = (id, antes, ahora, depositado = 0) => ({ id, email: `${id}@example.com`, exchange: 'lbank', uid: 'LBA0X', antes, ahora, cambio: ahora - antes, depositado });
+  const money = {
+    saldos: [
+      row('pierde', 1000, 700), // operó: −300
+      row('liquidado', 600, 20, 400), // operó: 600 + 400 depositados → 20: −980 (98 %): posible liquidación
+      row('gana', 500, 650, 100), // operó: +50 (los 100 depositados no son ganancia)
+      row('deposita', 100, 1100, 1000), // operó: 0 (solo depositó)
+      row('retira', 3000, 200), // no operó: posible retirada
+      row('quieto', 300, 295), // no operó: −5, ruido (menos de 20)
+      row('nuevo', null, 500), // sin saldo anterior: nada
+      row('redondeo', 100, 99.5), // operó: −0,5, ruido
+    ],
+  };
+  const operaron = new Set(['pierde', 'liquidado', 'gana', 'deposita', 'nuevo', 'redondeo']);
+  it('pérdidas (la mayor primero), ganancias, posibles liquidaciones y posibles retiradas', () => {
+    const r = estimateResults(money, operaron);
+    assert.deepEqual(r.perdidas.map((p) => [p.id, p.resultado, p.liquidacion]), [['liquidado', -980, true], ['pierde', -300, false]]);
+    assert.deepEqual(r.ganancias.map((p) => [p.id, p.resultado]), [['gana', 50]]);
+    assert.deepEqual(r.retiradas.map((p) => [p.id, p.resultado]), [['retira', -2800]]);
+  });
+  it('perder justo la mitad ya es «posible liquidación»; un poco menos, no', () => {
+    const r = estimateResults({ saldos: [row('a', 1000, 500), row('b', 1000, 501)] }, new Set(['a', 'b']));
+    assert.deepEqual(r.perdidas.map((p) => [p.id, p.liquidacion]), [['a', true], ['b', false]]);
+    assert.equal(MONEY.liquidationShare, 0.5);
+  });
+  it('sin saber quién operó (null): toda bajada, pérdida «incierta»; sin retiradas', () => {
+    const r = estimateResults(money, null);
+    assert.deepEqual(r.perdidas.map((p) => [p.id, p.incierto]), [['retira', true], ['liquidado', true], ['pierde', true], ['quieto', true]]);
+    assert.deepEqual(r.retiradas, []);
+  });
+  it('sin datos: vacío', () => {
+    assert.deepEqual(estimateResults(null, new Set()), { perdidas: [], ganancias: [], retiradas: [] });
   });
 });

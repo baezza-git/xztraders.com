@@ -5,9 +5,10 @@
    enviados, salud de las tareas automáticas y errores. Se manda a REPORT_TO
    (variable de Netlify; no se guarda en el código).
    Desde el 29-12-2026 (lo pidió el dueño), también el dinero de los socios
-   (depósitos de ayer, los grandes y las bajadas grandes de saldo:
-   src/dinero.js), su volumen de ayer (src/panel.js) y el mercado de ayer
-   (precios y liquidaciones de OKX: src/mercado-dia.js).
+   (depósitos de ayer, los grandes, y quién perdió o ganó dinero operando y
+   las posibles liquidaciones, estimado con el saldo: src/dinero.js), su
+   volumen de ayer (src/panel.js) y el precio de BTC, ETH y SOL
+   (src/mercado-dia.js).
    Datos: la tabla socios (cuentas) y la tabla estadisticas (contadores).
    ========================================================================== */
 
@@ -16,8 +17,8 @@ import { madridDay } from './estadisticas.js';
 import { EXCHANGES } from './tiers.js';
 import { cashbackSummary, cashbackWorkbook } from './solicitudes.js';
 import { log } from './log.js';
-import { MONEY, dayBounds, memberMoney } from './dinero.js';
-import { MARKET, marketDay } from './mercado-dia.js';
+import { MONEY, dayBounds, estimateResults, memberMoney } from './dinero.js';
+import { marketDay } from './mercado-dia.js';
 import { memberVolumes } from './panel.js';
 
 const DAY = 86_400_000;
@@ -238,9 +239,19 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
     embudo: funnelReport(s, week),
     counts: { registros: s.registros || 0, verificaciones: s.verificaciones || 0, entradas: s['entradas:cuenta'] || 0 },
     money,
+    resultados: money ? estimateResults(money, traders(volume, day, now)) : null,
     market,
     volume: volumeOfDay(volume, members, day),
   };
+}
+
+// Quién operó desde el informe anterior: volumen de futuros ayer u hoy.
+function traders(vol, day, now) {
+  if (!vol?.ok) return null;
+  const set = new Set();
+  const today = madridDay(now);
+  for (const [id, v] of vol.byId) if ((v?.perDay?.[day] || 0) + (v?.perDay?.[today] || 0) > 0) set.add(id);
+  return set;
 }
 
 // Volumen de futuros de ayer de los socios (LBANK y BingX, del historial que
@@ -406,7 +417,8 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     r.registered.length && `${r.registered.length} registro${r.registered.length === 1 ? '' : 's'}`,
     r.newDeposits.length && `${r.newDeposits.length} depósito${r.newDeposits.length === 1 ? '' : 's'}`,
     bigDeposits(r).length && `💰 ${bigDeposits(r).length} depósito${bigDeposits(r).length === 1 ? '' : 's'} grande${bigDeposits(r).length === 1 ? '' : 's'}`,
-    r.money?.bajadas?.length && `📉 ${r.money.bajadas.length} bajada${r.money.bajadas.length === 1 ? '' : 's'} de saldo`,
+    liquidations(r).length && `⚠️ ${liquidations(r).length} posible${liquidations(r).length === 1 ? '' : 's'} liquidaci${liquidations(r).length === 1 ? 'ón' : 'ones'}`,
+    r.resultados?.perdidas?.length && `📉 ${r.resultados.perdidas.length} perdi${r.resultados.perdidas.length === 1 ? 'ó' : 'eron'} dinero`,
     r.cashback?.pendientes && `${r.cashback.pendientes} cashback por aprobar`,
   ]
     .filter(Boolean)
@@ -422,82 +434,82 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
 // ---------- Dinero de los socios y mercado de ayer (secciones del email)
 
 const usd = (n) => `${fmt(Math.round(n || 0))} USDT`;
-const musd = (n) => (n >= 1_000_000 ? `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n / 1_000_000)} M$` : `${fmt(Math.round((n || 0) / 1000))} mil $`);
 const who = (a) => `${a.alias ? `${a.alias} · ` : ''}${a.email} · ${ex(a)} ${a.uid}`;
 const bigDeposits = (r) => (r.money?.depositos || []).filter((d) => d.grande);
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(Math.round(n)))}`;
 
+const liquidations = (r) => (r.resultados?.perdidas || []).filter((p) => p.liquidacion);
+const sumOf = (list) => list.reduce((n, x) => n + x.resultado, 0);
+
 function moneyHtml(r, { h2, kpis, table }) {
   const m = r.money;
   const v = r.volume;
+  const res = r.resultados;
   let out = h2('Dinero de los socios ayer');
-  if (!m) {
-    out += `<tr><td style="padding:0 28px;font-size:14px;color:#686874">Hoy no se pudo mirar con los exchanges.</td></tr>`;
-  } else {
-    const stable = m.depositos.filter((d) => ['USDT', 'USDC'].includes(d.asset));
-    const change = m.total.antes == null ? 'desde mañana, con el de hoy' : `${signed(m.total.ahoraComparable - m.total.antes)} desde el informe anterior`;
-    out += kpis([
-      ['Depósitos ayer', fmt(m.depositos.length), `${usd(stable.reduce((n, d) => n + d.amount, 0))} en USDT/USDC`],
-      ['Depósitos grandes', fmt(bigDeposits(r).length), `de ${fmt(MONEY.bigDeposit)} USDT o más`],
-      ['Bajadas de saldo', fmt(m.bajadas.length), 'grandes: retirada o pérdidas'],
-    ]);
-    out += kpis([
-      ['Saldo de los socios', usd(m.total.ahora), change],
-      ['Vol. Trading ayer', v ? fmt(v.total) : '—', v ? `${fmt(v.operaron)} socios operaron` : 'sin datos de volumen'],
-      ['Socios mirados', fmt(m.leidos), m.fallos || m.sinTiempo ? `${fmt(m.fallos + m.sinTiempo)} sin leer` : 'todos bien'],
-    ]);
-    out += table(['Depósito', 'Cantidad'], m.depositos.map((d) => [`${d.grande ? '💰 ' : ''}${who(d)}`, `${fmt(d.amount)} ${d.asset}`]), 'Ningún depósito ayer.');
-    if (m.bajadas.length) {
-      out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#f3c98b">Bajadas grandes de saldo</td></tr>`;
-      out += table(['Socio', 'Antes → ahora'], m.bajadas.map((s) => [who(s), `${fmt(s.antes)} → ${fmt(s.ahora)} (${signed(s.cambio)})`]));
-    }
+  if (!m) return `${out}<tr><td style="padding:0 28px;font-size:14px;color:#686874">Hoy no se pudo mirar con los exchanges.</td></tr>${volumeHtml(v, table)}`;
+  const first = m.total.antes == null;
+  out += kpis([
+    ['Perdieron dinero', first ? '—' : fmt(res.perdidas.length), first ? 'desde mañana' : res.perdidas.length ? `${signed(sumOf(res.perdidas))} USDT en total` : 'nadie, que se vea'],
+    ['Posibles liquidaciones', first ? '—' : fmt(liquidations(r).length), `perder el ${Math.round(MONEY.liquidationShare * 100)} % o más`],
+    ['Ganaron dinero', first ? '—' : fmt(res.ganancias.length), res.ganancias.length ? `${signed(sumOf(res.ganancias))} USDT en total` : 'operando'],
+  ]);
+  const stable = m.depositos.filter((d) => ['USDT', 'USDC'].includes(d.asset));
+  out += kpis([
+    ['Depósitos ayer', fmt(m.depositos.length), `${usd(stable.reduce((n, d) => n + d.amount, 0))} · ${fmt(bigDeposits(r).length)} grande${bigDeposits(r).length === 1 ? '' : 's'}`],
+    ['Saldo de los socios (USDT)', fmt(Math.round(m.total.ahora)), first ? 'se compara desde mañana' : `${signed(m.total.ahoraComparable - m.total.antes)} desde el informe anterior`],
+  ]);
+  out += kpis([
+    ['Vol. Trading ayer', v ? fmt(v.total) : '—', v ? `${fmt(v.operaron)} socios operaron` : 'sin datos de volumen'],
+    ['Socios mirados', fmt(m.leidos), m.fallos || m.sinTiempo ? `${fmt(m.fallos + m.sinTiempo)} sin leer` : 'todos bien'],
+  ]);
+  if (res?.perdidas.length) {
+    out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#f3c98b">Perdieron dinero operando (estimado)</td></tr>`;
+    out += table(['Socio · saldo antes → ahora', 'Resultado'], res.perdidas.map((p) => [`${p.liquidacion ? '⚠️ POSIBLE LIQUIDACIÓN · ' : ''}${who(p)} · saldo ${fmt(p.antes)} → ${fmt(p.ahora)}${p.depositado ? ` (+${fmt(p.depositado)} dep.)` : ''}`, `${signed(p.resultado)} USDT${p.incierto ? ' (o retirada)' : ''}`]));
+    if (res.perdidas.some((p) => p.incierto)) out += `<tr><td style="padding:6px 28px 0;font-size:12.5px;color:#f3c98b">Hoy no se pudo saber quién operó: cada bajada puede ser una pérdida o una retirada.</td></tr>`;
   }
-  if (v?.top.length) {
-    out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Más volumen ayer</td></tr>`;
-    out += table(['Socio', 'Vol. Trading'], v.top.map((a) => [who(a), fmt(a.vol)]));
+  if (res?.ganancias.length) {
+    out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#8fe0b0">Ganaron dinero operando (estimado)</td></tr>`;
+    out += table(['Socio', 'Resultado'], res.ganancias.map((p) => [who(p), `${signed(p.resultado)} USDT`]));
   }
-  out += `<tr><td style="padding:8px 28px 0;font-size:12px;line-height:1.55;color:#686874">Saldo: spot + futuros (LBANK) o el que da BingX, al hacer el informe. LBANK y BingX no dicen las retiradas: una bajada grande (${fmt(MONEY.bigDrop)} USDT o más y el ${Math.round(MONEY.bigDropShare * 100)} % del saldo) puede ser una retirada o pérdidas al operar. Las liquidaciones de los socios no se ven por la API.</td></tr>`;
+  if (res?.retiradas.length) {
+    out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Bajó el saldo sin operar (posible retirada)</td></tr>`;
+    out += table(['Socio', 'Saldo antes → ahora'], res.retiradas.map((p) => [who(p), `${fmt(p.antes)} → ${fmt(p.ahora)}${p.depositado ? ` (+${fmt(p.depositado)} dep.)` : ''} · ${signed(p.resultado)}`]));
+  }
+  out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Depósitos de ayer</td></tr>`;
+  out += table(['Socio', 'Cantidad'], m.depositos.map((d) => [`${d.grande ? '💰 ' : ''}${who(d)}`, `${fmt(d.amount)} ${d.asset}`]), 'Ningún depósito ayer.');
+  if (m.fallos || m.sinTiempo) out += `<tr><td style="padding:8px 28px 0;font-size:12.5px;color:#f3c98b">${fmt(m.fallos + m.sinTiempo)} socio(s) sin leer: no salen hoy.</td></tr>`;
+  out += volumeHtml(v, table);
+  out += `<tr><td style="padding:8px 28px 0;font-size:12px;line-height:1.55;color:#686874">Estimado: LBANK y BingX no dan por la API las ganancias, las pérdidas, las liquidaciones ni las retiradas de tus socios. Se calcula con su saldo (spot + futuros en LBANK, el de BingX) de este informe y del anterior, menos lo que depositaron entre medias, en los que operaron. Si además retiraron, la pérdida sale más grande de lo que fue. «Posible liquidación»: perdió el ${Math.round(MONEY.liquidationShare * 100)} % o más de su saldo.</td></tr>`;
   return out;
 }
 
-function marketHtml(mk, { h2, kpis, table }) {
-  let out = h2('Mercado ayer (OKX)');
-  if (!mk || (!mk.precios.length && !mk.liquidaciones.length)) return `${out}<tr><td style="padding:0 28px;font-size:14px;color:#686874">OKX no respondió.</td></tr>`;
-  if (mk.precios.length) {
-    out += kpis(mk.precios.map((p) => [p.coin, fmt(Math.round(p.close)), `${p.cambio > 0 ? '+' : ''}${String(p.cambio).replace('.', ',')} % · ${fmt(Math.round(p.low))}–${fmt(Math.round(p.high))}`]));
-  }
-  if (mk.total) {
-    const least = mk.total.completo ? '' : 'al menos ';
-    out += kpis([
-      ['Liquidado', `${least}${musd(mk.total.total)}`, `${fmt(mk.total.n)} liquidaciones`],
-      ['Largos', musd(mk.total.largos), 'apostaban a que subía'],
-      ['Cortos', musd(mk.total.cortos), 'apostaban a que bajaba'],
-    ]);
-    out += table(
-      ['Moneda', 'Largos', 'Cortos', 'La mayor'],
-      mk.liquidaciones.map((l) => [l.coin, musd(l.largos), musd(l.cortos), l.mayor ? `${musd(l.mayor.usd)} ${l.mayor.lado}` : '—']),
-    );
-    if (mk.mayor) out += `<tr><td style="padding:10px 28px 0;font-size:13.5px;color:${mk.mayor.usd >= MARKET.bigLiquidation ? '#f3c98b' : '#b4b4c0'}">${mk.mayor.usd >= MARKET.bigLiquidation ? '⚡ ' : ''}La liquidación más grande: ${esc(musd(mk.mayor.usd))} en ${esc(mk.mayor.coin)} (un ${esc(mk.mayor.lado)} a ${esc(fmt(Math.round(mk.mayor.precio)))} $). ${mk.total.grandes ? `${fmt(mk.total.grandes)} de más de 1 M$.` : ''}</td></tr>`;
-  }
-  out += `<tr><td style="padding:8px 28px 0;font-size:12px;line-height:1.55;color:#686874">Solo OKX (perpetuos en USDT de BTC, ETH y SOL), el día de Madrid. No es el total del mercado.</td></tr>`;
-  return out;
+function volumeHtml(v, table) {
+  if (!v?.top.length) return '';
+  return `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Más volumen ayer</td></tr>${table(['Socio', 'Vol. Trading'], v.top.map((a) => [who(a), fmt(a.vol)]))}`;
+}
+
+function marketHtml(mk, { h2, kpis }) {
+  if (!mk?.precios?.length) return '';
+  return `${h2('Mercado ayer')}${kpis(mk.precios.map((p) => [p.coin, fmt(Math.round(p.close)), `${p.cambio > 0 ? '+' : ''}${String(p.cambio).replace('.', ',')} % · ${fmt(Math.round(p.low))}–${fmt(Math.round(p.high))}`]))}<tr><td style="padding:8px 28px 0;font-size:12px;color:#686874">Precio en OKX, día de Madrid: cierre, cambio del día, mínimo y máximo.</td></tr>`;
 }
 
 function moneyText(r) {
   const m = r.money;
   if (!m) return ['Dinero de los socios: no se pudo mirar con los exchanges.'];
+  const res = r.resultados;
+  const name = (x) => x.alias || x.email;
   return [
-    `Depósitos ayer: ${m.depositos.length}${m.depositos.length ? ` (${m.depositos.map((d) => `${d.grande ? 'GRANDE ' : ''}${d.alias || d.email}: ${d.amount} ${d.asset}`).join(', ')})` : ''} · saldo de los socios: ${Math.round(m.total.ahora)} USDT`,
-    m.bajadas.length ? `Bajadas grandes de saldo (retirada o pérdidas): ${m.bajadas.map((s) => `${s.alias || s.email}: ${s.antes} → ${s.ahora}`).join(', ')}` : null,
+    res?.perdidas.length ? `Perdieron dinero operando (estimado): ${res.perdidas.map((p) => `${p.liquidacion ? 'POSIBLE LIQUIDACIÓN ' : ''}${name(p)}: ${p.resultado} USDT`).join(', ')}` : null,
+    res?.ganancias.length ? `Ganaron (estimado): ${res.ganancias.map((p) => `${name(p)}: +${p.resultado} USDT`).join(', ')}` : null,
+    res?.retiradas.length ? `Bajó el saldo sin operar (posible retirada): ${res.retiradas.map((p) => `${name(p)}: ${p.antes} → ${p.ahora}`).join(', ')}` : null,
+    `Depósitos ayer: ${m.depositos.length}${m.depositos.length ? ` (${m.depositos.map((d) => `${d.grande ? 'GRANDE ' : ''}${name(d)}: ${d.amount} ${d.asset}`).join(', ')})` : ''} · saldo de los socios: ${Math.round(m.total.ahora)} USDT`,
     r.volume ? `Vol. Trading ayer: ${r.volume.total} (${r.volume.operaron} socios)` : null,
   ].filter(Boolean);
 }
 
 function marketText(mk) {
-  if (!mk?.total && !mk?.precios?.length) return null;
-  const p = mk.precios.map((x) => `${x.coin} ${Math.round(x.close)} (${x.cambio > 0 ? '+' : ''}${x.cambio} %)`).join(' · ');
-  const l = mk.total ? `liquidado en OKX ${mk.total.completo ? '' : 'al menos '}${musd(mk.total.total)} (largos ${musd(mk.total.largos)}, cortos ${musd(mk.total.cortos)})${mk.mayor ? `; la mayor ${musd(mk.mayor.usd)} en ${mk.mayor.coin}` : ''}` : '';
-  return `Mercado ayer: ${[p, l].filter(Boolean).join(' · ')}`;
+  if (!mk?.precios?.length) return null;
+  return `Mercado ayer: ${mk.precios.map((x) => `${x.coin} ${Math.round(x.close)} (${x.cambio > 0 ? '+' : ''}${x.cambio} %)`).join(' · ')}`;
 }
 
 // Clave de la función de fondo (la lanza solo el cron).
