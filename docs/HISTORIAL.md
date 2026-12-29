@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 29-12-2026 | Guía de la primera operación de futuros: en el paso 3 (Inicio y encima de Indicadores, con el depósito hecho y sin operar), «Guía rápida: tu primera operación en 4 pasos» destacada como la del depósito, con el aviso de riesgo y «No es una recomendación de inversión». Lo pidió el dueño (v=20261229a) |
 | 28-12-2026 | Depósito pendiente: «La forma más fácil: envía USDT o USDC desde otro exchange», destacado en el paso 2 (Inicio y páginas bloqueadas) con los pasos (dirección, misma red, comisión del envío), y en la tarjeta del siguiente paso. Lo pidió el dueño: a muchos socios les cuesta depositar (v=20261228e) |
 | 28-12-2026 | Fuera el «XZ» de los niveles (Hierro, Bronce, Plata…; lo pidió el dueño). En el panel, «Rango Hierro IV» en lugar de «Nivel XZ …» (título y tarjeta) y, en el menú, tu rango (`stats.rango` en la sesión; sin volumen, «Sin rango») (v=20261228d) |
 | 28-12-2026 | Rango de trader también en el panel de inicio y en Mi perfil (`profile.rango` y `rango` de `/api/perfil`, por el volumen acumulado de la sesión). Fotos de perfil en el ranking: `/api/ranking` da una clave por foto y la foto se pide con `GET /api/ranking/foto?f=` (con sesión, solo del top) (v=20261228c) |

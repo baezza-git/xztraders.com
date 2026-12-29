@@ -2053,7 +2053,7 @@ function nextStep() {
   }
   if (!(stats.lifetime > 0)) {
     if (stats.complete === false) return null; // historial a medias: mejor no decir nada
-    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Y opera con todos los indicadores XZ.', cta: 'Operar ahora', href: LINKS.trade, external: true };
+    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Te guiamos en 4 pasos, con poco dinero.', cta: 'Operar ahora', href: LINKS.trade, external: true };
   }
   const last = Number(stats.lastTrade);
   const days = last ? Math.floor((Date.now() - last) / 86_400_000) : 0;
@@ -2138,6 +2138,7 @@ function onbCopy(stage, pending) {
       title: `Deposita ${MIN_DEPOSIT} USDT o USDC en ${ex}`,
       why: 'No es un pago: el dinero sigue siendo tuyo y operas con él.',
       easy: {
+        tag: 'La forma más fácil',
         title: 'Envía USDT o USDC desde otro exchange',
         how: [
           `En ${ex}, pulsa «Depositar», elige USDT o USDC y copia tu dirección.`,
@@ -2149,11 +2150,23 @@ function onbCopy(stage, pending) {
       },
     };
   }
+  // Guía de la primera operación (lo pidió el dueño el 29-12-2026), en el
+  // mismo recuadro destacado que el depósito.
   return {
     title: 'Haz tu primera operación de futuros',
     why: 'Y desbloqueas todos los indicadores XZ TRADERS.',
-    how: [`Abre los futuros de ${ex}.`, 'Abre y cierra tu primera operación.', 'Tus indicadores se desbloquean solos.'],
-    risk: 'Opera solo con lo que puedas permitirte perder.',
+    easy: {
+      tag: 'Guía rápida',
+      title: 'Tu primera operación en 4 pasos',
+      how: [
+        `En ${ex}, entra en «Futuros» y elige un par, como BTC/USDT.`,
+        'Pasa una cantidad pequeña a tu cuenta de futuros con «Transferir».',
+        'Pon un apalancamiento bajo (1x o 2x) y un importe pequeño.',
+        'Abre la operación (Long si crees que sube, Short si crees que baja) y ciérrala con «Cerrar».',
+      ],
+      note: 'Vale cualquier operación, aunque sea pequeña. Tus indicadores se desbloquean solos.',
+    },
+    risk: 'Opera solo con lo que puedas permitirte perder. No es una recomendación de inversión.',
   };
 }
 
@@ -2215,12 +2228,12 @@ function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_
     c.how.forEach((t) => how.append(el('li', '', t)));
     now.append(how);
   }
-  // Depósito: «La forma más fácil», destacada.
+  // Depósito («La forma más fácil») y primera operación («Guía rápida»), destacados.
   if (c.easy) {
     const easy = el('div', 'onb__easy');
     easy.dataset.onbEasy = '';
     const head = el('p', 'onb__easy-head');
-    head.append(icon('i-sparkles'), el('span', 'onb__easy-tag', 'La forma más fácil'));
+    head.append(icon('i-sparkles'), el('span', 'onb__easy-tag', c.easy.tag));
     const how = el('ol', 'onb__how onb__easy-how');
     c.easy.how.forEach((t) => how.append(el('li', '', t)));
     easy.append(head, el('p', 'onb__easy-title', c.easy.title), how, el('p', 'onb__easy-note', c.easy.note));
@@ -2275,11 +2288,17 @@ function onboardCard({ stage, pending = null, amount = null, guideUrl = DEPOSIT_
 function setDepositNotice(profile) {
   const content = document.querySelector('[data-dash-content]');
   content?.querySelector('[data-lockbox]')?.remove();
-  if (!content || profile.deposit?.ok !== false) return;
+  // Indicadores con el depósito hecho pero sin operar: la guía de la 1.ª operación.
+  const needsTrade = PAGE === 'indicadores' && !profile.pending && profile.deposit?.ok !== false && (profile.benefits || []).some((b) => b.category === 'indicador' && b.needsTrade);
+  if (!content || (profile.deposit?.ok !== false && !needsTrade)) return;
   const sec = el('section', 'dash-sec dash-sec--tight');
   sec.dataset.lockbox = '';
   const wrap = el('div', 'container');
-  wrap.append(onboardCard({ stage: profile.pending ? 1 : 2, pending: profile.pending, amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl, what: PAGE === 'indicadores' ? 'tus indicadores' : 'todo', need: PAGE === 'indicadores' ? 3 : 2 }));
+  wrap.append(
+    needsTrade
+      ? onboardCard({ stage: 3, what: 'tus indicadores', need: 3 })
+      : onboardCard({ stage: profile.pending ? 1 : 2, pending: profile.pending, amount: profile.deposit.amount, guideUrl: profile.depositGuideUrl, what: PAGE === 'indicadores' ? 'tus indicadores' : 'todo', need: PAGE === 'indicadores' ? 3 : 2 })
+  );
   sec.append(wrap);
   content.querySelector('.dash-hero')?.after(sec);
 }
