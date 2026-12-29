@@ -11,6 +11,10 @@ import { memoryAccounts } from '../src/cuentas.js';
 import { cleanTelegram } from '../src/perfil.js';
 import { adminPanel } from '../src/panel.js';
 import { rankingAccounts } from '../src/ranking.js';
+import { buildReport, reportEmail } from '../src/informe.js';
+import { cashbackWorkbook } from '../src/solicitudes.js';
+import { estimateResults } from '../src/dinero.js';
+import { inflateRawSync } from 'node:zlib';
 
 const ENV = { LBANK_API_KEY: 'k', LBANK_API_SECRET: 's', SESSION_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://xztraders.com', SUPABASE_URL: 'https://demo.supabase.co', SUPABASE_SERVICE_KEY: 'service', RESEND_API_KEY: 're_test' };
 const NOW = Date.UTC(2026, 11, 29, 12);
@@ -137,3 +141,88 @@ describe('Telegram: oculto para los demás, visible para el dueño', () => {
     for (const v of ['@tu_usuario', ' t.me/tu_usuario ', 'https://telegram.me/Abc_12/', '', '@abcd', '@9x_xxxx', '@ñandú12', '@' + 'a'.repeat(32), '@' + 'a'.repeat(33)]) assert.equal(web(v), cleanTelegram(v), JSON.stringify(v));
   });
 });
+
+// El informe diario por email (lo pidió el dueño el 29-12-2026): el Telegram
+// junto a cada socio, la lista «Telegram de los socios» con enlace para
+// escribirles y la columna en el Excel del cashback.
+describe('Telegram en el informe diario', () => {
+  const DAY = 86_400_000;
+  const AYER = NOW - DAY;
+  const iso = (ms) => new Date(ms).toISOString();
+  const acc = (id, extra = {}) => ({ id, email: `s${id}@example.com`, exchange: 'lbank', uid: `LBA${id}`, verified: true, created_at: iso(AYER - 9 * DAY), mail_checked_at: iso(AYER), ...extra });
+  const accounts = [
+    acc('1', { alias: 'Zorro', telegram: '@zorro_fx', mail_stage: 'operar', mail_stage_prev: 'deposito', mail_changed_at: iso(AYER) }),
+    acc('2', { alias: 'Aguila', telegram: '@aguila_real', mail_stage: 'inactivo', mail_stage_at: iso(NOW - 3 * DAY) }),
+    acc('3', { mail_stage: 'activo', created_at: iso(AYER) }),
+    acc('4', { created_at: iso(AYER), telegram: '@recien_llegado' }),
+    acc('5', { master: true, telegram: '@el_dueno' }),
+    acc('6', { verified: false, telegram: '@sin_confirmar' }),
+  ];
+  const r = buildReport({ accounts, stats: { 'correos:pasadas': 1, 'vigilancia:pasadas': 1 }, now: NOW });
+  const { html, text } = reportEmail(r);
+
+  it('la lista: solo socios confirmados (sin la master), por alias o email, con enlace t.me', () => {
+    assert.deepEqual(r.telegram.map((a) => a.telegram), ['@aguila_real', '@recien_llegado', '@zorro_fx']);
+    assert.match(html, /Telegram de los socios/);
+    assert.match(html, /3 de 4 socios lo han dado\. Solo lo ves tú: no sale en la web\./);
+    assert.match(html, /<a href="https:\/\/t\.me\/zorro_fx"[^>]*>@zorro_fx<\/a>/);
+    assert.doesNotMatch(html, /el_dueno|sin_confirmar/);
+    assert.match(text, /Telegram de los socios: 3 de 4 \(Aguila: @aguila_real, s4@example\.com: @recien_llegado, Zorro: @zorro_fx\)/);
+  });
+  it('junto a cada socio: cambios de fase, registros e inactivos', () => {
+    assert.match(html, /Zorro · s1@example\.com · @zorro_fx · LBANK LBA1/, 'cambio de fase');
+    assert.match(html, /Aguila · s2@example\.com · @aguila_real · LBANK LBA2/, 'inactivo');
+    assert.match(html, /s4@example\.com · @recien_llegado · LBANK LBA4/, 'registro de ayer');
+    assert.match(html, /s3@example\.com · LBANK LBA3/, 'registro de ayer sin Telegram, como siempre');
+  });
+  it('nadie lo ha dado: lo dice', () => {
+    const empty = reportEmail(buildReport({ accounts: [acc('9')], stats: {}, now: NOW }));
+    assert.match(empty.html, /0 de 1 socios lo han dado/);
+    assert.match(empty.html, /Todavía nadie\./);
+    assert.match(empty.text, /Telegram de los socios: 0 de 1$/m);
+  });
+  it('sin HTML colado: el Telegram y el alias salen escapados', () => {
+    const bad = reportEmail(buildReport({ accounts: [acc('7', { alias: '<b>x</b>', telegram: '@ok_user"><script>' })], stats: {}, now: NOW }));
+    assert.doesNotMatch(bad.html, /<script>|<b>x<\/b>/);
+  });
+  it('en las secciones de dinero (pérdidas, ganancias, depósitos) también va el Telegram', () => {
+    const w = { id: '1', email: 's1@example.com', alias: 'Zorro', telegram: '@zorro_fx', exchange: 'lbank', uid: 'LBA1' };
+    const money = { ok: true, socios: 1, leidos: 1, fallos: 0, sinTiempo: 0, depositos: [{ ...w, amount: 2000, asset: 'USDT', grande: true }], saldos: [{ ...w, antes: 1000, ahora: 2600, cambio: 1600, depositado: 2000 }], total: { ahora: 2600, antes: 1000, ahoraComparable: 2600 } };
+    const rr = buildReport({ accounts: [accounts[0]], stats: {}, now: NOW, money });
+    const out = reportEmail(rr);
+    assert.match(out.html, /💰 Zorro · s1@example\.com · @zorro_fx · LBANK LBA1/);
+    assert.match(out.text, /GRANDE Zorro \(@zorro_fx\): 2000 USDT/);
+    assert.ok(typeof estimateResults === 'function');
+  });
+  it('dinero.js lleva el Telegram de cada socio (para esas secciones)', () => {
+    const src = readFileSync(new URL('../src/dinero.js', import.meta.url), 'utf8');
+    assert.match(src, /telegram: a\.telegram \|\| null/);
+  });
+  it('Excel del cashback: columna «Telegram» con el enlace (vacía si no lo dio)', () => {
+    const list = [
+      { id: 'a', email: 'ana@example.com', telegram: '@ana_trader', exchange: 'lbank', uid: 'LBA1', cb_estado: 'pendiente', cb_solicitado_at: '2026-12-28T10:00:00Z' },
+      { id: 'b', email: 'bea@example.com', exchange: 'lbank', uid: 'LBA2', cb_estado: 'aprobado', cb_solicitado_at: '2026-12-27T10:00:00Z' },
+    ];
+    const sheet = unzipSheet(cashbackWorkbook(list), 'xl/worksheets/sheet2.xml');
+    assert.ok(sheet.includes('>Telegram<'));
+    assert.ok(sheet.includes('https://t.me/ana_trader'));
+    const head = sheet.slice(0, sheet.indexOf('</row>'));
+    assert.ok(head.indexOf('Email') < head.indexOf('Telegram') && head.indexOf('Telegram') < head.indexOf('UID LBANK'));
+    const src = readFileSync(new URL('../src/cuentas.js', import.meta.url), 'utf8');
+    assert.match(src, /CASHBACK_COLUMNS = '[^']*telegram/);
+  });
+});
+
+function unzipSheet(buf, want) {
+  let p = 0;
+  while (buf.readUInt32LE(p) === 0x04034b50) {
+    const size = buf.readUInt32LE(p + 18);
+    const nameLen = buf.readUInt16LE(p + 26);
+    const extra = buf.readUInt16LE(p + 28);
+    const name = buf.subarray(p + 30, p + 30 + nameLen).toString();
+    const start = p + 30 + nameLen + extra;
+    if (name === want) return inflateRawSync(buf.subarray(start, start + size)).toString();
+    p = start + size;
+  }
+  return '';
+}

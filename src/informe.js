@@ -223,6 +223,8 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
     newDeposits,
     firstTrades,
     inactive,
+    // Telegram que dieron los socios (opcional; solo para el dueño). Alias primero.
+    telegram: members.filter((a) => a.telegram).sort((x, y) => (x.alias || x.email).localeCompare(y.alias || y.email, 'es')),
     emails: { total: emailsTotal, verificacion: s['emails:verificacion'] || 0, reset: s['emails:reset'] || 0, auto: pick(s, 'emails:auto:') },
     bajas: s.bajas || 0,
     visits: {
@@ -369,12 +371,13 @@ ${table(
 )}
 ${table(['Exchange', 'Socios'], Object.entries(r.byExchange).map(([k, n]) => [k, fmt(n)]), 'Sin socios todavía.')}
 ${h2('Cambios de fase ayer')}
-${table(['Socio', 'De → a'], r.changes.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, `${STAGE_NAME[a.mail_stage_prev] || a.mail_stage_prev} → ${STAGE_NAME[a.mail_stage] || a.mail_stage}`]))}
+${table(['Socio', 'De → a'], r.changes.map((a) => [who(a), `${STAGE_NAME[a.mail_stage_prev] || a.mail_stage_prev} → ${STAGE_NAME[a.mail_stage] || a.mail_stage}`]))}
 ${h2('Registros ayer')}
-${table(['Email · UID', 'Email confirmado', 'UID'], r.registered.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, a.verified ? 'Sí' : 'No', UID_STATE[a.uidState]]))}
+${table(['Email · UID', 'Email confirmado', 'UID'], r.registered.map((a) => [who(a), a.verified ? 'Sí' : 'No', UID_STATE[a.uidState]]))}
 <tr><td style="padding:8px 28px 0;font-size:12px;color:#686874">UID comprobado con el exchange al hacer el informe. «No es referido»: esa cuenta no se creó con tu enlace.</td></tr>
 ${h2('Inactivos (30+ días sin operar)')}
-${table(['Socio', 'Días sin operar'], r.inactive.map((a) => [`${a.email} · ${ex(a)} ${a.uid}`, fmt(a.days)]), 'Ningún socio inactivo.')}
+${table(['Socio', 'Días sin operar'], r.inactive.map((a) => [who(a), fmt(a.days)]), 'Ningún socio inactivo.')}
+${telegramHtml(r, h2)}
 ${h2('Emails enviados ayer')}
 ${kpis([
   ['Total', fmt(r.emails.total), `límite gratis: ${RESEND_DAILY_LIMIT}/día`],
@@ -411,6 +414,7 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     `Cashback: ${r.cashback.pendientes} pendientes (${r.cashback.ayer} nuevas ayer) · ${r.cashback.aprobados} aprobados · ${r.cashback.rechazados} rechazados`,
     `Visitas: ${r.visits.entradas} · páginas vistas: ${r.visits.paginas} (web ${r.visits.publicas}, socios ${r.visits.socios})`,
     ...moneyText(r),
+    `Telegram de los socios: ${(r.telegram || []).length} de ${r.members}${(r.telegram || []).length ? ` (${r.telegram.map((a) => `${a.alias || a.email}: ${a.telegram}`).join(', ')})` : ''}`,
     marketText(r.market),
   ].filter((l) => l != null);
   const tag = [
@@ -434,7 +438,8 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
 // ---------- Dinero de los socios y mercado de ayer (secciones del email)
 
 const usd = (n) => `${fmt(Math.round(n || 0))} USDT`;
-const who = (a) => `${a.alias ? `${a.alias} · ` : ''}${a.email} · ${ex(a)} ${a.uid}`;
+// Cada socio en el informe: alias, email, Telegram (si lo dio) y exchange + UID.
+const who = (a) => `${a.alias ? `${a.alias} · ` : ''}${a.email}${a.telegram ? ` · ${a.telegram}` : ''} · ${ex(a)} ${a.uid}`;
 const bigDeposits = (r) => (r.money?.depositos || []).filter((d) => d.grande);
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(Math.round(n)))}`;
 
@@ -517,11 +522,25 @@ function marketHtml(mk, { h2, kpis }) {
   return `${h2('Mercado ayer')}${kpis(mk.precios.map((p) => [p.coin, fmt(Math.round(p.close)), `${p.cambio > 0 ? '+' : ''}${String(p.cambio).replace('.', ',')} % · ${fmt(Math.round(p.low))}–${fmt(Math.round(p.high))}`]))}<tr><td style="padding:8px 28px 0;font-size:12px;color:#686874">Precio en OKX, día de Madrid: cierre, cambio del día, mínimo y máximo.</td></tr>`;
 }
 
+// Telegram de los socios: todos los que lo dieron, con enlace para escribirles.
+function telegramHtml(r, h2) {
+  const list = r.telegram || [];
+  let out = `${h2('Telegram de los socios')}<tr><td style="padding:0 28px 6px;font-size:13px;color:#8c8c98">${esc(`${fmt(list.length)} de ${fmt(r.members)} socios lo han dado. Solo lo ves tú: no sale en la web.`)}</td></tr>`;
+  if (!list.length) return `${out}<tr><td style="padding:0 28px;font-size:14px;color:#686874">Todavía nadie.</td></tr>`;
+  const rows = list
+    .slice(0, MAX_ROWS)
+    .map((a) => `<tr><td style="padding:7px 0;border-bottom:1px solid #1c1c24;color:#e4e4ec;word-break:break-all">${esc(`${a.alias ? `${a.alias} · ` : ''}${a.email} · ${ex(a)} ${a.uid}`)}</td><td style="padding:7px 0 7px 10px;border-bottom:1px solid #1c1c24;text-align:right;white-space:nowrap"><a href="https://t.me/${encodeURIComponent(a.telegram.slice(1))}" style="color:#7cc4ff;text-decoration:none">${esc(a.telegram)}</a></td></tr>`)
+    .join('\n');
+  const more = list.length > MAX_ROWS ? `<tr><td colspan="2" style="padding:8px 0;font-size:12px;color:#686874">… y ${list.length - MAX_ROWS} más (todos en la administración → Socios).</td></tr>` : '';
+  out += `<tr><td style="padding:0 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.45"><tr><td style="padding:6px 0;border-bottom:1px solid #2a2a34;color:#8c8c98;font-weight:600">Socio</td><td style="padding:6px 0;border-bottom:1px solid #2a2a34;color:#8c8c98;font-weight:600;text-align:right">Telegram</td></tr>\n${rows}${more}</table></td></tr>`;
+  return out;
+}
+
 function moneyText(r) {
   const m = r.money;
   if (!m) return ['Dinero de los socios: no se pudo mirar con los exchanges.'];
   const res = r.resultados;
-  const name = (x) => x.alias || x.email;
+  const name = (x) => `${x.alias || x.email}${x.telegram ? ` (${x.telegram})` : ''}`;
   return [
     r.mes ? `Liquidaciones estimadas: ayer ${r.money.total.antes == null || !res ? '—' : liquidations(r).length} · en ${monthName(r.mes.mes)} ${r.mes.total.liquidaciones} (−${Math.round(r.mes.total.liquidado)} USDT, ${r.mes.dias.length} días medidos)` : null,
     res?.perdidas.length ? `Perdieron dinero operando (estimado): ${res.perdidas.map((p) => `${p.liquidacion ? 'POSIBLE LIQUIDACIÓN ' : ''}${name(p)}: ${p.resultado} USDT`).join(', ')}` : null,

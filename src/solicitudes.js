@@ -69,8 +69,8 @@ const fecha = (t, hora = true) =>
 const dia = (t) => (t ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Asia/Shanghai', day: '2-digit', month: '2-digit', year: 'numeric' }).format(t) : '');
 const ESTADO = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' };
 
-const HEAD = ['Estado', 'Solicitado', 'Email', 'UID LBANK', 'Depósito', 'Depósito USDT', 'Volumen semana', 'Volumen mes', 'Volumen mes anterior', 'Volumen total', 'Última operación', 'Socio desde', 'Revisado', 'Cashback desde', 'Datos del'];
-const WIDTHS = [12, 17, 30, 16, 10, 14, 16, 16, 19, 16, 16, 13, 17, 15, 17];
+const HEAD = ['Estado', 'Solicitado', 'Email', 'Telegram', 'UID LBANK', 'Depósito', 'Depósito USDT', 'Volumen semana', 'Volumen mes', 'Volumen mes anterior', 'Volumen total', 'Última operación', 'Socio desde', 'Revisado', 'Cashback desde', 'Datos del'];
+const WIDTHS = [12, 17, 30, 18, 16, 10, 14, 16, 16, 19, 16, 16, 13, 17, 15, 17];
 
 function row(a) {
   const s = cashbackState(a);
@@ -79,6 +79,7 @@ function row(a) {
     ESTADO[s.estado] || s.estado,
     fecha(s.solicitado),
     a.email,
+    a.telegram ? `https://t.me/${a.telegram.slice(1)}` : '',
     a.uid,
     d.deposito ? 'Sí' : 'No',
     Number.isFinite(d.depositoUsdt) ? d.depositoUsdt : d.deposito ? 'Mín. cumplido' : '',

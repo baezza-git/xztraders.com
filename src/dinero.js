@@ -80,7 +80,7 @@ export function moneyAccounts(list) {
 }
 
 /**
- * { depositos: [{ id, email, alias, exchange, uid, amount, asset, time, grande }] (los de ayer),
+ * { depositos: [{ id, email, alias, telegram, exchange, uid, amount, asset, time, grande }] (los de ayer),
  *   saldos: [{ id, email, alias, exchange, uid, antes, ahora, cambio, depositado }] (todos los
  *   que se leyeron; depositado: USDT/USDC desde el saldo anterior), total: { ahora, antes },
  *   desdeSaldos, socios, leidos, fallos, sinTiempo, ok }
@@ -130,7 +130,7 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
       sinTiempo += 1;
       continue;
     }
-    const who = { id: a.id, email: a.email, alias: a.alias || null, exchange: a.exchange, uid: a.uid };
+    const who = { id: a.id, email: a.email, alias: a.alias || null, telegram: a.telegram || null, exchange: a.exchange, uid: a.uid };
     try {
       let ahora;
       let deps;

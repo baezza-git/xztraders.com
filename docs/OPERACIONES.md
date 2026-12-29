@@ -50,11 +50,12 @@ Llega cada mañana a `REPORT_TO`. El asunto lleva ⚠️ si hay algo que revisar
 - **Socios:** total, sin confirmar el email, registros de ayer, cuántos confirmaron y cuántos entraron.
 - **Embudo:** cuántos han depositado y han operado (y cuántos nuevos ayer), inactivos.
 - **Socios por fase y por exchange.**
-- **Cambios de fase de ayer** (email, exchange y UID; de qué fase a cuál).
+- **Cambios de fase de ayer** (alias, email, Telegram si lo dio, exchange y UID; de qué fase a cuál). Cada socio sale así en todo el informe (también en dinero, depósitos y volumen).
 - **Registros de ayer** (email, UID y si confirmó el email).
 - **Inactivos:** socios con 30 días o más sin operar, con los días.
+- **Telegram de los socios:** cuántos lo han dado y la lista (alias o email, exchange, UID y su @usuario con enlace para escribirle). Solo socios confirmados, sin la master; hasta 40 (el resto, en la administración).
 - **Emails enviados ayer:** confirmación, contraseña y cada email automático, bajas, y el límite de Resend.
-- **Solicitudes de cashback:** pendientes por aprobar, nuevas de ayer, aprobadas y rechazadas. Si hay alguna solicitud, lleva adjunto el Excel `cashback-solicitudes-AAAA-MM-DD.xlsx` con dos hojas: «Pendientes» (las más antiguas primero) y «Todas». Columnas: estado, fecha de la solicitud, email, UID de LBANK, depósito, volumen de la semana, del mes, del mes anterior y total, última operación, socio desde, revisado, cashback desde y de cuándo son los datos.
+- **Solicitudes de cashback:** pendientes por aprobar, nuevas de ayer, aprobadas y rechazadas. Si hay alguna solicitud, lleva adjunto el Excel `cashback-solicitudes-AAAA-MM-DD.xlsx` con dos hojas: «Pendientes» (las más antiguas primero) y «Todas». Columnas: estado, fecha de la solicitud, email, Telegram (enlace t.me), UID de LBANK, depósito, volumen de la semana, del mes, del mes anterior y total, última operación, socio desde, revisado, cashback desde y de cuándo son los datos.
 - **Visitas de ayer:** visitas (llegadas desde fuera), páginas vistas (web y socios), últimos 7 días y las 10 páginas más vistas.
 
 No cuenta la cuenta master. Las fases salen de la última revisión con el exchange (la de las 17:07).
