@@ -198,6 +198,22 @@ export function resendMailer(env, fetchImpl = fetch) {
   };
 }
 
+// Varios emails en una sola llamada a Resend (hasta 100; sin adjuntos).
+export function resendBatch(env, fetchImpl = fetch) {
+  const from = env.MAIL_FROM || 'XZ TRADERS <no-reply@xztraders.com>';
+  return async (mails) => {
+    const res = await fetchImpl('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(mails.map(({ to, subject, html, text, headers }) => ({ from, to: [to], subject, html, text, ...(headers ? { headers } : {}) }))),
+      signal: AbortSignal.timeout(15_000),
+    }).catch((err) => {
+      throw new AccountsError(`Resend: ${err?.name || 'error de red'}`);
+    });
+    if (!res.ok) throw new AccountsError(`Resend: HTTP ${res.status}`);
+  };
+}
+
 export const siteUrl = (env) => String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '');
 // El token va detrás de «#»: no llega a ningún servidor ni sale en el Referer.
 export const verifyLink = (env, token) => `${siteUrl(env)}/acceso/#verificar=${token}`;

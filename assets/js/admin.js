@@ -244,6 +244,28 @@
     out.replaceChildren(uidResult(json));
   });
 
+  // Correos de prueba: un ejemplo de cada correo de rescate al email del dueño.
+  const mailForm = $('[data-adm-mail]');
+  const MAIL_ERRORS = { muy_seguido: 'Acabas de pedirlos. Espera 2 minutos.', no_destino: 'Falta tu email (REPORT_TO) o la clave de los correos en Netlify.', unavailable: 'El servicio de correos no ha respondido. Prueba en un minuto.' };
+  mailForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('[data-adm-mail-msg]');
+    const button = mailForm.querySelector('button');
+    button.disabled = true;
+    msg.hidden = false;
+    msg.textContent = 'Enviando…';
+    const json = await fetch(`${BASE}/correos-prueba`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${store.get()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ todos: mailForm.elements.todos.value === '1', exchange: mailForm.elements.exchange.value }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    button.disabled = false;
+    if (expired(json)) return;
+    msg.textContent = json.ok ? `Listo: ${json.enviados} correos enviados a tu email. Pueden tardar un minuto; mira también en Spam y Promociones.` : MAIL_ERRORS[json.code] || ERRORS[json.code] || 'No se han podido enviar. Inténtalo de nuevo.';
+  });
+
   // Tablas anchas: en el móvil se deslizan de lado en vez de ensanchar la página.
   function scrollable(table) {
     const w = el('div', 'adm-uid__scroll');

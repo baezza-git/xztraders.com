@@ -210,4 +210,30 @@ describe('Administración: Socios', () => {
       await ctx.close();
     });
   }
+  // «Correos de prueba» (Herramientas): un ejemplo de cada correo de rescate a tu email.
+  it('Correos de prueba: pide los que eliges y dice el resultado; sin tu email en Netlify, lo avisa', async () => {
+    let sent = null;
+    const ok = [/\/api\/admin\/correos-prueba/, async (r) => {
+      sent = r.request().postDataJSON();
+      await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: true, enviados: 24 }) });
+    }];
+    let { page, ctx, errors } = await open(MOBILE, [ok]);
+    await page.goto(`${s.web}/socios/admin/#correos`);
+    await page.waitForSelector('#correos [data-adm-mail]');
+    assert.equal(await page.locator('.adm-side a[href="#correos"], a[href="#correos"]').first().textContent(), 'Correos de prueba');
+    await page.selectOption('#correos select[name="todos"]', '1');
+    await page.selectOption('#correos select[name="exchange"]', 'bingx');
+    await page.click('#correos button[type="submit"]');
+    await page.waitForFunction(() => /Listo: 24 correos/.test(document.querySelector('[data-adm-mail-msg]').textContent));
+    assert.deepEqual(sent, { todos: true, exchange: 'bingx' });
+    assert.equal(await overflow(page), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    // Con el servidor de verdad (la API local no tiene REPORT_TO): el aviso.
+    ({ page, ctx } = await open(DESKTOP));
+    await page.goto(`${s.web}/socios/admin/#correos`);
+    await page.click('#correos button[type="submit"]');
+    await page.waitForFunction(() => /Falta tu email/.test(document.querySelector('[data-adm-mail-msg]').textContent));
+    await ctx.close();
+  });
 });

@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229d" />
-    <script src="/assets/js/admin.js?v=20261229d" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229e" />
+    <script src="/assets/js/admin.js?v=20261229e" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -57,6 +57,7 @@
             <a href="#reparto" data-adm-tab>Comprobar el 10&nbsp;%</a>
             <p class="adm-side__group">Herramientas</p>
             <a href="#uid" data-adm-tab>Consultar UID</a>
+            <a href="#correos" data-adm-tab>Correos de prueba</a>
             <button class="adm-side__out" type="button" data-adm-logout>Salir de la administración</button>
           </nav>
           <div class="adm-panes">
@@ -172,6 +173,22 @@
             </form>
             <p class="adm-msg" data-adm-uid-msg hidden></p>
             <div data-adm-uid-out></div>
+          </div>
+        </section>
+
+        <!-- Correos de prueba: un ejemplo de cada correo de rescate a tu email (src/correos.js, sampleEmails) -->
+        <section class="dash-sec" id="correos">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Correos de prueba</h2>
+            </div>
+            <p class="dash-sub">Te manda a tu email un ejemplo de cada correo que reciben los socios que no operan: UID erróneo, sin depósito, sin primera operación y sin operar. El asunto empieza por «[Prueba]».</p>
+            <form class="adm-actions adm-uid" data-adm-mail>
+              <label class="adm-select">Cuáles <select name="todos"><option value="">Los 12 nuevos</option><option value="1">Todos (24)</option></select></label>
+              <label class="adm-select">Exchange <select name="exchange"><option value="lbank">LBANK</option><option value="bingx">BingX</option></select></label>
+              <button class="btn" type="submit">Enviármelos</button>
+            </form>
+            <p class="adm-msg" data-adm-mail-msg hidden></p>
           </div>
         </section>
 

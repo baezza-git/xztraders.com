@@ -25,7 +25,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { LBankError } from './lbank.js';
 import { checkMember, parseUid, readConfig } from './member.js';
 import { DEFAULT_SESSION_HOURS, createSession, readBearer, readSession as readRawSession } from './session.js';
-import { AccountsError, MAIL_GAP_MS, RESET_HOURS, VERIFY_HOURS, accountsEnabled, checkPassword, dummyCheck, hashPassword, newToken, normalizeEmail, passwordProblem, resendMailer, resetEmail, supabaseAccounts, tokenHash, validToken, verifyEmail } from './cuentas.js';
+import { AccountsError, MAIL_GAP_MS, RESET_HOURS, VERIFY_HOURS, accountsEnabled, checkPassword, dummyCheck, hashPassword, newToken, normalizeEmail, passwordProblem, resendBatch, resendMailer, resetEmail, supabaseAccounts, tokenHash, validToken, verifyEmail } from './cuentas.js';
 import { adminFailure, adminLocked, checkEmailLimits, checkLbankBudget, checkLoginLimits, recordFailedUid, resetLimits } from './limits.js';
 import { buildProfile, depositLocked, exchangeOf, publicRank } from './tiers.js';
 import { achievementContext, evaluateAchievements } from './logros.js';
@@ -42,7 +42,7 @@ import { RANKING, photoRef, rankingView } from './ranking.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
 import { loadCycle } from './ciclo.js';
 import { fetchTopTraders } from './ballenas.js';
-import { unsubOk } from './correos.js';
+import { sampleEmails, unsubOk } from './correos.js';
 import { isBot, madridDay, supabaseStats, track, visitPath } from './estadisticas.js';
 import { clearLogs, flushLogs, log, loggedMailer } from './log.js';
 import { lookupUid, receivedByDay, resetDevuelto } from './consulta.js';
@@ -69,6 +69,7 @@ const heatmapCache = new Map(); // 'BTC:24h' → { data, at }
 
 export function resetState() {
   resultByUid.clear();
+  lastSample = 0;
   resetLimits();
   heatmapCache.clear();
   scalpingCache.clear();
@@ -1239,6 +1240,32 @@ async function panelAdmin(request, env, ctx) {
   });
 }
 
+// POST /api/admin/correos-prueba { todos, exchange }: manda a REPORT_TO (el
+// email del dueño, solo en Netlify) un ejemplo de cada correo de rescate, en
+// una sola llamada a Resend. Uno cada 2 minutos como mucho (el plan gratis
+// de Resend da 100 emails al día).
+export const SAMPLE_GAP_MS = 2 * 60_000;
+let lastSample = 0;
+async function sampleAdmin(request, env, ctx) {
+  const denied = await adminGate(request, env, ctx);
+  if (denied) return denied;
+  if (!env.REPORT_TO || !env.RESEND_API_KEY) return json({ ok: false, code: 'no_destino' }, 503);
+  if (ctx.now - lastSample < SAMPLE_GAP_MS) return json({ ok: false, code: 'muy_seguido' }, 429, { 'Retry-After': String(Math.ceil((lastSample + SAMPLE_GAP_MS - ctx.now) / 1000)) });
+  const body = (await readBody(request)) || {};
+  const mails = sampleEmails(env, { todos: body.todos === true, exchange: body.exchange === 'bingx' ? 'bingx' : 'lbank' }).map((m) => ({ to: env.REPORT_TO, ...m }));
+  lastSample = ctx.now;
+  try {
+    await (ctx.batch || resendBatch(env, ctx.fetchImpl))(mails);
+  } catch (err) {
+    lastSample = 0;
+    log('error', 'correos_prueba_fallo', { error: err?.message, n: mails.length });
+    ctx.count?.('emails:fallo');
+    return json({ ok: false, code: 'unavailable' }, 502);
+  }
+  log('info', 'correos_prueba', { n: mails.length, exchange: body.exchange === 'bingx' ? 'bingx' : 'lbank' });
+  return json({ ok: true, enviados: mails.length }, 200, { 'Cache-Control': 'no-store' });
+}
+
 async function statsAdmin(request, env, ctx) {
   const denied = await adminGate(request, env, ctx);
   if (denied) return denied;
@@ -1288,7 +1315,7 @@ function me(request, env, { now }) {
 
 // Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
 // las mismas en config.path (lo comprueba test/funciones.test.js).
-export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/panel': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/panel': ['GET'], '/api/admin/correos-prueba': ['POST'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
 
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
@@ -1317,7 +1344,7 @@ function safePath(request) {
   }
 }
 
-async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, achievementStore = null, photoStore = null, accounts = null, mailer = null, stats = null, sleep = null } = {}) {
+async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = 'unknown', store = null, limitStore = null, achievementStore = null, photoStore = null, accounts = null, mailer = null, stats = null, sleep = null, batch = null } = {}) {
   const cors = corsHeaders(request, env);
   // Contadores de esta petición (src/estadisticas.js): se guardan al final.
   const counts = {};
@@ -1359,6 +1386,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
   else if (path === '/api/admin/estadisticas') response = await statsAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats });
   else if (path === '/api/admin/panel') response = await panelAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats, store });
+  else if (path === '/api/admin/correos-prueba') response = await sampleAdmin(request, env, { fetchImpl, now, ip, limitStore, count, batch });
     else if (path === '/api/admin/kickback') response = await kickbackAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
     else if (path === '/api/admin/revenue') response = await revenueAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
     else if (path === '/api/admin/exchange') response = await exchangeAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, sleep });

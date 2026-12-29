@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 29-12-2026 | Administración → «Correos de prueba» (lo pidió el dueño): te manda a tu email (REPORT_TO) un ejemplo de cada correo de rescate, los 12 nuevos o los 24, LBANK o BingX (v=20261229e) |
 | 29-12-2026 | Correos de rescate (lo pidió el dueño): 6 por fase en vez de 3. UID erróneo, sin depósito y sin primera operación: 3 nuevos detrás de los de antes (días 12/20/30, 15/22/35, 13/20/30); inactivo: 3 nuevos antes de la despedida (días 0, 7, 14, 21, 30, 45). Urgencia, todo lo que tienen dentro, operar más barato (cashback del 10 % de la comisión, solo LBANK) y el mercado, siempre con el aviso de riesgo. Sin cambios en la web ni en la base de datos |
 | 29-12-2026 | Panel de administración con el volumen de los socios de BingX (lo pidió el dueño): `syncBingxVolumes` (src/bingx.js) lo pone al día cada hora tras el ranking; el panel lo suma por día, semana o mes, con su rango (v=20261229d) |
 | 29-12-2026 | Administración más completa (lo pidió el dueño): menú en «Tu negocio · Dinero · Herramientas»; «Resumen» (primero) y «Socios», por día, semana o mes (‹ ›, Hoy, fecha): registrados en la web, con y sin depósito, operan, UID sin validar, volumen total y del periodo, embudo, más volumen, sin depósito y nuevos; Socios con filtros, búsqueda, orden y «Descargar Excel». Servidor `/api/admin/panel` (src/panel.js) (v=20261229c) |

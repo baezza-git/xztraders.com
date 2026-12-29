@@ -379,6 +379,27 @@ export function lifecycleEmail(env, account, mail) {
   };
 }
 
+// ---------- Correos de prueba (administración)
+
+// Lo pidió el dueño el 29-12-2026: ver cada modelo en su bandeja. Los 12
+// nuevos (por defecto) o los 24, con el texto de LBANK o de BingX. El asunto
+// lleva «[Prueba]», la fase y el número. La baja apunta a una cuenta que no
+// existe («prueba»): no da de baja a nadie.
+const STAGE_NAMES = { uid: 'UID erróneo', deposito: 'Sin depósito', operar: 'Sin 1.ª operación', inactivo: 'No opera' };
+const NEW_STEPS = { uid: [3, 4, 5], deposito: [3, 4, 5], operar: [3, 4, 5], inactivo: [2, 3, 4] };
+export function sampleEmails(env, { todos = false, exchange = 'lbank' } = {}) {
+  const account = { id: 'prueba', exchange: exchange === 'bingx' ? 'bingx' : 'lbank' };
+  const out = [];
+  for (const [stage, seq] of Object.entries(SEQUENCES)) {
+    for (let step = 0; step < seq.length; step++) {
+      if (!todos && !NEW_STEPS[stage].includes(step)) continue;
+      const mail = lifecycleEmail(env, account, { stage, step, days: 45 });
+      out.push({ ...mail, subject: `[Prueba] ${STAGE_NAMES[stage]} ${step + 1}/${seq.length} · día ${seq[step]} · ${mail.subject}` });
+    }
+  }
+  return out;
+}
+
 // ---------- Tarea diaria
 
 // check(account): la comprobación con el exchange (src/handler.js, mailCheck).
