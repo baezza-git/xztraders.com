@@ -881,7 +881,12 @@
 
   async function loadPanel(force = false) {
     clearTimeout(pn.timer);
-    if (!pnVisible() || pn.busy) return;
+    if (!pnVisible()) return;
+    // Pedido a mitad de otra carga (p. ej., cambiar a «Semana» al entrar): al acabar, otra vez.
+    if (pn.busy) {
+      if (force) pn.again = true;
+      return;
+    }
     if (pn.data) renderPanel();
     if (!force && pn.data && Date.now() - pn.data.at < 30_000) return;
     pn.busy = true;
@@ -893,6 +898,10 @@
     pn.busy = false;
     document.querySelectorAll('[data-adm-pn-bar]').forEach((b) => b.classList.remove('is-loading'));
     if (expired(json)) return;
+    if (pn.again) {
+      pn.again = false;
+      return loadPanel(true);
+    }
     document.querySelectorAll('[data-adm-pn-msg]').forEach((m) => {
       m.hidden = Boolean(json.ok);
       m.textContent = json.ok ? '' : `${ERRORS[json.code] || 'No se ha podido cargar.'} Se reintenta solo.`;

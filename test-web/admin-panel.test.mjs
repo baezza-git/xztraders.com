@@ -103,6 +103,25 @@ describe('Administración: Resumen', () => {
     await ctx.close();
   });
 
+  it('cambiar de periodo mientras aún carga: no se pierde el clic', async () => {
+    const slow = [/\/api\/admin\/panel/, async (r) => {
+      await new Promise((ok) => setTimeout(ok, 900));
+      return r.fallback();
+    }];
+    const { page, ctx, errors } = await open(DESKTOP, [slow]);
+    await page.waitForSelector('#resumen .adm-st__card');
+    // «Semana» y, sin esperar a que llegue, una fecha: gana lo último.
+    await page.click('#resumen [data-adm-pn-view="semana"]');
+    const ayer = new Date(Date.now() - DAY).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+    await page.fill('#resumen [data-adm-pn-date]', ayer);
+    await page.waitForFunction(() => document.querySelector('#resumen [data-adm-pn-name]').textContent !== 'Hoy', null, { timeout: 8000 });
+    await page.waitForTimeout(2500);
+    assert.equal(await page.getAttribute('#resumen [data-adm-pn-view="semana"]', 'aria-pressed'), 'true');
+    assert.equal(await page.inputValue('#resumen [data-adm-pn-date]'), ayer);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it('el servidor falla: aviso, sin romperse', async () => {
     const { page, ctx, errors } = await open(DESKTOP, [[/\/api\/admin\/panel/, (r) => r.fulfill({ status: 502, json: { ok: false, code: 'unavailable' } })]]);
     await page.waitForSelector('#resumen [data-adm-pn-msg]:not([hidden])');
