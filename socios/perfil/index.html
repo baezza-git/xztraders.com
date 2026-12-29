@@ -14,7 +14,7 @@
     <title>Mi perfil · Socios XZ TRADERS</title>
     <meta
       name="description"
-      content="Tu perfil de socio de XZ TRADERS: alias, foto y contraseña."
+      content="Tu perfil de socio de XZ TRADERS: alias, foto, Telegram y contraseña."
     />
     <link rel="canonical" href="https://xztraders.com/socios/perfil/" />
     <meta name="theme-color" content="#000000" />
@@ -29,9 +29,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229g" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229h" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261229g" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261229h" defer blocking="render"></script>
       </head>
 
   <body data-page="perfil">
@@ -134,7 +134,7 @@
           <div class="dash-hero__text offers-hero">
             <p class="eyebrow">Tu cuenta</p>
             <h1 class="title title--xl">Mi <span class="shine">perfil.</span></h1>
-            <p class="lead">Tu alias, tu foto y tu contraseña.</p>
+            <p class="lead">Tu alias, tu foto, tu Telegram y tu contraseña.</p>
           </div>
         </div>
       </section>
@@ -166,6 +166,16 @@
             <p class="prof__hint">El nombre con el que te saludamos en tu panel y el que sale en el <a href="/socios/ranking/">Ranking</a>. De 2 a 20 letras o números.</p>
             <div class="prof__row">
               <input class="login__input login__input--password prof__input" name="alias" type="text" maxlength="20" autocomplete="nickname" placeholder="Tu alias" aria-label="Alias" />
+              <button class="btn" type="submit">Guardar</button>
+            </div>
+            <p class="prof__msg" role="status"></p>
+          </form>
+
+          <form class="prof__card prof__form" data-prof-telegram novalidate>
+            <h2 class="prof__title">Telegram <span class="prof__opt">(opcional)</span></h2>
+            <p class="prof__hint">Tu usuario de Telegram, por si queremos escribirte. Está oculto: no sale en el Ranking ni lo ven otros socios.</p>
+            <div class="prof__row">
+              <input class="login__input login__input--password prof__input" name="telegram" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@usuario" aria-label="Usuario de Telegram" />
               <button class="btn" type="submit">Guardar</button>
             </div>
             <p class="prof__msg" role="status"></p>

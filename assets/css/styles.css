@@ -16818,6 +16818,12 @@ body[data-page="panel"] .page-head + section {
   font-weight: 650;
 }
 
+.prof__opt {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .prof__hint {
   margin-top: -8px;
   color: var(--text-3);
@@ -18423,6 +18429,9 @@ body[data-page="panel"] .page-head + section {
   text-align: center;
   transform: translateY(16px) scale(0.96);
   transition: transform 0.35s var(--ease);
+  /* Si aun así no cabe (pantallas muy bajas), se desplaza por dentro. */
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .alias-pop.is-open .alias-pop__card {
@@ -18506,6 +18515,40 @@ body[data-page="panel"] .page-head + section {
   width: 100%;
 }
 
+/* Telegram (opcional) en el popup: con su etiqueta y la nota «solo lo vemos nosotros» */
+.alias-pop__tg {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.alias-pop__tg-label {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.alias-pop__tg-label small {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.alias-pop__tg-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.alias-pop__tg-note svg {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+}
+
 .alias-pop__msg {
   min-height: 1.2em;
   margin: 0;
@@ -18543,6 +18586,28 @@ body[data-page="panel"] .page-head + section {
 .alias-pop__card.is-done .alias-pop__hint,
 .alias-pop__card.is-done .alias-pop__later {
   display: none;
+}
+
+/* Pantallas bajas (móviles pequeños): sin el trofeo y más junto, para que
+   quepa entero con la casilla del Telegram. */
+@media (max-height: 680px) {
+  .alias-pop {
+    padding: 12px;
+  }
+
+  .alias-pop__card {
+    gap: 8px;
+    padding: 22px 18px 12px;
+  }
+
+  .alias-pop__icon {
+    display: none;
+  }
+
+  .alias-pop__title {
+    margin-top: 0;
+    font-size: 20px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -19107,6 +19172,16 @@ body[data-page="panel"] .page-head + section {
 .adm-so__who small {
   color: var(--text-3);
   font-size: 12px;
+}
+
+.adm-so__tg {
+  color: #7cc4ff;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.adm-so__tg:hover {
+  text-decoration: underline;
 }
 
 .adm-so__num {

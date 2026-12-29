@@ -1126,7 +1126,7 @@
     const q = pn.q.trim().toLowerCase();
     return d.socios
       .filter(f)
-      .filter((s) => !q || [s.email, s.alias, s.uid].some((v) => String(v || '').toLowerCase().includes(q)))
+      .filter((s) => !q || [s.email, s.alias, s.uid, s.telegram].some((v) => String(v || '').toLowerCase().includes(q)))
       .sort(SO_SORT[pn.orden] || SO_SORT.volumen);
   }
 
@@ -1172,6 +1172,14 @@
       const name = el('div', 'adm-so__who');
       name.append(el('strong', '', s.alias || s.email));
       if (s.alias) name.append(el('small', '', s.email));
+      // Telegram (opcional): enlace para escribirle (solo lo ve el dueño).
+      if (s.telegram) {
+        const tg = el('a', 'adm-so__tg', s.telegram);
+        tg.href = `https://t.me/${s.telegram.slice(1)}`;
+        tg.target = '_blank';
+        tg.rel = 'noopener';
+        name.append(tg);
+      }
       cell('Socio', name, 'adm-so__first');
       const id = el('div', 'adm-so__who');
       id.append(el('span', '', s.uid), el('small', '', s.exchange));
@@ -1194,7 +1202,7 @@
   function downloadCsv() {
     const d = pn.data;
     if (!d) return;
-    const cols = [['Alias', (s) => s.alias || ''], ['Email', (s) => s.email], ['UID', (s) => s.uid], ['Exchange', (s) => s.exchange], ['Alta', (s) => (s.alta || '').slice(0, 10)], ['Email confirmado', (s) => (s.confirmado ? 'Sí' : 'No')], ['Estado', (s) => PN_PHASE[s.fase] || 'Sin revisar'], ['Depósito', (s) => (s.deposito == null ? '' : s.deposito ? 'Sí' : 'No')], [`Vol. Trading (${d.periodo.desde} a ${d.periodo.hasta})`, (s) => (s.volumen == null ? '' : String(Math.round(s.volumen)))], ['Vol. Trading total', (s) => (s.vida == null ? '' : String(Math.round(s.vida)))], ['Rango', (s) => s.rango || ''], ['Última entrada', (s) => (s.entrada || '').slice(0, 10)], ['Cashback', (s) => (s.cashback ? CB_STATE[s.cashback] || s.cashback : '')]];
+    const cols = [['Alias', (s) => s.alias || ''], ['Email', (s) => s.email], ['Telegram', (s) => (s.telegram ? `https://t.me/${s.telegram.slice(1)}` : '')], ['UID', (s) => s.uid], ['Exchange', (s) => s.exchange], ['Alta', (s) => (s.alta || '').slice(0, 10)], ['Email confirmado', (s) => (s.confirmado ? 'Sí' : 'No')], ['Estado', (s) => PN_PHASE[s.fase] || 'Sin revisar'], ['Depósito', (s) => (s.deposito == null ? '' : s.deposito ? 'Sí' : 'No')], [`Vol. Trading (${d.periodo.desde} a ${d.periodo.hasta})`, (s) => (s.volumen == null ? '' : String(Math.round(s.volumen)))], ['Vol. Trading total', (s) => (s.vida == null ? '' : String(Math.round(s.vida)))], ['Rango', (s) => s.rango || ''], ['Última entrada', (s) => (s.entrada || '').slice(0, 10)], ['Cashback', (s) => (s.cashback ? CB_STATE[s.cashback] || s.cashback : '')]];
     // Sin fórmulas (=, +, -, @ al principio) y con comillas: seguro al abrirlo.
     const safe = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
     const lines = [cols.map(([h]) => safe(h)).join(';'), ...soRows().map((s) => cols.map(([, f]) => safe(f(s))).join(';'))];

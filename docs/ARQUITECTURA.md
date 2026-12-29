@@ -93,7 +93,7 @@ Las tareas en segundo plano solo se ejecutan con una clave HMAC derivada de `SES
 | `/api/registro`, `/api/verificar`, `/api/reenviar`, `/api/olvido`, `/api/restablecer`, `/api/cambiar-uid` | POST | Cuentas (`src/cuentas.js`) |
 | `/api/me` | GET | Panel del socio (`buildProfile`, `src/tiers.js`) |
 | `/api/cashback` | GET, POST | Estado y solicitud del cashback (`src/solicitudes.js`). BingX → `lbank_only` |
-| `/api/perfil` | GET, POST | Alias, foto y contraseña (`src/perfil.js`) |
+| `/api/perfil` | GET, POST | Alias, Telegram (opcional y oculto), foto y contraseña (`src/perfil.js`) |
 | `/api/logros`, `/api/academia` | GET | Logros (sin uso en el menú) y vídeos |
 | `/api/mercado/{mapa,scalping,intradia,noticias,ciclo,ballenas}` | GET | Datos de mercado (con caché) |
 | `/api/mercado/calendario` | GET | Lista rápida del calendario (respaldo de Investing): EE. UU., importancia alta, de Forex Factory, traducida, 30 min de caché |

@@ -87,6 +87,9 @@ alter table public.socios add column if not exists alias text check (alias is nu
 -- El alias no se repite entre socios (sin distinguir mayúsculas): sale en el Ranking.
 create unique index if not exists socios_alias_unico on public.socios (lower(alias)) where alias is not null;
 alter table public.socios add column if not exists foto_at timestamptz;
+-- Usuario de Telegram (opcional, «@nombre»): solo lo ven el socio y el dueño
+-- (administración), para poder escribirle. Nunca sale en el Ranking.
+alter table public.socios add column if not exists telegram text check (telegram is null or telegram ~ '^@[A-Za-z][A-Za-z0-9_]{4,31}$');
 
 -- Registros (src/log.js): errores, avisos, emails enviados o fallidos, errores
 -- de JavaScript de la web y la vigilancia de cada hora. Sin emails ni datos

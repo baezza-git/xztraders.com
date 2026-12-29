@@ -95,7 +95,7 @@ describe('perfil del socio', () => {
 
   it('ver el perfil, cambiar el alias y la foto', async () => {
     const r = await api('GET');
-    assert.deepEqual(r.perfil, { alias: null, email: 'socio@example.com', exchange: 'lbank', uid: 'LBA000SOCIO', desde: account.created_at, foto: null });
+    assert.deepEqual(r.perfil, { alias: null, telegram: null, email: 'socio@example.com', exchange: 'lbank', uid: 'LBA000SOCIO', desde: account.created_at, foto: null });
     assert.equal((await api('POST', { accion: 'alias', alias: 'Paco' })).perfil.alias, 'Paco');
     assert.equal((await accounts.byId(account.id)).alias, 'Paco');
     assert.equal((await api('POST', { accion: 'alias', alias: '<b>' })).code, 'bad_alias');

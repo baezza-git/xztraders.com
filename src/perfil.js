@@ -4,6 +4,10 @@
    (acc); la cuenta demo no puede cambiar nada.
    - Alias: en Supabase (socios.alias). En su menú y saludo, y en el Ranking
      semanal (src/ranking.js), que lo ven los demás socios.
+   - Telegram (opcional): el usuario de Telegram (@nombre), en Supabase
+     (socios.telegram). Solo lo ven el propio socio (Mi perfil) y el dueño
+     (administración), para poder escribirle por Telegram. Nunca sale en el
+     Ranking ni a otros socios. Lo pidió el dueño el 29-12-2026.
    - Foto: el navegador la recorta y la comprime (256 × 256); aquí solo se
      acepta JPEG, PNG o WebP de verdad (por sus primeros bytes) y de 200 KB
      como mucho. Se guarda en Netlify Blobs (store socios-fotos, v1/<cuenta>).
@@ -35,6 +39,21 @@ export function cleanAlias(value) {
   return alias;
 }
 
+/**
+ * Usuario de Telegram limpio: «@nombre». Vale con o sin @ y con el enlace
+ * t.me/nombre. Reglas de Telegram: de 5 a 32 caracteres, letras (sin acentos),
+ * números y guion bajo; empieza por letra. '' o null → null (sin Telegram).
+ * Devuelve undefined si no vale.
+ */
+export function cleanTelegram(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') return undefined;
+  const name = value.trim().replace(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/\/+$/, '');
+  if (!name) return null;
+  if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(name)) return undefined;
+  return `@${name}`;
+}
+
 const MAGIC = {
   'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
@@ -60,6 +79,7 @@ export const photoUrl = (photo) => (photo?.type && photo?.data ? `data:${photo.t
 export function profileOf(account, photo) {
   return {
     alias: account.alias || null,
+    telegram: account.telegram || null,
     email: account.email,
     exchange: account.exchange === 'bingx' ? 'bingx' : 'lbank',
     uid: account.uid,

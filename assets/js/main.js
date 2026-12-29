@@ -1461,6 +1461,16 @@ function showAliasPopup() {
   const input = el('input', 'login__input alias-pop__input');
   Object.assign(input, { type: 'text', name: 'alias', maxLength: 20, autocomplete: 'nickname', placeholder: 'Tu alias' });
   input.setAttribute('aria-label', 'Alias');
+  // Telegram (opcional): solo lo vemos nosotros, para poder escribirle.
+  const tgBox = el('label', 'alias-pop__tg');
+  const tgLabel = el('span', 'alias-pop__tg-label', 'Tu Telegram ');
+  tgLabel.append(el('small', '', '(opcional)'));
+  const tgInput = el('input', 'login__input alias-pop__input');
+  Object.assign(tgInput, { type: 'text', name: 'telegram', maxLength: 40, autocomplete: 'off', autocapitalize: 'none', spellcheck: false, placeholder: '@usuario' });
+  tgInput.setAttribute('aria-label', 'Usuario de Telegram (opcional)');
+  const tgNote = el('p', 'alias-pop__tg-note');
+  tgNote.append(icon('i-lock'), document.createTextNode('Oculto: no sale en el Ranking ni lo ven otros socios.'));
+  tgBox.append(tgLabel, tgInput, tgNote);
   const save = el('button', 'btn alias-pop__save', 'Guardar alias');
   save.type = 'submit';
   const msg = el('p', 'alias-pop__msg');
@@ -1468,7 +1478,7 @@ function showAliasPopup() {
   const later = el('button', 'alias-pop__later', 'Ahora no');
   later.type = 'button';
   const hint = el('p', 'alias-pop__hint', 'De 2 a 20 letras o números. No puede ser el de otro socio. Lo cambias cuando quieras en Mi perfil.');
-  form.append(input, save);
+  form.append(input, tgBox, save);
   card.append(close, badge, title, text, form, msg, hint, later);
   pop.append(card);
   document.body.append(pop);
@@ -1504,13 +1514,16 @@ function showAliasPopup() {
     e.preventDefault();
     const alias = input.value.replace(/\s+/g, ' ').trim();
     if (alias.length < 2 || alias.length > 20 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(alias)) return say(PROFILE_ERRORS.bad_alias), input.focus();
+    const telegram = cleanTelegramWeb(tgInput.value);
+    if (telegram === undefined) return say(PROFILE_ERRORS.bad_telegram), tgInput.focus();
     save.disabled = true;
-    const res = await profileApi({ accion: 'alias', alias });
+    // El Telegram solo se manda si lo ha escrito (si no, no se toca).
+    const res = await profileApi({ accion: 'alias', alias, ...(telegram ? { telegram } : {}) });
     save.disabled = false;
     if (!res.ok) {
       if (res.code === 'no_session') return logout(true);
       say(PROFILE_ERRORS[res.code] || PROFILE_ERRORS.unavailable);
-      return input.focus();
+      return (res.code === 'bad_telegram' ? tgInput : input).focus();
     }
     saveProfile(res.perfil);
     card.classList.add('is-done');
@@ -1519,7 +1532,16 @@ function showAliasPopup() {
   });
 }
 
+// Como cleanTelegram de src/perfil.js: «@nombre», con o sin @ o el enlace
+// t.me/nombre; '' → null; undefined si no vale.
+function cleanTelegramWeb(value) {
+  const name = String(value || '').trim().replace(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/\/+$/, '');
+  if (!name) return null;
+  return /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(name) ? `@${name}` : undefined;
+}
+
 const PROFILE_ERRORS = {
+  bad_telegram: 'Ese usuario de Telegram no vale: de 5 a 32 letras, números o guion bajo (ej.: @tu_usuario).',
   bad_alias: 'Usa de 2 a 20 letras o números (vale espacio, punto, guion y guion bajo).',
   alias_taken: 'Ese alias ya lo tiene otro socio. Prueba con otro.',
   photo_type: 'Sube una foto JPG, PNG o WebP.',
@@ -1582,6 +1604,7 @@ function initProfile() {
   const data = sessionData();
   const demo = Boolean(data?.demo);
   const aliasForm = root.querySelector('[data-prof-alias]');
+  const tgForm = root.querySelector('[data-prof-telegram]');
   const passForm = root.querySelector('[data-prof-pass]');
   const fileInput = root.querySelector('[data-prof-file]');
   const removeBtn = root.querySelector('[data-prof-photo-remove]');
@@ -1609,6 +1632,7 @@ function initProfile() {
     const user = root.querySelector('[data-prof-user]');
     if (user) user.value = perfil.email || '';
     if (document.activeElement !== aliasForm.elements.alias) aliasForm.elements.alias.value = perfil.alias || '';
+    if (tgForm && document.activeElement !== tgForm.elements.telegram) tgForm.elements.telegram.value = perfil.telegram || '';
   };
   const apply = (next) => {
     perfil = { ...perfil, ...next };
@@ -1678,6 +1702,20 @@ function initProfile() {
     if (res.ok) {
       apply({ alias: res.perfil.alias });
       say(msg, res.perfil.alias ? 'Alias guardado.' : 'Alias quitado.', true);
+    } else say(msg, errorText(res.code));
+  });
+
+  tgForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const msg = tgForm.querySelector('.prof__msg');
+    const telegram = cleanTelegramWeb(tgForm.elements.telegram.value);
+    if (telegram === undefined) return say(msg, errorText('bad_telegram'));
+    busy(tgForm, true);
+    const res = await profileApi({ accion: 'telegram', telegram });
+    busy(tgForm, false);
+    if (res.ok) {
+      apply({ telegram: res.perfil.telegram });
+      say(msg, res.perfil.telegram ? 'Telegram guardado.' : 'Telegram quitado.', true);
     } else say(msg, errorText(res.code));
   });
 

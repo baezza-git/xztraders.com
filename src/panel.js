@@ -181,6 +181,7 @@ export async function adminPanel({ accounts, stats, store, now = Date.now(), vis
     return {
       id: a.id,
       alias: a.alias || null,
+      telegram: a.telegram || null,
       email: a.email,
       uid: a.uid,
       exchange: EXCHANGES[a.exchange] || a.exchange || 'LBANK',
@@ -220,6 +221,7 @@ export async function adminPanel({ accounts, stats, store, now = Date.now(), vis
     lbank: members.filter((s) => s.exchange === 'LBANK').length,
     bingx: members.filter((s) => s.exchange === 'BingX').length,
     conAlias: count((s) => s.alias),
+    conTelegram: count((s) => s.telegram),
     conFoto: count((s) => s.foto),
     bajasEmails: count((s) => s.bajaEmails),
     cashbackPendiente: count((s) => s.cashback === 'pendiente'),

@@ -61,6 +61,7 @@ Qué ofrece XZ TRADERS, cómo se habla de ello y lo que el dueño ha decidido. S
 - No uses capturas de saldo del dueño.
 - Registros y contadores sin datos personales: ni emails ni IP.
 - En el chat, no muestres emails ni UIDs de socios.
+- **Telegram del socio** (opcional, lo pidió el dueño el 29-12-2026): se pide en el popup del alias y en Mi perfil y se guarda en `socios.telegram` para poder escribirle. **Oculto**: solo lo ven el socio y el dueño (administración → Socios, y el Excel). Nunca en el Ranking ni a otros socios, ni en el chat ni en los registros.
 
 ## 7. Administración (`/socios/admin/`)
 

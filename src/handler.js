@@ -51,7 +51,7 @@ import { liveStats } from './informe.js';
 import { exchangeStats, resetAfiliados } from './afiliados.js';
 import { kickbackCheck, resetKickback } from './kickback.js';
 import { revenue, resetRevenue } from './revenue.js';
-import { PROFILE_BODY_MAX, cleanAlias, parsePhoto, passwordChangedEmail, photoKey, photoUrl, profileOf } from './perfil.js';
+import { PROFILE_BODY_MAX, cleanAlias, cleanTelegram, parsePhoto, passwordChangedEmail, photoKey, photoUrl, profileOf } from './perfil.js';
 import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
@@ -638,6 +638,12 @@ function resetPassword(request, env, ctx) {
 
 // ───────────────────────── Perfil (src/perfil.js)
 
+// Telegram guardado o quitado: se cuenta y queda en el registro (sin el usuario).
+function telegramSaved(c, telegram) {
+  c.count?.(telegram ? 'perfil:telegram' : 'perfil:telegram_quitado');
+  log('info', 'perfil_telegram', { accion: telegram ? 'guardado' : 'quitado' });
+}
+
 // La cuenta de la sesión (verificada) o la respuesta de error.
 async function profileAccount(request, env, c) {
   const session = memberSession(request, env, c.now);
@@ -657,7 +663,9 @@ async function readPhoto(store, id) {
 }
 
 // GET /api/perfil → { perfil }. POST /api/perfil:
-//   { accion: 'alias', alias }            alias nuevo ('' o null lo quita)
+//   { accion: 'alias', alias, telegram? } alias nuevo ('' o null lo quita); con
+//                                         «telegram», también el Telegram (popup)
+//   { accion: 'telegram', telegram }      usuario de Telegram ('' o null lo quita)
 //   { accion: 'foto', foto }              data URL (null la quita)
 //   { accion: 'clave', actual, nueva }    contraseña nueva (aviso por email)
 function profile(request, env, ctx) {
@@ -678,12 +686,29 @@ function profile(request, env, ctx) {
     if (body.accion === 'alias') {
       const alias = cleanAlias(body.alias);
       if (alias === undefined) return json({ ok: false, code: 'bad_alias' }, 400);
+      const withTelegram = Object.hasOwn(body, 'telegram');
+      const telegram = withTelegram ? cleanTelegram(body.telegram) : null;
+      if (telegram === undefined) return json({ ok: false, code: 'bad_telegram' }, 400);
+      const patch = withTelegram ? { alias, telegram } : { alias };
       // Único (sin distinguir mayúsculas): índice socios_alias_unico en Supabase;
       // si otro socio ya lo tiene, update devuelve null (conflicto 409).
-      const saved = await c.accounts.update(account.id, { alias });
+      const saved = await c.accounts.update(account.id, patch);
       if (!saved && alias) return json({ ok: false, code: 'alias_taken' }, 409);
       c.count?.('perfil:alias');
-      return json({ ok: true, rango, perfil: profileOf(saved || { ...account, alias }, await readPhoto(c.photoStore, account.id)) }, 200);
+      if (withTelegram && telegram !== (account.telegram || null)) telegramSaved(c, telegram);
+      return json({ ok: true, rango, perfil: profileOf(saved || { ...account, ...patch }, await readPhoto(c.photoStore, account.id)) }, 200);
+    }
+
+    if (body.accion === 'telegram') {
+      const telegram = cleanTelegram(body.telegram);
+      if (telegram === undefined) return json({ ok: false, code: 'bad_telegram' }, 400);
+      const saved = await c.accounts.update(account.id, { telegram });
+      if (!saved) {
+        log('error', 'perfil_telegram_fallo', { cuenta: account.id });
+        return json({ ok: false, code: 'unavailable' }, 503);
+      }
+      telegramSaved(c, telegram);
+      return json({ ok: true, rango, perfil: profileOf(saved, await readPhoto(c.photoStore, account.id)) }, 200);
     }
 
     if (body.accion === 'foto') {

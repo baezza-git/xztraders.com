@@ -84,6 +84,69 @@ describe('Popup del alias', () => {
     await ctx.close();
   });
 
+  it('Telegram (opcional): casilla con su nota de oculto; se guarda con el alias', async () => {
+    const acc = await memberAccount(s.api, { alias: null });
+    const { page, ctx, errors } = await openPanel(acc);
+    assert.ok(await shows(page));
+    assert.match(await page.textContent('.alias-pop__tg-label'), /Tu Telegram\s*\(opcional\)/);
+    assert.match(await page.textContent('.alias-pop__tg-note'), /Oculto: no sale en el Ranking ni lo ven otros socios/);
+    assert.equal(await page.getAttribute('.alias-pop__tg input', 'placeholder'), '@usuario');
+    await page.fill('.alias-pop__input[name="alias"]', 'Lobo');
+    await page.fill('.alias-pop__tg input', 't.me/lobo_trader');
+    await page.click('.alias-pop__save');
+    await page.waitForSelector('.alias-pop__msg.is-ok');
+    const saved = await s.api.accounts.byId(acc.id);
+    assert.deepEqual([saved.alias, saved.telegram], ['Lobo', '@lobo_trader']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('Telegram vacío: solo el alias; Telegram mal: se avisa sin llamar al servidor', async () => {
+    const acc = await memberAccount(s.api, { alias: null });
+    const { page, ctx } = await openPanel(acc);
+    assert.ok(await shows(page));
+    let posts = 0;
+    page.on('request', (r) => r.url().includes('/api/perfil') && r.method() === 'POST' && posts++);
+    await page.fill('.alias-pop__input[name="alias"]', 'Halcon');
+    for (const bad of ['@abc', 'con espacio', '@ñandú12', '@9numero']) {
+      await page.fill('.alias-pop__tg input', bad);
+      await page.click('.alias-pop__save');
+      assert.match(await page.textContent('.alias-pop__msg'), /usuario de Telegram no vale/, bad);
+      assert.equal(await page.evaluate(() => document.activeElement?.name), 'telegram');
+    }
+    assert.equal(posts, 0);
+    await page.fill('.alias-pop__tg input', '');
+    await page.click('.alias-pop__save');
+    await page.waitForSelector('.alias-pop__msg.is-ok');
+    const saved = await s.api.accounts.byId(acc.id);
+    assert.deepEqual([saved.alias, saved.telegram ?? null], ['Halcon', null]);
+    await ctx.close();
+  });
+
+  it('Mi perfil: ver, guardar, cambiar y quitar el Telegram', async () => {
+    const acc = await memberAccount(s.api, { alias: 'Aguila' });
+    await s.api.accounts.update(acc.id, { telegram: '@aguila_real' });
+    const { page, ctx, errors } = await openPanel(acc, { path: '/socios/perfil/' });
+    const input = '[data-prof-telegram] input[name="telegram"]';
+    const msg = '[data-prof-telegram] .prof__msg';
+    await page.waitForFunction((sel) => document.querySelector(sel)?.value === '@aguila_real', input);
+    assert.match(await page.textContent('[data-prof-telegram]'), /Está oculto: no sale en el Ranking ni lo ven otros socios/);
+    await page.fill(input, 'https://t.me/Aguila_2026');
+    await page.click('[data-prof-telegram] button[type="submit"]');
+    await page.waitForFunction((sel) => document.querySelector(sel).textContent === 'Telegram guardado.', msg);
+    assert.equal(await page.inputValue(input), '@Aguila_2026');
+    assert.equal((await s.api.accounts.byId(acc.id)).telegram, '@Aguila_2026');
+    await page.fill(input, 'mal');
+    await page.click('[data-prof-telegram] button[type="submit"]');
+    assert.match(await page.textContent(msg), /no vale/);
+    await page.fill(input, '');
+    await page.click('[data-prof-telegram] button[type="submit"]');
+    await page.waitForFunction((sel) => document.querySelector(sel).textContent === 'Telegram quitado.', msg);
+    assert.equal((await s.api.accounts.byId(acc.id)).telegram, null);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it('en Mi perfil, el mismo aviso si el alias ya lo tiene otro', async () => {
     const taken = await memberAccount(s.api, { alias: null });
     await s.api.accounts.update(taken.id, { alias: 'Tiburon' });

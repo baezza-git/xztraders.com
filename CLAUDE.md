@@ -22,6 +22,7 @@ Guía para Claude. Se carga en cada sesión. Primero las reglas del dueño, lueg
 - Mantén las frases «No es un pago» y «no es una recomendación de inversión».
 - **Quitado para siempre, no lo vuelvas a poner:** torneo, racha, premio por operar, Miedo y codicia, win rate.
 - **Ranking:** volvió el 27-12-2026 porque lo pidió el dueño, pero distinto: semanal, de volumen de futuros en LBANK, solo socios de la web, con alias o UID con asteriscos (nunca el UID entero) y animaciones. Premios: solo la etiqueta «Premios en USDT próximamente» que pidió el dueño; no inventes premios ni cifras (`/socios/ranking/`). Las cifras del ranking dicen «**Vol. Trading**», no «USDT» (lo pidió el dueño el 28-12-2026). Debajo de cada alias, su **rango de trader** (Hierro V … Leyenda, `RANKS` en `src/tiers.js`) por el volumen acumulado de siempre; los cortes los aprobó el dueño. Los niveles van **sin «XZ» delante** (Hierro, Plata…) y la web enseña el rango con división (Plata III) en el panel, Mi perfil y el menú.
+- **Telegram del socio:** opcional, en el popup del alias y en Mi perfil; se guarda en la base de datos. Oculto: solo lo ven el socio y el dueño (administración). Nunca en el Ranking ni a otros socios.
 - **BingX:** «futuros fáciles y transparentes». Nunca lo presentes con copy trading.
 - **LBANK sin «Recomendado».** El socio elige el exchange; en el registro no hay ninguno elegido de entrada.
 - El marketing largo de los exchanges (imágenes, razones) va **solo en el área privada** (`/socios/exchanges/`), no en la portada.

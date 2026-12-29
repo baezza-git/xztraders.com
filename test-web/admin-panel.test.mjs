@@ -20,7 +20,7 @@ before(async () => {
   const iso = (ms) => new Date(ms).toISOString();
   const add = (row) => s.api.accounts.insert({ pass_hash: 'x', exchange: 'lbank', verified: true, ...row });
   const ballena = await add({ email: 'ballena@ejemplo.com', uid: 'LBA0BALLENA', alias: 'Ballena', mail_stage: 'activo', created_at: iso(now - 50 * DAY), last_login: iso(now - 3_600_000) });
-  const toro = await add({ email: 'toro@ejemplo.com', uid: 'LBA0TORO', alias: 'Toro', mail_stage: 'activo', created_at: iso(now - 20 * DAY), cb_estado: 'pendiente' });
+  const toro = await add({ email: 'toro@ejemplo.com', uid: 'LBA0TORO', alias: 'Toro', telegram: '@toro_trader', mail_stage: 'activo', created_at: iso(now - 20 * DAY), cb_estado: 'pendiente' });
   await add({ email: 'sindeposito@ejemplo.com', uid: 'LBA0SINDEP', mail_stage: 'deposito', created_at: iso(now - 300_000) });
   await add({ email: 'deposito@ejemplo.com', uid: 'LBA0DEPO', alias: 'Nuevo', mail_stage: 'operar', created_at: iso(now - 4 * DAY) });
   await add({ email: 'uidmal@ejemplo.com', uid: 'LBA0UIDMAL', mail_stage: 'uid', created_at: iso(now - 9 * DAY) });
@@ -154,6 +154,14 @@ describe('Administración: Socios', () => {
     assert.equal(row['Vol. total'], '40.000');
     assert.equal(row.Rango, 'Hierro III');
     assert.equal(row.Cashback, 'Pendiente');
+    // Telegram (opcional, solo lo ve el dueño): enlace para escribirle; también se busca por él.
+    assert.equal(await page.textContent('#socios tbody .adm-so__tg'), '@toro_trader');
+    assert.equal(await page.getAttribute('#socios tbody .adm-so__tg', 'href'), 'https://t.me/toro_trader');
+    assert.equal(await page.getAttribute('#socios tbody .adm-so__tg', 'rel'), 'noopener');
+    await page.fill('[data-adm-so-q]', '@toro_');
+    assert.deepEqual(await names(), ['Toro']);
+    await page.fill('[data-adm-so-q]', 'ballena');
+    assert.equal(await page.locator('#socios tbody .adm-so__tg').count(), 0, 'sin Telegram, nada');
     await page.fill('[data-adm-so-q]', '87654321');
     assert.equal(await page.textContent('#socios tbody td[data-label="UID"]'), '87654321BingX');
     assert.equal(await page.textContent('#socios tbody td[data-label="Vol. total"]'), '30.000', 'BingX también');
@@ -184,9 +192,10 @@ describe('Administración: Socios', () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-adm-so-csv]')]);
     assert.match(download.suggestedFilename(), /^socios-dia-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = readFileSync(await download.path(), 'utf8');
-    assert.ok(text.startsWith('\ufeff"Alias";"Email";"UID";"Exchange";"Alta";"Email confirmado";"Estado";"Depósito";"Vol. Trading ('));
+    assert.ok(text.startsWith('\ufeff"Alias";"Email";"Telegram";"UID";"Exchange";"Alta";"Email confirmado";"Estado";"Depósito";"Vol. Trading ('));
     assert.equal(text.trim().split('\r\n').length, 8, 'cabecera + 7 socios');
-    assert.match(text, /"Ballena";"ballena@ejemplo.com";"LBA0BALLENA";"LBANK";"\d{4}-\d{2}-\d{2}";"Sí";"Opera";"Sí";"90000";"1250000";"Plata V"/);
+    assert.match(text, /"Ballena";"ballena@ejemplo.com";"";"LBA0BALLENA";"LBANK";"\d{4}-\d{2}-\d{2}";"Sí";"Opera";"Sí";"90000";"1250000";"Plata V"/);
+    assert.match(text, /"Toro";"toro@ejemplo.com";"https:\/\/t\.me\/toro_trader";"LBA0TORO";/);
     assert.ok(text.includes(`"'=formula@ejemplo.com"`), 'lo que empieza por = no es una fórmula');
     assert.ok(!text.includes(master.email), 'sin la cuenta master');
     await ctx.close();
