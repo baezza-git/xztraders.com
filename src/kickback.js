@@ -20,6 +20,7 @@
    Solo lee. Se guarda 1 minuto por hora de cambio pedida.
    ========================================================================== */
 
+import { log } from './log.js';
 import { lbankGet } from './lbank.js';
 import { readConfig } from './member.js';
 import { cachedOwner, cachedTeam } from './afiliados.js';
@@ -62,15 +63,16 @@ export async function kickbackCheck({ env, fetchImpl = fetch, now = Date.now(), 
   const getCom = getter(COM_PACE_MS);
   const out = { configurado: true, cambio, errores: [] };
   const fail = (name) => (err) => {
+    log('aviso', 'kickback_fallo', { parte: name, error: errText(err) });
     out.errores.push(`${name}: ${errText(err)}`);
     return null;
   };
 
-  const owner = await cachedOwner(getCom, cfg, now).catch(fail('dueño de la clave'));
+  const owner = await cachedOwner(getCom, cfg, now).catch(fail('dueño de la clave') /* sin log: fail() lo registra (kickback_fallo) */);
   if (!owner) return out;
   const ownerId = String(owner.openId || owner.numOpenId).toUpperCase();
   const registered = new Map();
-  const team = await cachedTeam(getFill, now).catch(fail('equipo'));
+  const team = await cachedTeam(getFill, now).catch(fail('equipo') /* sin log: fail() lo registra (kickback_fallo) */);
   for (const m of team?.members || []) registered.set(idOf(m), num(m?.createTime) || null);
 
   // Días de LBANK: el del cambio, los 3 anteriores y hoy (sin cerrar).
@@ -100,14 +102,14 @@ export async function kickbackCheck({ env, fetchImpl = fetch, now = Date.now(), 
   };
 
   const commissions = (async () => {
-    const before = await received(out.dia.desdeAntes, changeDay - 1).catch(fail('comisión antes del cambio'));
+    const before = await received(out.dia.desdeAntes, changeDay - 1).catch(fail('comisión antes del cambio') /* sin log: fail() lo registra (kickback_fallo) */);
     for (const r of before || []) {
       const x = row(idOf(r));
       x.recibeAntes = money((x.recibeAntes || 0) + num(r.commission));
       x.feeAntes = money((x.feeAntes || 0) + num(r.fee));
     }
     if (out.hayDespues) {
-      const after = await received(Math.max(changeDay, today - 30 * DAY_MS), today).catch(fail('comisión después del cambio'));
+      const after = await received(Math.max(changeDay, today - 30 * DAY_MS), today).catch(fail('comisión después del cambio') /* sin log: fail() lo registra (kickback_fallo) */);
       for (const r of after || []) {
         const x = row(idOf(r));
         x.recibeDespues = money((x.recibeDespues || 0) + num(r.commission));
@@ -128,6 +130,7 @@ export async function kickbackCheck({ env, fetchImpl = fetch, now = Date.now(), 
         if (items.length < 100) break;
       }
     } catch (err) {
+      // sin log: fail() lo registra (kickback_fallo)
       fail('pendiente')(err);
     }
   })();
@@ -146,6 +149,7 @@ export async function kickbackCheck({ env, fetchImpl = fetch, now = Date.now(), 
         if (!page?.hasNext || !list.length) break;
       }
     } catch (err) {
+      // sin log: fail() lo registra (kickback_fallo)
       fail('operaciones')(err);
     }
   })();

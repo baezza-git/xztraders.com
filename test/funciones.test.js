@@ -13,7 +13,8 @@ import correosCron, { config as correosCronConfig } from '../netlify/functions/c
 import correosJob, { config as correosJobConfig } from '../netlify/functions/correos-job.mjs';
 import vigilanciaCron, { config as vigilanciaConfig } from '../netlify/functions/vigilancia-cron.mjs';
 import frescuraCron from '../netlify/functions/frescura-cron.mjs';
-import { FRESCURA_HASTA } from '../src/frescura.js';
+import frescuraJob from '../netlify/functions/frescura-job.mjs';
+import { FRESCURA_HASTA, frescuraKey } from '../src/frescura.js';
 
 const SESSION_SECRET = 's'.repeat(40);
 const realFetch = globalThis.fetch;
@@ -207,5 +208,27 @@ describe('frescura-cron.mjs (medición temporal)', () => {
     mock.method(Date, 'now', () => FRESCURA_HASTA + 1);
     await frescuraCron(null, { site: { url: 'https://api.test' } });
     assert.equal(calls.length, 0);
+  });
+});
+
+describe('frescura-job.mjs (medición temporal)', () => {
+  const env = { SESSION_SECRET };
+  const req = (key, method = 'POST') => new Request('https://api.test/api/frescura-job', { method, headers: key ? { 'x-frescura-key': key } : {} });
+  it('sin la clave, con otra clave o sin POST no hace nada', async () => {
+    process.env = { ...realEnv, ...env };
+    fakeFetch([]);
+    await frescuraJob(req(null));
+    await frescuraJob(req('mala'));
+    await frescuraJob(req(frescuraKey(env), 'GET'));
+    assert.equal(calls.length, 0);
+    assert.deepEqual(events(), []);
+  });
+  it('con la clave, después de FRESCURA_HASTA no mide ni guarda nada', async () => {
+    process.env = { ...realEnv, ...env };
+    fakeFetch([]);
+    mock.method(Date, 'now', () => FRESCURA_HASTA + 1);
+    await frescuraJob(req(frescuraKey(env)));
+    assert.equal(calls.length, 0);
+    assert.ok(!events().includes('frescura_fallo'));
   });
 });

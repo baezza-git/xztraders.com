@@ -167,6 +167,7 @@ export async function syncBingxVolumes({ env, accounts, store, fetchImpl = fetch
     try {
       await bingxVolumeHistory({ uid, since: now - HISTORY_DAYS * DAY_MS, now, store, options, sleep });
     } catch (err) {
+      // sin log: se cuentan y se registran juntos al final (bingx_volumen_incompleto)
       fallos += 1;
       ultimoError = err.message;
     }

@@ -99,7 +99,7 @@ async function cachedResult(uid, now, store) {
   if (!entry && store) {
     try {
       entry = await store.get(`res/${uid}`);
-    } catch {
+    } catch { // sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo)
       entry = null;
     }
   }
@@ -114,7 +114,7 @@ async function storeResult(uid, result, now, store) {
   if (store) {
     try {
       await store.set(`res/${uid}`, entry);
-    } catch {}
+    } catch { /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */ }
   }
 }
 
@@ -161,7 +161,7 @@ function originAllowed(request, env) {
   if (allowedOrigins(env).includes(origin)) return true;
   try {
     return new URL(origin).host === new URL(request.url).host;
-  } catch {
+  } catch { // sin log: origen no válido: se rechaza (no es un fallo)
     return false;
   }
 }
@@ -219,7 +219,7 @@ async function readBody(request) {
   try {
     const text = await request.text();
     if (text.length <= 2048) return JSON.parse(text);
-  } catch {}
+  } catch { /* sin log: cuerpo no válido: la ruta responde 400 (no es un fallo) */ }
   return null;
 }
 
@@ -404,7 +404,7 @@ async function webError(request, { count, now }) {
   if (!pagina || !mensaje) return new Response(null, { status: 204 });
   const fuente = clip(String(body?.s || '').split(/[?#]/)[0].replace(/^https?:\/\/[^/]+/, ''), 120);
   count('errores:web');
-  log('aviso', 'web_error', { pagina, mensaje, fuente: fuente || null, linea: Number.isInteger(body?.l) ? body.l : null, tipo: body?.t === 'promesa' ? 'promesa' : 'error' });
+  log('aviso', 'web_error', { pagina, mensaje, fuente: fuente || null, linea: Number.isInteger(body?.l) ? body.l : null, tipo: ['promesa', 'capturado'].includes(body?.t) ? body.t : 'error' });
   return new Response(null, { status: 204 });
 }
 
@@ -426,7 +426,8 @@ async function health(request, env, { now, stats, fetchImpl }) {
     try {
       hoy = await db.day(madridDay(now));
       servicios.base_datos = 'ok';
-    } catch {
+    } catch (err) {
+      log('aviso', 'salud_base_datos_fallo', { error: err.message });
       servicios.base_datos = 'fallo';
     }
   }
@@ -648,7 +649,7 @@ async function profileAccount(request, env, c) {
 async function readPhoto(store, id) {
   try {
     return (await store?.get(photoKey(id))) || null;
-  } catch {
+  } catch { // sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo)
     return null;
   }
 }
@@ -669,7 +670,7 @@ function profile(request, env, ctx) {
     try {
       const text = await request.text();
       if (text.length <= PROFILE_BODY_MAX) body = JSON.parse(text);
-    } catch {}
+    } catch { /* sin log: cuerpo no válido: responde 400 (no es un fallo) */ }
     if (!body || typeof body !== 'object') return json({ ok: false, code: 'bad_request' }, 400);
 
     if (body.accion === 'alias') {
@@ -840,7 +841,7 @@ async function rankingPhoto(request, env, { now, store, photoStore }) {
   if (!rankingCache || now - rankingCache.at > RANKING.cacheMs) {
     try {
       rankingCache = { at: now, saved: store ? await store.get(RANKING.key) : null };
-    } catch {
+    } catch { // sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo)
       if (!rankingCache) return json({ ok: false, code: 'unavailable' }, 503);
     }
   }
@@ -1339,7 +1340,7 @@ export async function handleApi(request, env, options = {}) {
 function safePath(request) {
   try {
     return new URL(request.url).pathname.replace(/\/+$/, '').slice(0, 60);
-  } catch {
+  } catch { // sin log: URL rara: el registro sale sin ruta
     return null;
   }
 }

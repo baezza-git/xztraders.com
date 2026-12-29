@@ -13,6 +13,6 @@
     if (data && data.exp > Date.now()) window.location.replace('/socios/');
     else localStorage.removeItem('xz_socio');
   } catch (e) {
-    // Sin localStorage o token raro: se queda en la portada.
+    // sin log: sin almacenamiento o token raro: se queda en la portada.
   }
 })();

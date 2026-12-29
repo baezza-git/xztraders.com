@@ -76,6 +76,7 @@ export async function flushLogs(env, fetchImpl = fetch) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return rows.length;
   } catch (err) {
+    // sin log: es el propio registro; avisa por la consola de Netlify
     console.warn(JSON.stringify({ ts: new Date().toISOString(), nivel: 'aviso', evento: 'registros_sin_guardar', filas: rows.length, error: limpiar(err.message) }));
     return 0;
   }

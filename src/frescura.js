@@ -90,7 +90,7 @@ export async function runFrescura({ env, now = Date.now(), accounts = null, fetc
     try {
       const own = (await accounts?.all()) || [];
       for (const a of own) if (a.exchange === 'lbank' && a.verified && !a.master && a.uid) uids.push(String(a.uid).toUpperCase());
-    } catch (err) {
+    } catch (err) { // sin log: medición temporal; el error se guarda en la tabla frescura
       meta.errores.push(`cuentas: ${errText(err)}`);
     }
     uids = [...new Set(uids)].slice(0, SAMPLE_MAX);
@@ -143,7 +143,7 @@ export async function runFrescura({ env, now = Date.now(), accounts = null, fetc
           d.dep7Ultimo = deps.map(timeOf).filter(Boolean).sort((a, b) => b - a)[0] || null;
           if (deps[0]) d.depCampos = Object.keys(deps[0]).filter((k) => !PRIVATE.test(k)).sort();
         }
-      } catch (err) {
+      } catch (err) { // sin log: medición temporal; el error se guarda en la tabla frescura
         d.error = errText(err);
       }
       push('lbank', anon(env, uid), d);
@@ -174,7 +174,7 @@ export async function runFrescura({ env, now = Date.now(), accounts = null, fetc
         .map((x) => [Number(x?.tradetime) * 1000 || 0, Number(x?.inserttime) * 1000 || 0, round(num(x?.turnover))])
         .sort((x, y) => y[0] - x[0])
         .slice(0, 30);
-    } catch (err) {
+    } catch (err) { // sin log: medición temporal; el error se guarda en la tabla frescura
       eq.error = errText(err);
     }
     push('lbank', 'equipo', eq);
@@ -205,7 +205,7 @@ export async function runFrescura({ env, now = Date.now(), accounts = null, fetc
       const total = {};
       for (const list of byUid.values()) for (const [day, v] of Object.entries(dayMap(list, 'commissionTime', 'swapTradingVolume'))) total[day] = round((total[day] || 0) + v);
       push('bingx', 'todos', { vol: total, invitadosConDatos: byUid.size });
-    } catch (err) {
+    } catch (err) { // sin log: medición temporal; el error se guarda en la tabla frescura
       meta.errores.push(`bingx lista: ${errText(err)}`);
     }
     // La versión 2 de la misma consulta (la que sale en la documentación actual), para comparar.
@@ -220,7 +220,7 @@ export async function runFrescura({ env, now = Date.now(), accounts = null, fetc
         if (list.length < 100) break;
       }
       push('bingx', 'todos-v2', { vol: total, filas: n });
-    } catch (err) {
+    } catch (err) { // sin log: medición temporal; el error se guarda en la tabla frescura
       meta.errores.push(`bingx v2: ${errText(err)}`);
     }
     // Los que más operan: su fila con saldo y señales.
@@ -242,7 +242,7 @@ export async function runFrescura({ env, now = Date.now(), accounts = null, fetc
           d.dep7Ultimo = list.map(timeOf).filter(Boolean).sort((a, b) => b - a)[0] || null;
           if (list[0]) d.depCampos = Object.keys(list[0]).filter((k) => !PRIVATE.test(k)).sort();
         }
-      } catch (err) {
+      } catch (err) { // sin log: medición temporal; el error se guarda en la tabla frescura
         d.error = errText(err);
       }
       push('bingx', anon(env, `bx:${uid}`), d);

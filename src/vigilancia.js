@@ -31,6 +31,7 @@ async function fetchCheck(fetchImpl, url, { timeout = 10_000, json = false } = {
     const body = json ? await res.json().catch(() => null) : await res.text().catch(() => '');
     return { status: res.status, body, ms: Date.now() - start };
   } catch (err) {
+    // sin log: se devuelve el error y la vigilancia lo avisa (salud_alerta)
     return { status: 0, error: err?.name || 'error de red', ms: Date.now() - start };
   }
 }
@@ -60,7 +61,7 @@ export async function checkAll({ env, fetchImpl = fetch, now = Date.now(), stats
     let hoy = null;
     try {
       hoy = await stats.day(madridDay(now));
-    } catch {
+    } catch { // sin log: queda en «problemas» y la vigilancia lo avisa
       problemas.base_datos ||= 'No se pueden leer las estadísticas de hoy (Supabase).';
     }
     if (hoy) {
@@ -117,7 +118,7 @@ export async function runWatch({ env, fetchImpl = fetch, now = Date.now(), stats
   let prev = {};
   try {
     prev = (store && (await store.get('estado'))) || {};
-  } catch {}
+  } catch { /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */ }
   const diff = diffAlerts(problemas, prev, now);
   const caidos = Object.keys(problemas);
   log(caidos.length ? 'error' : 'info', caidos.length ? 'salud_alerta' : 'salud_ok', { problemas: caidos, nuevos: diff.nuevos, arreglados: diff.arreglados, ...detalles }, now);
@@ -136,10 +137,12 @@ export async function runWatch({ env, fetchImpl = fetch, now = Date.now(), stats
   const toSave = avisado || !(diff.nuevos.length || diff.siguen.length || diff.arreglados.length) ? diff.state : prev;
   try {
     if (store) await store.set('estado', toSave);
-  } catch {}
+  } catch { /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */ }
   try {
     if (stats) await stats.add({ 'vigilancia:pasadas': 1, ...(caidos.length ? { 'vigilancia:caidas': 1 } : {}) }, now);
-  } catch {}
+  } catch (err) {
+    log('aviso', 'estadisticas_fallo', { donde: 'vigilancia', error: err.message });
+  }
   return { problemas, detalles, ...diff, avisado };
 }
 

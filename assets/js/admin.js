@@ -11,7 +11,20 @@
   const KEY = 'xz_admin_sesion';
   try {
     sessionStorage.removeItem('xz_admin_key'); // la clave de antes ya no vale
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
+  // Fallos que captura la administración: al registro («web_error», tipo
+  // «capturado»), igual que logWeb en main.js. No los de red ni los códigos de
+  // la API (esos los registra el servidor). Como mucho 5 por página.
+  const sentErrors = new Set();
+  const logAdm = (donde, err) => {
+    if (!err || err.name === 'AbortError' || (err.name === 'TypeError' && /fetch|network|load/i.test(err.message))) return;
+    const m = `${donde}: ${String(err.message ?? err)}`.slice(0, 200);
+    if (navigator.webdriver || !navigator.sendBeacon || sentErrors.size >= 5 || sentErrors.has(m)) return;
+    sentErrors.add(m);
+    try {
+      navigator.sendBeacon(`${BASE.replace(/\/admin$/, '')}/error`, JSON.stringify({ p: location.pathname, m, s: location.href, l: null, t: 'capturado' }));
+    } catch { /* sin log: es el propio envío de errores */ }
+  };
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -23,7 +36,7 @@
     get: () => {
       try {
         return sessionStorage.getItem(KEY) || '';
-      } catch {
+      } catch { // sin log: almacenamiento del navegador (privado o lleno)
         return '';
       }
     },
@@ -31,7 +44,7 @@
       try {
         if (v) sessionStorage.setItem(KEY, v);
         else sessionStorage.removeItem(KEY);
-      } catch {}
+      } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     },
   };
 
@@ -48,7 +61,7 @@
 
   // Con la sesión, las solicitudes de cashback (y así se sabe que vale).
   async function load() {
-    const json = await cbApi().catch(() => ({ code: 'unavailable' }));
+    const json = await cbApi().catch((err) => (logAdm('admin entrar', err), { code: 'unavailable' }));
     if (!json.ok) {
       if (json.code === 'no_session') store.set('');
       showLogin(ERRORS[json.code] || 'No se ha podido cargar. Inténtalo de nuevo.');
@@ -113,7 +126,7 @@
 
   async function loadCashback() {
     const msg = $('[data-adm-cb-msg]');
-    const json = await cbApi().catch(() => ({}));
+    const json = await cbApi().catch((err) => (logAdm('admin cashback', err), {}));
     if (expired(json)) return;
     if (!json.ok) {
       msg.hidden = false;
@@ -188,7 +201,7 @@
     const ask = { aprobado: `¿Aprobar el cashback de ${s.uid}? Hazlo después de darlo de alta en LBANK.`, rechazado: `¿Rechazar la solicitud de ${s.uid}?`, pendiente: `¿Volver a poner pendiente la solicitud de ${s.uid}?` }[estado];
     if (!confirm(ask)) return;
     button.disabled = true;
-    const json = await cbApi('POST', { id: s.id, estado }).catch(() => ({}));
+    const json = await cbApi('POST', { id: s.id, estado }).catch((err) => (logAdm('admin cashback cambiar', err), {}));
     if (!json.ok) {
       button.disabled = false;
       const msg = $('[data-adm-cb-msg]');
@@ -233,7 +246,7 @@
     const q = new URLSearchParams({ uid, desde: uidForm.elements.desde.value });
     const json = await fetch(`${UID_API}?${q}`, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((r) => r.json())
-      .catch(() => ({}));
+      .catch((err) => (logAdm('admin uid', err), {}));
     button.disabled = false;
     if (expired(json)) return;
     if (!json.ok) {
@@ -260,7 +273,7 @@
       body: JSON.stringify({ todos: mailForm.elements.todos.value === '1', exchange: mailForm.elements.exchange.value }),
     })
       .then((r) => r.json())
-      .catch(() => ({}));
+      .catch((err) => (logAdm('admin uid', err), {}));
     button.disabled = false;
     if (expired(json)) return;
     msg.textContent = json.ok ? `Listo: ${json.enviados} correos enviados a tu email. Pueden tardar un minuto; mira también en Spam y Promociones.` : MAIL_ERRORS[json.code] || ERRORS[json.code] || 'No se han podido enviar. Inténtalo de nuevo.';
@@ -383,7 +396,7 @@
       const q = new URLSearchParams({ uid, devuelto: batch.join(',') });
       const json = await fetch(`${UID_API}?${q}`, { headers: { Authorization: `Bearer ${store.get()}` } })
         .then((r) => r.json())
-        .catch(() => ({}));
+        .catch((err) => (logAdm('admin uid', err), {}));
       if (run !== receivedRun) return; // otra consulta: esta ya no se ve
       const byDay = new Map((json.ok ? json.dias : []).map((d) => [d.date, d]));
       for (const date of batch) showReceived(cells.get(date), byDay.get(date));
@@ -429,7 +442,7 @@
     chip.classList.add('is-loading');
     const json = await fetch(`${ST_API}?dia=${stDay}`, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((res) => res.json())
-      .catch(() => ({ code: 'unavailable' }));
+      .catch((err) => (logAdm('admin estadísticas', err), { code: 'unavailable' }));
     stBusy = false;
     chip.classList.remove('is-loading');
     if (expired(json)) return;
@@ -604,7 +617,7 @@
     if (!exShown) $('[data-adm-ex]').replaceChildren(card('Tu equipo en LBANK', el('p', 'adm-st__empty', 'Pidiendo los datos a LBANK…')));
     const json = await fetch(EX_API, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((res) => res.json())
-      .catch(() => ({ code: 'unavailable' }));
+      .catch((err) => (logAdm('admin exchange', err), { code: 'unavailable' }));
     exBusy = false;
     if (expired(json)) return;
     if (!json.ok) {
@@ -726,7 +739,7 @@
   const fetchRv = (periodo) =>
     fetch(`${RV_API}?periodo=${periodo}`, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((res) => res.json())
-      .catch(() => ({ code: 'unavailable' }));
+      .catch((err) => (logAdm('admin ingresos', err), { code: 'unavailable' }));
 
   // Arriba, siempre: la comisión de hoy y la de este mes. Debajo, el periodo elegido.
   // Una consulta tras otra (LBANK limita las consultas por segundo).
@@ -814,7 +827,7 @@
   const kbForm = $('[data-adm-kb]');
   try {
     kbForm.cambio.value = localStorage.getItem(KB_KEY) || '';
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 
   async function loadKickback() {
     const msg = $('[data-adm-kb-msg]');
@@ -822,14 +835,14 @@
     const local = kbForm.cambio.value;
     try {
       localStorage.setItem(KB_KEY, local);
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     const ms = local ? new Date(local).getTime() : NaN;
     btn.disabled = true;
     msg.hidden = false;
     msg.textContent = 'Mirando las operaciones en LBANK…';
     const json = await fetch(`${KB_API}${Number.isFinite(ms) ? `?cambio=${ms}` : ''}`, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((res) => res.json())
-      .catch(() => ({ code: 'unavailable' }));
+      .catch((err) => (logAdm('admin kickback', err), { code: 'unavailable' }));
     btn.disabled = false;
     if (expired(json)) return;
     if (!json.ok) {
@@ -916,7 +929,7 @@
     const q = new URLSearchParams({ vista: pn.vista, ...(pn.fecha ? { fecha: pn.fecha } : {}) });
     const json = await fetch(`${PN_API}?${q}`, { headers: { Authorization: `Bearer ${store.get()}` } })
       .then((res) => res.json())
-      .catch(() => ({ code: 'unavailable' }));
+      .catch((err) => (logAdm('admin panel', err), { code: 'unavailable' }));
     pn.busy = false;
     document.querySelectorAll('[data-adm-pn-bar]').forEach((b) => b.classList.remove('is-loading'));
     if (expired(json)) return;
@@ -1227,7 +1240,7 @@
     form.classList.add('is-loading');
     const json = await fetch(LOGIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })
       .then((r) => r.json())
-      .catch(() => ({ code: 'unavailable' }));
+      .catch((err) => (logAdm('admin login', err), { code: 'unavailable' }));
     if (json.ok && json.token) {
       store.set(json.token);
       form.elements.password.value = '';

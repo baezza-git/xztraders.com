@@ -572,7 +572,7 @@ export async function sendReport({ env, accounts, stats, mailer, check = null, n
   const { day } = reportDay(now);
   const days = [];
   for (let i = 0; i < 7; i++) days.push(madridDay(Date.parse(`${day}T12:00:00Z`) - i * DAY));
-  const week = await Promise.all(days.map((d) => stats.day(d).catch(() => ({}))));
+  const week = await Promise.all(days.map((d) => stats.day(d).catch((err) => (log('aviso', 'estadisticas_sin_leer', { dia: d, error: err.message }), {}))));
   // Solicitudes de cashback (src/solicitudes.js): si falla, el informe sale igual, sin el Excel.
   let cashback = [];
   try {
@@ -636,9 +636,9 @@ export async function liveStats({ accounts, stats, now = Date.now(), when = 'hoy
   const days = [];
   for (let i = 0; i < LIVE_DAYS; i++) days.push(madridDay(Date.parse(`${range.day}T12:00:00Z`) - i * DAY));
   const [series, all, cashback] = await Promise.all([
-    Promise.all(days.map((d) => (stats ? stats.day(d).catch(() => ({})) : {}))),
+    Promise.all(days.map((d) => (stats ? stats.day(d).catch((err) => (log('aviso', 'estadisticas_sin_leer', { dia: d, error: err.message }), {})) : {}))),
     accounts.all(),
-    accounts.cashbackList ? accounts.cashbackList().catch(() => []) : [],
+    accounts.cashbackList ? accounts.cashbackList().catch((err) => (log('aviso', 'informe_solicitudes_sin_leer', { error: err.message }), [])) : [],
   ]);
   const r = buildReport({ accounts: all, stats: series[0], week: series.slice(0, 7), now, cashback, range });
   const members = all.filter((a) => a.verified && !a.master);

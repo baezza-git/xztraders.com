@@ -22,12 +22,12 @@ export default async (request) => {
   try {
     // UID de los registros nuevos: la misma comprobación que la tarea de correos.
     const volume = blobStore('socios-volumen');
-    const store = volume && { get: (k) => volume.get(k).catch(() => null), set: (k, v) => volume.set(k, v).catch(() => {}) };
+    const store = volume && { get: (k) => volume.get(k).catch(() => null /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */), set: (k, v) => volume.set(k, v).catch(() => {} /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */) };
     const check = mailCheck(env, { store, limitStore: blobStore('socios-limites', { consistency: 'strong' }) });
     const r = await sendReport({ env, accounts: supabaseAccounts(env), stats: supabaseStats(env), mailer: loggedMailer(resendMailer(env), { tipo: 'informe' }), check, store, fetchImpl: fetch });
     log(r.alerts.length ? 'aviso' : 'info', 'informe_enviado', { dia: r.day, socios: r.members, alertas: r.alerts.length });
     // Para la vigilancia (src/vigilancia.js): el informe de hoy ya salió.
-    await supabaseStats(env)?.add({ 'informe:enviado': 1 }).catch(() => {});
+    await supabaseStats(env)?.add({ 'informe:enviado': 1 }).catch((err) => log('aviso', 'estadisticas_fallo', { donde: 'informe', error: err.message }));
   } catch (err) {
     log('error', 'informe_fallo', { error: err.message });
   }

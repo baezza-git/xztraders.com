@@ -6,7 +6,7 @@ const canvas = document.getElementById('beams');
 const saveData = navigator.connection?.saveData === true;
 
 if (canvas && !saveData) {
-  const load = () => import('./beams-scene.js').catch((err) => console.warn('Beams: no se ha podido cargar', err));
+  const load = () => import('./beams-scene.js').catch((err) => console.warn('Beams: no se ha podido cargar', err) /* sin log: adorno opcional, la portada sale igual */);
   const idle = () => (window.requestIdleCallback ? requestIdleCallback(load, { timeout: 2500 }) : setTimeout(load, 300));
   if (document.readyState === 'complete') idle();
   else window.addEventListener('load', idle, { once: true });

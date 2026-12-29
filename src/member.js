@@ -180,7 +180,7 @@ export async function paidFeeRatio({ id, uid, info, now, options, store = null }
   let saved = null;
   try {
     saved = store ? await store.get(key) : null;
-  } catch {}
+  } catch { /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */ }
   if (saved && Number.isFinite(saved.ratio) && now - saved.at < PAID_RATIO_MS) return saved.ratio;
   let ratio = Number.isFinite(saved?.ratio) ? saved.ratio : null;
   try {
@@ -191,7 +191,7 @@ export async function paidFeeRatio({ id, uid, info, now, options, store = null }
       ratio = Math.min(1, Math.max(0, paid / fee));
       try {
         if (store) await store.set(key, { ratio, at: now });
-      } catch {}
+      } catch { /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */ }
     } else if (fee === 0) ratio = 1; // sin comisiones en esos días: no hay nada que descontar
   } catch (err) {
     if (!(err instanceof LBankError)) throw err;
@@ -217,7 +217,7 @@ export async function bridgeYesterday({ uid, today, days, fees, now, store }) {
   let saved = null;
   try {
     saved = await store.get(BRIDGE_KEY(uid));
-  } catch {
+  } catch { // sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo)
     saved = null;
   }
   const volume = Number(saved?.volume);

@@ -9,8 +9,8 @@ function volumeStore() {
   const store = blobStore('socios-volumen');
   if (!store) return null;
   return {
-    get: (key) => store.get(key).catch(() => null),
-    set: (key, value) => store.set(key, value).catch(() => {}),
+    get: (key) => store.get(key).catch(() => null /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */),
+    set: (key, value) => store.set(key, value).catch(() => {} /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */),
   };
 }
 

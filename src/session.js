@@ -30,7 +30,7 @@ export function readSession(token, secret, now = Date.now()) {
   try {
     const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     return typeof data.exp === 'number' && data.exp > now ? data : null;
-  } catch {
+  } catch { // sin log: token roto o falso: sesión no válida (no es un fallo)
     return null;
   }
 }

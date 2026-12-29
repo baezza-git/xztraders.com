@@ -15,6 +15,7 @@
       if (!ok) localStorage.removeItem('xz_socio');
     }
   } catch (e) {
+    // sin log: sesión ilegible o sin almacenamiento: se trata como sin sesión.
     ok = false;
   }
   if (!ok) window.location.replace('/acceso/');

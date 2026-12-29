@@ -26,8 +26,9 @@ Guía para Claude. Se carga en cada sesión. Primero las reglas del dueño, lueg
 - **LBANK sin «Recomendado».** El socio elige el exchange; en el registro no hay ninguno elegido de entrada.
 - El marketing largo de los exchanges (imágenes, razones) va **solo en el área privada** (`/socios/exchanges/`), no en la portada.
 
-**Pruebas**
+**Pruebas y registros (logs)** — lo pidió el dueño el 29-12-2026: «cada función, cada servicio, cada js, todo tiene que tener logs y tests… y cada funcionalidad nueva, siempre».
 - **Todo lleva pruebas exhaustivas**: cada funcionalidad y cada cambio que pida el dueño, en el mismo commit. Lo normal, los bordes, los fallos de fuera, la seguridad y, si toca la web, un recorrido en el navegador. Sin pruebas no está terminado. Lista y mapa de pruebas: `docs/PRUEBAS.md`.
+- **Todo lleva sus registros**, también en el mismo commit: cada fallo queda registrado para saber qué arreglar. En el servidor, `log('info'|'aviso'|'error', 'evento', datos)`; en la web, `logWeb('dónde', err)` (`logAdm` en la administración). Ningún `catch` se traga un fallo: registra, relanza o explica con `// sin log: motivo`. Cada evento nuevo, con su fila en `docs/OPERACIONES.md` («Registros»). Cada archivo nuevo, con sus pruebas. `test/logs-y-pruebas.test.js` lo comprueba y se pone rojo si falta algo.
 
 Más reglas de negocio: `docs/NEGOCIO.md`.
 

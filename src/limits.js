@@ -58,14 +58,14 @@ function withFallback(store) {
     async get(key) {
       try {
         return await store.get(key);
-      } catch {
+      } catch { // sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo); sigue con la memoria
         return fallback.get(key);
       }
     },
     async set(key, value) {
       try {
         await store.set(key, value);
-      } catch {
+      } catch { // sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo); sigue con la memoria
         await fallback.set(key, value);
       }
     },

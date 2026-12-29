@@ -32,7 +32,7 @@ function safeUrl(value) {
   try {
     const url = new URL(String(value));
     return url.protocol === 'https:' ? url.href : null;
-  } catch {
+  } catch { // sin log: enlace no válido, se descarta (no es un fallo)
     return null;
   }
 }

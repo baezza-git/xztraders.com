@@ -50,6 +50,13 @@ const API = {
   error: `${API_BASE}/api/error`,
 };
 
+// Fallos que la web captura (catch): logWeb('dónde', err) los manda también
+// al registro («web_error», tipo «capturado»). No manda los fallos de red ni
+// las respuestas de la API con código (no_deposit, unavailable…): esos ya los
+// registra el servidor o los ve la vigilancia. Todo catch de la web llama a
+// logWeb o explica con «sin log:» por qué no (test/logs-y-pruebas.test.js).
+let logWeb = () => {};
+
 // Errores de JavaScript de la web: se mandan al servidor (/api/error →
 // registro «web_error» y contador «errores:web» del informe y la revisión
 // diaria). Solo la página, el mensaje y el archivo/línea; nada del socio.
@@ -64,7 +71,13 @@ const API = {
     seen.add(msg);
     try {
       navigator.sendBeacon(API.error, JSON.stringify({ p: location.pathname, m: msg, s: s || '', l: Number.isInteger(l) ? l : null, t }));
-    } catch {}
+    } catch { /* sin log: es el propio envío de errores */ }
+  };
+  logWeb = (donde, err) => {
+    if (!err || err.name === 'AbortError' || (err.name === 'TypeError' && /fetch|network|load/i.test(err.message))) return;
+    const m = String(err.message ?? err);
+    if (/^[a-z_]+$/.test(m)) return; // código de la API: lo registra el servidor
+    report(`${donde}: ${m}`, location.href, null, 'capturado');
   };
   window.addEventListener('error', (e) => {
     if (e.target && e.target !== window) return; // imágenes o scripts que no cargan
@@ -107,21 +120,21 @@ const session = {
   get() {
     try {
       return localStorage.getItem(TOKEN_KEY);
-    } catch {
+    } catch { // sin log: almacenamiento del navegador (privado o lleno)
       return null;
     }
   },
   set(token) {
     try {
       localStorage.setItem(TOKEN_KEY, token);
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   },
   clear() {
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem('xz_cb_estado'); // estado de la solicitud de cashback (CB_STATE_KEY)
       localStorage.removeItem('xz_perfil'); // alias y foto del perfil (PROFILE_KEY)
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     dataCache.clear();
   },
 };
@@ -139,7 +152,7 @@ const session = {
 const CACHE_PREFIX = `xzc:${(() => {
   try {
     return new URL(document.currentScript.src).searchParams.get('v') || '';
-  } catch {
+  } catch { // sin log: sin versión en la URL del script; no es un fallo
     return '';
   }
 })()}:`;
@@ -148,18 +161,18 @@ const dataCache = {
     try {
       const v = JSON.parse(sessionStorage.getItem(CACHE_PREFIX + key));
       if (v && Date.now() - v.at < maxAgeMs) return v;
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     return null;
   },
   set(key, value) {
     try {
       sessionStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ ...value, at: Date.now() }));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   },
   clear() {
     try {
       Object.keys(sessionStorage).filter((k) => k.startsWith(CACHE_PREFIX)).forEach((k) => sessionStorage.removeItem(k));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   },
 };
 
@@ -176,7 +189,7 @@ function saveSession(token, profile) {
   // Ya es socio: el registro guiado (/empezar/) no hace falta recordarlo.
   try {
     localStorage.removeItem('xz_alta');
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 }
 
 // GET a la API de socios con copia de unos minutos (solo respuestas ok).
@@ -556,7 +569,7 @@ function countUp(node, n, paint) {
 function isSafeUrl(url) {
   try {
     return new URL(url).protocol === 'https:';
-  } catch {
+  } catch { // sin log: enlace no válido: se rechaza, no es un fallo
     return false;
   }
 }
@@ -621,7 +634,8 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
     });
     if (response.status === 429) return { ok: false, code: 'rate_limited' };
     return await response.json().catch(() => ({ ok: false, code: 'unavailable' }));
-  } catch {
+  } catch (err) {
+    logWeb('api', err);
     return { ok: false, code: 'unavailable' };
   }
 }
@@ -672,7 +686,7 @@ function logout(rejected = false) {
   session.clear();
   try {
     sessionStorage.removeItem(UID_VISIBLE_KEY);
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   window.location.assign(rejected && oldSession ? '/acceso/?motivo=registro' : '/');
 }
 
@@ -1139,7 +1153,7 @@ function initSignalsBot() {
     try {
       await navigator.clipboard.writeText(uid);
       label.textContent = '¡Copiado!';
-    } catch {
+    } catch { // sin log: el navegador no deja copiar: se enseña el UID para copiarlo a mano
       // Sin portapapeles: se enseña el UID entero para copiarlo a mano.
       uidVisible = true;
       renderUid();
@@ -1187,7 +1201,8 @@ function buildLive() {
     try {
       const res = await fetch(API.directo, { cache: 'no-store' });
       paintLive(btn, res.ok ? await res.json() : null);
-    } catch {
+    } catch (err) {
+      logWeb('directo', err);
       paintLive(btn, null);
     }
     timer = setTimeout(check, LIVE_REFRESH_MS);
@@ -1321,7 +1336,7 @@ function profileCache() {
   try {
     const cached = JSON.parse(localStorage.getItem(PROFILE_KEY));
     return cached && cached.acc && cached.acc === sessionData()?.acc ? cached : null;
-  } catch {
+  } catch { // sin log: almacenamiento del navegador (privado o lleno)
     return null;
   }
 }
@@ -1329,7 +1344,7 @@ function profileCache() {
 function saveProfile(perfil) {
   try {
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ acc: sessionData()?.acc, alias: perfil.alias || null, foto: perfil.foto || null }));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   paintProfile();
 }
 
@@ -1374,7 +1389,8 @@ async function profileApi(body) {
     const fallback = res.status === 429 ? 'rate_limited' : 'unavailable';
     const data = await res.json().catch(() => null);
     return data && typeof data.ok === 'boolean' ? data : { ok: false, code: fallback };
-  } catch {
+  } catch (err) {
+    logWeb('api perfil', err);
     return { ok: false, code: 'unavailable' };
   }
 }
@@ -1386,7 +1402,7 @@ function loadProfileOnce() {
   try {
     if (profileCache() && sessionStorage.getItem('xz_perfil_ok')) return maybeAliasPopup();
     sessionStorage.setItem('xz_perfil_ok', '1');
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   const load = () =>
     profileApi().then((res) => {
       if (!res.ok) return;
@@ -1413,7 +1429,7 @@ function maybeAliasPopup() {
   let last = 0;
   try {
     last = Number(localStorage.getItem(aliasPopKey())) || 0;
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   if (Date.now() - last < ALIAS_POP_MS || document.querySelector('[data-alias-pop]')) return;
   setTimeout(showAliasPopup, 1200);
 }
@@ -1422,7 +1438,7 @@ function showAliasPopup() {
   if (document.querySelector('[data-alias-pop]') || profileCache()?.alias) return;
   try {
     localStorage.setItem(aliasPopKey(), String(Date.now()));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   const before = document.activeElement;
   const pop = el('div', 'alias-pop');
   pop.dataset.aliasPop = '';
@@ -1525,7 +1541,7 @@ async function squarePhoto(file) {
   let source;
   try {
     source = await createImageBitmap(file);
-  } catch {
+  } catch { // sin log: navegador sin createImageBitmap: se usa otro camino
     // Sin createImageBitmap: por un data URL (la CSP no deja blob: en img-src).
     source = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1627,7 +1643,8 @@ function initProfile() {
     let foto;
     try {
       foto = await squarePhoto(file);
-    } catch {
+    } catch (err) {
+      logWeb('foto de perfil', err);
       return say(photoMsg, errorText('photo_read'));
     }
     bigAvatar.classList.add('is-busy');
@@ -1710,7 +1727,8 @@ async function accountPost(url, body) {
     const fallback = response.status === 429 ? 'rate_limited' : 'unavailable';
     const data = await response.json().catch(() => null);
     return data && typeof data.ok === 'boolean' ? data : { ok: false, code: fallback };
-  } catch {
+  } catch (err) {
+    logWeb('api', err);
     return { ok: false, code: 'unavailable' };
   }
 }
@@ -1994,7 +2012,7 @@ let currentUid = '';
 let uidVisible = false;
 try {
   uidVisible = sessionStorage.getItem(UID_VISIBLE_KEY) === '1';
-} catch {}
+} catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 
 // Datos de la sesión (los firmó la API al entrar): UID y nivel para enseñarlos
 // en cualquier pestaña sin esperar a la API.
@@ -2002,7 +2020,7 @@ function sessionData() {
   try {
     const body = session.get().split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(decodeURIComponent(escape(atob(body))));
-  } catch {
+  } catch { // sin log: sesión ilegible: se trata como sin sesión
     return null;
   }
 }
@@ -2364,7 +2382,7 @@ const LBANK_ONLY_PAGES = ['cashback'];
 function sessionExchange() {
   try {
     return sessionData()?.stats?.exchange === 'bingx' ? 'bingx' : 'lbank';
-  } catch {
+  } catch { // sin log: sesión ilegible: LBANK por defecto
     return 'lbank';
   }
 }
@@ -2398,7 +2416,7 @@ document.addEventListener('click', (event) => {
   uidVisible = !uidVisible;
   try {
     sessionStorage.setItem(UID_VISIBLE_KEY, uidVisible ? '1' : '0');
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   renderUid();
 });
 
@@ -2446,7 +2464,7 @@ function renderCelebration(profile) {
   let last = null;
   try {
     last = JSON.parse(localStorage.getItem(key));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   const msgs = [];
   if (last && last.tier && last.tier !== profile.tier.id && TIERS_ORDER(profile).indexOf(profile.tier.id) > TIERS_ORDER(profile).indexOf(last.tier)) {
     const perks = profile.benefits.filter((b) => b.tier.id === profile.tier.id).map((b) => b.title);
@@ -2454,7 +2472,7 @@ function renderCelebration(profile) {
   }
   try {
     localStorage.setItem(key, JSON.stringify({ tier: profile.tier.id }));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   const box = document.querySelector('[data-celebrate]');
   box.hidden = !msgs.length;
   if (msgs.length) {
@@ -2711,7 +2729,8 @@ function uidForm({ onSaved, open = false, label: labelText = 'Tu UID correcto' }
       });
       data = await response.json().catch(() => null);
       if (!data || typeof data.ok !== 'boolean') data = { ok: false, code: response.status === 429 ? 'rate_limited' : 'unavailable' };
-    } catch {
+    } catch (err) {
+      logWeb('api', err);
       data = { ok: false, code: 'unavailable' };
     }
     if (data.ok && data.token && data.profile) {
@@ -3257,7 +3276,7 @@ function liqConnect(tries = 0) {
   let ws;
   try {
     ws = new WebSocket(OKX_WS);
-  } catch {
+  } catch { // sin log: navegador sin WebSocket: se dice en pantalla
     return liqStatus('No se puede conectar en directo: se muestran los datos de la última hora.', 'off');
   }
   let ping = 0;
@@ -3272,7 +3291,7 @@ function liqConnect(tries = 0) {
     let msg;
     try {
       msg = JSON.parse(event.data);
-    } catch {
+    } catch { // sin log: mensaje de OKX ilegible: se ignora
       return;
     }
     for (const d of msg.data || []) liqAdd(d.instId, d.details, true);
@@ -3306,7 +3325,7 @@ async function initLiquidations() {
         setText('[data-lq-map-text]', 'Ya es tuyo: ábrelo en TradingView y mira dónde se acumulan las liquidaciones.');
       }
     })
-    .catch(() => {});
+    .catch((err) => logWeb('mapa de liquidaciones', err));
   try {
     const instruments = await (await fetch(`${OKX_API}/instruments?instType=SWAP`)).json();
     for (const i of instruments.data || []) {
@@ -3320,7 +3339,8 @@ async function initLiquidations() {
     );
     renderLiquidations();
     liqConnect();
-  } catch {
+  } catch (err) {
+    logWeb('liquidaciones', err);
     liqStatus('No hemos podido cargar las liquidaciones. Inténtalo en unos minutos.', 'off');
     setText('[data-lq-empty]', 'No hemos podido cargar las liquidaciones.');
   }
@@ -3549,6 +3569,7 @@ async function loadHeatmap() {
     drawHeatmap({ fit });
     renderHeatmapSide();
   } catch (err) {
+    logWeb('heatmap', err);
     if (!hm.data) msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el mapa.` : 'No hemos podido cargar el mapa. Inténtalo en unos minutos.';
   }
 }
@@ -3588,7 +3609,7 @@ function initHeatmap() {
       try {
         await box.requestFullscreen();
         return;
-      } catch {}
+      } catch { /* sin log: el navegador no deja pantalla completa: se usa la de la web */ }
     }
     box.classList.add('is-full');
     refresh();
@@ -3637,7 +3658,7 @@ function keepFresh(profile, render, tries = 0) {
   let last = 0;
   try {
     last = Number(sessionStorage.getItem(REFRESH_KEY)) || 0;
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   const now = Date.now();
   // Cuenta pendiente de verificar como socio: se vuelve a mirar cada 3 minutos.
   const due = loadingHistory ? 60_000 : profile.pending ? 3 * 60_000 : Math.max((profile.checkedAt || 0) + REFRESH_MS, last + REFRESH_RETRY_MS) - now;
@@ -3648,7 +3669,7 @@ function keepFresh(profile, render, tries = 0) {
     }
     try {
       sessionStorage.setItem(REFRESH_KEY, String(Date.now()));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     const data = await requestLogin(profile.uid, { refresh: true });
     if (!data.ok || !data.token || !data.profile) {
       keepFresh(profile, render, tries + 1);
@@ -3818,7 +3839,7 @@ const CB_CALC_KEY = 'xz_cb_calc';
 const cbCalc = { margin: 100, lev: 52, trades: 5 };
 try {
   Object.assign(cbCalc, JSON.parse(localStorage.getItem(CB_CALC_KEY)) || {});
-} catch {}
+} catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 
 // Calculadora (Cashback y portada): margen × apalancamiento × 2 × operaciones × 0,06 % × 10 %.
 function renderCashbackCalc() {
@@ -3837,7 +3858,7 @@ function initCashbackCalc() {
   const save = () => {
     try {
       localStorage.setItem(CB_CALC_KEY, JSON.stringify(cbCalc));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     renderCashbackCalc();
   };
   document.addEventListener('click', (e) => {
@@ -3862,7 +3883,7 @@ function cbCachedState() {
   try {
     const v = JSON.parse(localStorage.getItem(CB_STATE_KEY));
     return v && typeof v === 'object' ? v : null;
-  } catch {
+  } catch { // sin log: almacenamiento del navegador (privado o lleno)
     return null;
   }
 }
@@ -3870,7 +3891,7 @@ function cbSaveState(state) {
   try {
     if (state) localStorage.setItem(CB_STATE_KEY, JSON.stringify(state));
     else localStorage.removeItem(CB_STATE_KEY);
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 }
 const cbActive = (state, day) => state?.estado === 'aprobado' && (!state.desde || day >= state.desde);
 
@@ -3959,7 +3980,7 @@ function loadHomeCashback() {
       } else if (data.code === 'lbank_only') return;
       if (data.ok) renderHomeCashback(home.profile, data.cashback || null);
     })
-    .catch(() => {});
+    .catch((err) => logWeb('cashback inicio', err));
 }
 
 // Exchanges: en la tarjeta de su exchange, «Tu exchange» y el botón de operar.
@@ -3999,7 +4020,7 @@ function initCashbackPage() {
     const btn = e.currentTarget;
     btn.disabled = true;
     btn.classList.add('is-busy');
-    const data = await cashbackApi('POST').catch(() => ({ ok: false, code: 'unavailable' }));
+    const data = await cashbackApi('POST').catch((err) => (logWeb('cashback solicitar', err), { ok: false, code: 'unavailable' }));
     btn.classList.remove('is-busy');
     if (data.ok && data.cashback) setState(data.cashback);
     else renderCashbackRequest(state, { error: data.code || 'unavailable' });
@@ -4009,7 +4030,7 @@ function initCashbackPage() {
       if (data.ok && data.cashback) setState(data.cashback);
       else if (data.code === 'lbank_only') setState(null);
     })
-    .catch(() => {});
+    .catch((err) => logWeb('cashback estado', err));
   fetchProfile()
     .then((p) => {
       if (!p) return goHome();
@@ -4023,7 +4044,8 @@ function initCashbackPage() {
       document.querySelector('[data-dash-content]').hidden = false;
       document.getElementById('top').setAttribute('aria-busy', 'false');
     })
-    .catch(() => {
+    .catch((err) => {
+      logWeb('panel', err);
       document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
     });
 }
@@ -4085,7 +4107,8 @@ function initIndicatorsPage() {
       document.querySelector('[data-dash-content]').hidden = false;
       document.getElementById('top').setAttribute('aria-busy', 'false');
     })
-    .catch(() => {
+    .catch((err) => {
+      logWeb('panel', err);
       document.querySelector('[data-dash-loading]').replaceChildren(loginErrorBox('unavailable'));
     });
 }
@@ -4120,7 +4143,8 @@ function initDashboard() {
         goHome();
       }
     })
-    .catch(() => {
+    .catch((err) => {
+      logWeb('panel', err);
       loading.replaceChildren(loginErrorBox('unavailable'));
     });
 
@@ -4341,7 +4365,7 @@ async function rkPhotos() {
       const res = await fetch(`${API.rankingFoto}?f=${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${session.get()}` } });
       const body = await res.json();
       if (body.ok && typeof body.foto === 'string' && RK_PHOTO_OK.test(body.foto)) url = body.foto;
-    } catch {}
+    } catch { /* sin log: foto del ranking opcional: sale la inicial */ }
     rkFotos.set(key, url);
     document.querySelectorAll(`[data-rk] [data-foto="${key}"]`).forEach((av) => rkPutPhoto(av, url));
   };
@@ -4434,7 +4458,8 @@ async function initRanking() {
       if (!body.ok) throw new Error(body.code || 'error');
       rkPaint(body, !painted);
       painted = true;
-    } catch {
+    } catch (err) {
+      logWeb('ranking', err);
       if (painted) return; // ya hay un ranking pintado
       msg.textContent = 'No hemos podido cargar el ranking. Inténtalo en unos minutos.';
       msg.hidden = false;
@@ -4459,7 +4484,7 @@ function acLoad() {
     const data = JSON.parse(localStorage.getItem(acKey()) || '{}');
     ac.seen = new Set(Array.isArray(data.vistas) ? data.vistas : []);
     return typeof data.ultima === 'string' ? data.ultima : null;
-  } catch {
+  } catch { // sin log: almacenamiento del navegador (privado o lleno)
     return null;
   }
 }
@@ -4467,7 +4492,7 @@ function acLoad() {
 function acSave() {
   try {
     localStorage.setItem(acKey(), JSON.stringify({ vistas: [...ac.seen], ultima: ac.current?.id || null }));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 }
 
 // Miniatura con botón de play; el vídeo se carga al pulsar (la página va más ligera).
@@ -4565,6 +4590,7 @@ async function initAcademia() {
     if (!body.ok) throw new Error(body.code);
     modules = body.modulos;
   } catch (err) {
+    logWeb('academia', err);
     msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear la academia.` : 'No hemos podido cargar la academia. Inténtalo en unos minutos.';
     return;
   }
@@ -4675,7 +4701,7 @@ function tvUrl({ coin, interval }) {
   let timezone = 'Europe/Madrid';
   try {
     timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone;
-  } catch {}
+  } catch { /* sin log: navegador sin zona horaria: se usa la de Madrid */ }
   const config = {
     autosize: true,
     symbol: IS_BINGX ? `BINGX:${TV_BINGX_SYMBOL[coin] || coin}USDT.P` : `LBANK:${coin}USDT.P`,
@@ -5088,6 +5114,7 @@ async function xzLoad() {
     xz.key = key;
     msg.hidden = true;
   } catch (err) {
+    logWeb('indicador', err);
     if (seq !== xz.seq) return;
     if (fresh || err.message === 'no_deposit') {
       msg.hidden = false;
@@ -5105,7 +5132,7 @@ function initTradingView() {
     const saved = JSON.parse(localStorage.getItem(TV_KEY) || '{}');
     if (TV_COINS.includes(saved.coin)) state.coin = saved.coin;
     if (TV_INTERVALS.includes(saved.interval)) state.interval = saved.interval;
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   // Más monedas en un desplegable; si la guardada no está entre las rápidas, su botón.
   initCoinMore(document.querySelector('[data-tv-coins]'), 'data-tv-coin');
   if (!XZ_QUICK.includes(state.coin)) coinChip(document.querySelector('[data-tv-coins]'), 'data-tv-coin', state.coin);
@@ -5139,7 +5166,7 @@ function initTradingView() {
     frameBox.hidden = isXz;
     try {
       localStorage.setItem(TV_KEY, JSON.stringify({ coin: state.coin, interval: state.interval }));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     if (isXz) {
       if (!xz.chart && !xzCreate(xzBox)) {
         msg.hidden = false;
@@ -5205,7 +5232,7 @@ function initTradingView() {
       try {
         await box.requestFullscreen();
         return;
-      } catch {}
+      } catch { /* sin log: el navegador no deja pantalla completa: se usa la de la web */ }
     }
     box.classList.add('is-full');
     refresh();
@@ -5239,7 +5266,7 @@ function initFullscreenBoxes() {
         try {
           await box.requestFullscreen();
           return;
-        } catch {}
+        } catch { /* sin log: el navegador no deja pantalla completa: se usa la de la web */ }
       }
       box.classList.add('is-full');
       refresh();
@@ -5371,6 +5398,7 @@ function initNews() {
       empty.textContent = 'No hay noticias ahora mismo.';
       setStatus(`Actualizado ${new Date(body.noticias.updated).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`, 'on');
     } catch (err) {
+      logWeb('noticias', err);
       if (!list.children.length) {
         empty.hidden = false;
         empty.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear las noticias.` : 'No hemos podido cargar las noticias. Inténtalo en unos minutos.';
@@ -5439,6 +5467,7 @@ function initBaja() {
       off.hidden = body.optout;
       on.hidden = !body.optout;
     } catch (err) {
+      logWeb('baja de correos', err);
       msg.textContent = err.message === 'invalid_link' ? 'Este enlace no es válido. Escríbenos a Soporte y te damos de baja.' : 'No hemos podido guardarlo. Inténtalo de nuevo en unos minutos.';
     } finally {
       off.disabled = on.disabled = false;
@@ -5476,7 +5505,7 @@ async function startInstall() {
     event.prompt();
     try {
       await event.userChoice;
-    } catch {}
+    } catch { /* sin log: la persona cerró el aviso de instalar */ }
     refreshInstall();
     return;
   }
@@ -5553,7 +5582,7 @@ function installCard() {
   x.addEventListener('click', () => {
     try {
       localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now()));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
     wrap.remove();
   });
   card.append(img, text, go, x);
@@ -5564,7 +5593,7 @@ function installCard() {
 function installCardHidden() {
   try {
     return Date.now() - Number(localStorage.getItem(INSTALL_HIDE_KEY) || 0) < 30 * 86_400_000;
-  } catch {
+  } catch { // sin log: almacenamiento del navegador (privado o lleno)
     return false;
   }
 }
@@ -5646,10 +5675,10 @@ function initVisit() {
     let entry = true;
     try {
       entry = !document.referrer || new URL(document.referrer).host !== location.host;
-    } catch {}
+    } catch { /* sin log: referrer ilegible: no es un fallo */ }
     try {
       navigator.sendBeacon(API.visita, JSON.stringify({ p: location.pathname, e: entry }));
-    } catch {}
+    } catch { /* sin log: es el propio contador de visitas */ }
   };
   if (document.prerendering) document.addEventListener('prerenderingchange', send, { once: true });
   else send();
@@ -6094,6 +6123,7 @@ async function initCycle() {
     if (!body.ok) throw new Error(body.code);
     c = body.ciclo;
   } catch (err) {
+    logWeb('ciclo', err);
     msg.textContent = err.message === 'no_deposit' ? `Deposita ${MIN_DEPOSIT} ${DEPOSIT_COINS} en ${EXCHANGE_NAME} para desbloquear el ciclo de Bitcoin.` : 'No hemos podido calcular el ciclo. Inténtalo en unos minutos.';
     return;
   }
@@ -6330,7 +6360,7 @@ async function vpFetchOkx(coin, tf, tfs, morePages) {
   let rows = await get(`candles?instId=${inst}&bar=${bar}&limit=300`);
   // Más historia (hasta ~600 velas): history-candles da 100 por consulta.
   for (let i = 0; i < morePages && rows.length; i++) {
-    const older = await get(`history-candles?instId=${inst}&bar=${bar}&limit=100&after=${rows.at(-1)[0]}`).catch(() => []);
+    const older = await get(`history-candles?instId=${inst}&bar=${bar}&limit=100&after=${rows.at(-1)[0]}`).catch(() => [] /* sin log: velas antiguas opcionales: el gráfico sale con las que hay */);
     if (!older.length) break;
     rows = rows.concat(older);
   }
@@ -6352,7 +6382,7 @@ function chartFailReport(coin, tf, err) {
   chartFails.add(key);
   try {
     navigator.sendBeacon(API.error, JSON.stringify({ p: location.pathname, m: `Velas sin cargar: ${coin} ${tf} (${String(err?.message || err).slice(0, 60)})`, s: '', l: null, t: 'error' }));
-  } catch {}
+  } catch { /* sin log: es el propio envío de errores */ }
 }
 
 // Al cambiar de moneda o temporalidad: el gráfico vacío y «Cargando velas…»
@@ -6443,7 +6473,7 @@ async function vpLoad({ fresh = false } = {}) {
     vpRender({ fit: fresh });
     status.textContent = `${vp.coin}/USDT · ${vp.tf === '1H' ? '1h' : vp.tf === '4H' ? '4h' : vp.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
     dot.dataset.state = 'on';
-  } catch {
+  } catch { // sin log: chartFailed manda «Velas sin cargar» al registro
     if (seq !== vp.seq) return;
     if (!vp.bars.length) chartFailed(msg, [vp.candles], vp.prim, vp.coin, ['[data-vp-poc]', '[data-vp-vah]', '[data-vp-val]', '[data-vp-vol]', '[data-vp-price]', '[data-vp-read]']);
     status.textContent = 'Sin conexión, reintentando…';
@@ -6722,7 +6752,7 @@ async function fibLoad({ fresh = false } = {}) {
     fibRender({ fit: fresh });
     status.textContent = `${fib.coin}/USDT · ${fib.tf === '1H' ? '1h' : fib.tf === '4H' ? '4h' : fib.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
     dot.dataset.state = 'on';
-  } catch {
+  } catch { // sin log: chartFailed manda «Velas sin cargar» al registro
     if (seq !== fib.seq) return;
     if (!fib.bars.length) chartFailed(msg, [fib.candles], fib.prim, fib.coin, ['[data-fib-read]']);
     status.textContent = 'Sin conexión, reintentando…';
@@ -6874,7 +6904,7 @@ async function emaLoad({ fresh = false } = {}) {
     emaRender({ fit: fresh });
     status.textContent = `${ema200.coin}/USDT · ${ema200.tf === '1H' ? '1h' : ema200.tf === '4H' ? '4h' : ema200.tf} · actualizado ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
     dot.dataset.state = 'on';
-  } catch {
+  } catch { // sin log: chartFailed manda «Velas sin cargar» al registro
     if (seq !== ema200.seq) return;
     if (!ema200.bars.length) chartFailed(msg, [ema200.candles, ema200.line], null, ema200.coin, ['[data-ema-price]', '[data-ema-value]', '[data-ema-dist]', '[data-ema-slope]', '[data-ema-trend]', '[data-ema-cross]']);
     status.textContent = 'Sin conexión, reintentando…';
@@ -6946,7 +6976,7 @@ const whBtc = (n) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 
 function whSave() {
   try {
     localStorage.setItem(WH_KEY, JSON.stringify(wh.events.slice(-400)));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 }
 
 function whLoad() {
@@ -6954,7 +6984,7 @@ function whLoad() {
     const list = JSON.parse(localStorage.getItem(WH_KEY) || '[]');
     const from = Date.now() - WH_KEEP_MS;
     wh.events = list.filter((e) => e && e.t > from && Number.isFinite(e.usd) && WH_EX[e.ex] && (e.side === 'buy' || e.side === 'sell'));
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
 }
 
 // Una ejecución: se junta con las de la misma orden y, al cerrarse (300 ms), se mira el tamaño.
@@ -7009,7 +7039,7 @@ function whSocket(id, url, { onOpen, onMessage, ping }) {
     let ws;
     try {
       ws = new WebSocket(url);
-    } catch {
+    } catch { // sin log: navegador sin WebSocket: se marca desconectado
       whConn(id, 'off');
       return;
     }
@@ -7023,7 +7053,7 @@ function whSocket(id, url, { onOpen, onMessage, ping }) {
     ws.onmessage = (event) => {
       try {
         onMessage(event.data);
-      } catch {}
+      } catch (err) { logWeb('ballenas mensaje', err); }
     };
     ws.onclose = () => {
       clearInterval(timer);
@@ -7201,7 +7231,8 @@ async function whTopTraders() {
     if (!body.ok) throw new Error(body.code);
     const { posiciones, cuentas } = body.topTraders;
     box.replaceChildren(card('Top traders OKX · por dinero', posiciones, 'Cuánto capital tienen en largos'), card('Top traders OKX · por cuentas', cuentas, 'Cuántos de ellos están largos'));
-  } catch {
+  } catch (err) {
+    logWeb('grandes traders', err);
     box.replaceChildren(el('p', 'rk-empty', 'No hemos podido cargar los grandes traders.'));
   }
 }
@@ -7243,7 +7274,8 @@ async function whWalls() {
     const bids = el('ol', 'wh-walls__list');
     bids.append(...top('bids').map(([p, b]) => row(p, b, 'bid')));
     box.replaceChildren(asks, midEl, bids, el('p', 'wh-walls__note', 'Las 3 zonas con más BTC esperando en el libro de OKX (perpetuo + spot), cerca del precio.'));
-  } catch {
+  } catch (err) {
+    logWeb('libro de órdenes', err);
     box.replaceChildren(el('p', 'rk-empty', 'No hemos podido cargar el libro de órdenes.'));
   }
 }
@@ -7252,7 +7284,7 @@ async function whChainInit() {
   try {
     const r = await fetch('https://blockchain.info/unconfirmed-transactions?format=json&cors=true').then((x) => x.json());
     for (const x of (r.txs || []).reverse()) whChainAdd(x);
-  } catch {}
+  } catch { /* sin log: blockchain.info opcional: las ballenas salen sin la cadena */ }
 }
 
 function initWhales() {
@@ -7533,7 +7565,7 @@ function trackFunnel(step, { ex = '', code = '' } = {}) {
     if (ex) body.x = ex;
     if (code) body.c = code;
     navigator.sendBeacon(API.visita, JSON.stringify(body));
-  } catch {}
+  } catch { /* sin log: es el propio contador del registro guiado */ }
 }
 
 function initSignup() {
@@ -7564,7 +7596,7 @@ function initSignup() {
   const navType = (() => {
     try {
       return performance.getEntriesByType('navigation')[0]?.type || '';
-    } catch {
+    } catch { // sin log: navegador sin performance: no es un fallo
       return '';
     }
   })();
@@ -7580,7 +7612,7 @@ function initSignup() {
       if (sameTab) state = { ...state, ...saved };
       else state = { ...state, uid: String(saved.uid || ''), email: String(saved.email || ''), step: resumed ? 1 : 0 };
     }
-  } catch {}
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   const wanted = new URLSearchParams(location.search).get('ex');
   if (wanted === 'lbank' || wanted === 'bingx') state.ex = wanted;
   if (resumed) trackFunnel('vuelve', { ex: savedEx });
@@ -7589,7 +7621,7 @@ function initSignup() {
   const save = () => {
     try {
       localStorage.setItem(SIGNUP_KEY, JSON.stringify({ v: 2, step: state.step, ex: state.ex, uid: state.uid, email: state.email, joined: state.joined, at: Date.now() }));
-    } catch {}
+    } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
   };
   const exName = () => (state.ex === 'bingx' ? 'BingX' : 'LBANK');
 
@@ -7718,7 +7750,7 @@ function initSignup() {
       try {
         uidInput.value = (await navigator.clipboard.readText()).slice(0, 40);
         validateUid(true);
-      } catch {
+      } catch { // sin log: el navegador no deja pegar: la persona lo escribe
         uidInput.focus();
       }
     });

@@ -153,6 +153,11 @@ describe('/api/error (errores de JavaScript de la web)', () => {
     assert.equal((await stats.day(madridDay(NOW)))['errores:web'], 1);
   });
 
+  it('tipo: error, promesa o «capturado» (logWeb/logAdm); cualquier otro, error', async () => {
+    for (const t of ['capturado', 'promesa', 'error', 'raro', undefined]) await send({ p: '/socios/', m: `fallo ${t}`, t });
+    assert.deepEqual(lines.filter((x) => x.evento === 'web_error').map((x) => x.tipo), ['capturado', 'promesa', 'error', 'error', 'error']);
+  });
+
   it('bots, páginas raras o sin mensaje: nada', async () => {
     await send({ p: '/', m: 'x' }, { 'User-Agent': 'Googlebot' });
     await send({ p: 'javascript:alert(1)', m: 'x' });

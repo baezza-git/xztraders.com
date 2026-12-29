@@ -1,14 +1,21 @@
 # Pruebas
 
-## 0. La regla: todo con pruebas
+## 0. La regla: todo con pruebas y registros
 
-**Cada funcionalidad y cada cambio que pida el dueño lleva sus pruebas, exhaustivas, en el mismo commit.** Sin pruebas no está terminado. Es lo que evita que un cambio rompa otra cosa sin que nadie lo vea.
+**Cada funcionalidad y cada cambio que pida el dueño lleva sus pruebas, exhaustivas, y sus registros (logs), en el mismo commit.** Sin pruebas ni registros no está terminado. Las pruebas evitan que un cambio rompa otra cosa sin que nadie lo vea; los registros dicen qué ha fallado en producción para arreglarlo (lo pidió el dueño el 29-12-2026).
+
+**Registros (lo comprueba `test/logs-y-pruebas.test.js` en todo el proyecto):**
+- Servidor: `log('info'|'aviso'|'error', 'evento', datos)` de `src/log.js` (nunca `console.*`). Web: `logWeb('dónde', err)` en `main.js`; `logAdm('dónde', err)` en `admin.js` (van a `POST /api/error`, tipo «capturado»).
+- Ningún `catch` ni `.catch(...)` se traga un fallo: lo registra, lo relanza (`throw`) o lleva `// sin log: motivo` (tres palabras o más: por qué no hace falta, p. ej. «blobs.js ya lo registra», «almacenamiento del navegador (privado o lleno)», «se registran juntos al final (ranking_incompleto)»). Leer el cuerpo de una respuesta (`.json().catch`) no cuenta: el fallo se ve en el código HTTP.
+- Cada evento nuevo, con su fila en la tabla «Registros» de `docs/OPERACIONES.md`: qué función, qué nivel y qué significa.
+- Cada archivo de código (`src/`, `netlify/functions/`, `assets/js/`, `scripts/`) sale en alguna prueba de `test/` o `test-web/`.
+- Prueba también el registro: que el fallo deja su `log(...)` con los datos útiles y sin emails ni claves.
 
 Antes del commit, repasa esta lista:
 
 1. **Lo normal:** que funciona como se pidió (con los datos de un socio real de ejemplo).
 2. **Los bordes:** vacío, cero, el máximo, el mínimo, fechas límite (cambio de día de LBANK a las 00:00 UTC+8, de mes, de hora en Madrid).
-3. **Los fallos de fuera:** LBANK, BingX, Supabase o Resend caídos, lentos o con respuestas raras. La web no se rompe y queda un `log('error'|'aviso', …)`.
+3. **Los fallos de fuera:** LBANK, BingX, Supabase o Resend caídos, lentos o con respuestas raras. La web no se rompe y queda un `log('error'|'aviso', …)` (o `logWeb` en la web) explicado en `docs/OPERACIONES.md`.
 4. **La seguridad:** sin sesión → 401; otro método → 405; datos mal formados → 400 sin detalles; un socio no ve datos de otro; sin emails ni claves en los registros.
 5. **La web:** si cambia una página o `main.js`, un test en el navegador (`test-web/`) que haga lo que haría el socio (hacer clic, rellenar, ver el resultado) en móvil y escritorio.
 6. **Las reglas del dueño:** si el cambio toca textos, que `test/web.test.js` las siga cumpliendo (y añade la regla nueva si el dueño da una).
@@ -18,7 +25,7 @@ Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreg
 
 ## 1. Pruebas automáticas (`npm test`)
 
-- `node --test test/*.test.js`: unas 310 pruebas que tardan pocos segundos.
+- `node --test test/*.test.js`: unas 600 pruebas que tardan pocos segundos.
 - Se ejecutan también en GitHub Actions (`.github/workflows/pruebas.yml`) en cada push, y en el build de Netlify. Ahí, además, se comprueba que `main.min.js` y `styles.min.css` están al día.
 - **No pueden llamar a internet.** Cada módulo recibe un `fetchImpl` falso; las cuentas usan `memoryAccounts()`, los contadores `memoryStats()` y los almacenes son `Map` en memoria.
 
@@ -40,10 +47,13 @@ Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreg
 | `seguridad.test.js` | Administración con 401, CORS, cabeceras, sin claves ni emails personales en el repo, carpetas internas fuera de la web, CSP de todas las páginas, `noopener`, sin `innerHTML`/`eval` |
 | `web.test.js` | La web sin navegador: enlaces internos que existen, enlaces de referido exactos, misma versión en todas las páginas, `lang`/título/viewport, `data-page` único, la app (manifest) y **las reglas de contenido del dueño** (sin «Recomendado», copy trading, torneo, ranking, racha, «del volumen»; con «No es un pago» y «no es una recomendación de inversión»; registro sin exchange elegido; marketing de exchanges solo en privado) |
 | `intradia.test.js` | Además: cada ruta de `API_ROUTES` está en `netlify/functions/api.mjs` y al revés |
+| `logs-y-pruebas.test.js` | **La regla de registros y pruebas en todo el proyecto**: ningún `catch` callado (registra, relanza o «sin log: motivo»), cada evento explicado en `docs/OPERACIONES.md`, niveles válidos, sin `console.*` en `src/`, y cada archivo de código con pruebas. El buscador de `catch` está en `test/helpers/catches.js` |
+| `demo.test.js` | Cuenta de demostración (PACOMASTER): el UID con espacios o minúsculas, nivel máximo, siempre los mismos datos, sin la comisión de hoy |
+| `scripts.test.js` | `scripts/check-uid.mjs`: sin UID o sin claves dice qué falta y no llama a LBANK |
 | `build.test.js` | El minificador |
 | `scalping`, `intradia`, `heatmap`, `ciclo`, `ballenas`, `noticias`, `logros`, `frescura` | Mercado e indicadores |
 
-Al añadir una función, añade su prueba en el archivo del tema. Para una ruta nueva, prueba también: 401 sin sesión (si es privada), 405 con otro método y que no devuelve detalles en los errores.
+Al añadir una función, añade su prueba en el archivo del tema, y sus registros (ver §0). Para una ruta nueva, prueba también: 401 sin sesión (si es privada), 405 con otro método y que no devuelve detalles en los errores.
 
 ## 1 bis. Pruebas en el navegador (`npm run test:web`)
 
@@ -69,6 +79,7 @@ NODE_PATH=$(npm root -g) npm run test:web     # aquí Playwright ya está instal
 | `test-web/cashback-hora.test.mjs` | La hora del pago del cashback (10:02 de China): «3:02» en invierno y «4:02» en verano en la portada (también los días del cambio de hora), la página de cashback y la tarjeta de Inicio; nunca «4:00» |
 | `test-web/velas.test.mjs` | Volume Profile, Fibonacci y EMA 200 con todas las monedas (también «Más monedas»): cada una con sus precios y desde nuestro servidor; si falla, desde OKX; si fallan los dos, aviso con la moneda, sin cifras de la anterior y aviso al servidor; cambios rápidos de moneda; el móvil |
 | `test-web/embudo.test.mjs` | El registro guiado como una persona: lo que se apunta en cada paso (LBANK y BingX, enlace o «ya tengo», errores, vuelve, confirmación), que los navegadores automáticos no cuentan y la administración (también que la tabla cabe en el móvil) |
+| `test-web/logs-web.test.mjs` | Registros de la web: `logWeb` manda los fallos capturados (tipo «capturado») y no los de red, los códigos de la API, los repetidos, más de 5 por página ni desde robots; una respuesta rota del ranking queda registrada; `logAdm` en la administración (sin email ni contraseña); el fondo animado de la portada carga sin errores |
 | `test-web/ayuda.mjs` | Arranca la web y la API local en puertos libres; `newPage()`, `memberToken()`, `memberAccount()`, `overflow()` |
 
 Para una página o un botón nuevos: añade el recorrido en `recorridos.test.mjs` (o un archivo nuevo `test-web/<tema>.test.mjs`). Las páginas nuevas entran solas en `paginas.test.mjs`.

@@ -17,7 +17,7 @@ export default async (request) => {
   }
   if (!accountsEnabled(env)) return log('error', 'ranking_fallo', { error: 'Supabase sin configurar' });
   const blobs = blobStore('socios-volumen');
-  const store = blobs && { get: (k) => blobs.get(k).catch(() => null), set: (k, v) => blobs.set(k, v) };
+  const store = blobs && { get: (k) => blobs.get(k).catch(() => null /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */), set: (k, v) => blobs.set(k, v) };
   try {
     await buildRanking({ env, accounts: supabaseAccounts(env), store });
   } catch (err) {

@@ -3,6 +3,8 @@
 // desde dónde se conecte el socio (región, bloqueadores, red). Las mismas
 // que pedía la web: 300 recientes y `paginas` de 100 más antiguas, con el
 // volumen en USDT.
+import { log } from './log.js';
+
 const OKX = 'https://www.okx.com/api/v5/market';
 
 // Temporalidades de la web (VP_TFS y FIB_TFS en main.js) → barra de OKX y
@@ -30,7 +32,7 @@ export async function okxBars(coin, tf, pages = 3, fetchImpl = fetch) {
   const { bar } = VELAS_TFS[tf];
   let rows = await okxGet(`candles?instId=${inst}&bar=${bar}&limit=300`, fetchImpl);
   for (let i = 0; i < pages && rows.length; i++) {
-    const older = await okxGet(`history-candles?instId=${inst}&bar=${bar}&limit=100&after=${rows.at(-1)[0]}`, fetchImpl).catch(() => []);
+    const older = await okxGet(`history-candles?instId=${inst}&bar=${bar}&limit=100&after=${rows.at(-1)[0]}`, fetchImpl).catch((err) => (log('aviso', 'velas_historial_fallo', { inst, tf, error: err.message }), []));
     if (!older.length) break;
     rows = rows.concat(older);
   }

@@ -114,7 +114,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `api` | api | info / aviso / error | **Cada petición**: `ruta`, `metodo`, `estado` y `ms` (sin IP ni datos). 5xx = error; 403 y 429 = aviso |
 | `api_error` | api | error | Respuesta 5xx (`ruta`, `estado`) |
 | `email_enviado`, `email_fallo` | api, correos-job, informe-job, vigilancia | info / error | **Cada email**: `tipo`, `asunto`, `ms` y, si falla, `error`. Nunca el destinatario. Los fallos suman `emails:fallo` |
-| `web_error` | api (`POST /api/error`) | aviso | Error de JavaScript en el navegador de un socio: `pagina`, `mensaje`, `fuente`, `linea`, `tipo` (error o promesa). Como mucho 5 por página. «Velas sin cargar: ETH 15m (…)»: un gráfico no pudo cargar las velas ni de nuestro servidor ni de OKX |
+| `web_error` | api (`POST /api/error`) | aviso | Error de JavaScript en el navegador de un socio: `pagina`, `mensaje`, `fuente`, `linea`, `tipo` (error, promesa o «capturado»: un fallo que la web capturó con `logWeb('dónde', err)` o, en la administración, `logAdm`; el mensaje empieza por el «dónde»). Como mucho 5 por página. «Velas sin cargar: ETH 15m (…)»: un gráfico no pudo cargar las velas ni de nuestro servidor ni de OKX |
 | `salud_ok`, `salud_alerta` | vigilancia-cron | info / error | Resultado de cada hora: `problemas`, `nuevos`, `arreglados` y los tiempos de la web y la API |
 | `salud_aviso_fallo` | vigilancia-cron | error | No se pudo mandar el email de aviso (se reintenta en 1 h; la vigilancia de GitHub avisa aparte) |
 | `salud_mal` | api (`/api/salud`) | aviso | La salud dio algo mal (`servicios`) |
@@ -135,7 +135,32 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `cashback_solicitado`, `cashback_revisado` | api | info | Solicitudes de cashback (`cuenta`, `estado`) |
 | `api_inesperado` | api | error | Excepción no prevista (`error`) |
 | `baja`, `alta` | api | info | Un socio se dio de baja o volvió a apuntarse (`cuenta`) |
-| `estadisticas_fallo` | todas | aviso | No se pudo sumar un contador (Supabase). No rompe nada |
+| `estadisticas_fallo` | todas | aviso | No se pudo sumar un contador (Supabase). No rompe nada (`donde`: vigilancia, informe…) |
+| `estadisticas_sin_leer` | api, informe-job | aviso | No se pudieron leer los contadores de un día (Supabase): esas cifras salen a 0 (`dia`) |
+| `blobs_no_disponible`, `blobs_lectura_fallo`, `blobs_escritura_fallo` | todas | error | Netlify Blobs (los almacenes: volumen, límites, fotos, ranking…) no respondió (`almacen`). Lo que dependía de él sigue sin él |
+| `salud_base_datos_fallo` | api (`/api/salud`) | aviso | La salud no pudo leer la base de datos (`error`) |
+| `admin_uid`, `admin_uid_devuelto` | api | info | «Consultar UID» en la administración (`dias`) |
+| `admin_exchange`, `admin_revenue`, `admin_kickback` | api | aviso | La administración pidió datos y algún exchange falló (`exchange`, `errores`). Salen también en pantalla |
+| `afiliados_errores`, `afiliados_cuentas_sin_leer` | api | aviso | Pestaña de exchanges de la administración: lo que LBANK o BingX no dieron (`errores`), o no se pudieron leer las cuentas |
+| `panel_ranking_sin_leer`, `panel_historial_sin_leer` | api | aviso | Panel de la administración: no se pudo leer el ranking o el historial de volumen de algún socio (`fallos`): esas cifras salen sin él |
+| `revenue_errores` | api | aviso | Ingresos de la administración: lo que LBANK o BingX no dieron (`periodo`, `errores`) |
+| `kickback_fallo` | api | aviso | «Comprobar el 10 %»: una parte que LBANK no dio (`parte`, `error`) |
+| `bingx_deposito_sin_comprobar` | api, correos-job | aviso | BingX no dijo si un socio depositó: se vuelve a mirar más tarde |
+| `lbank_comision_sin_comprobar`, `lbank_deposito_sin_comprobar`, `lbank_volumen_hoy_sin_comprobar` | api | aviso | LBANK no dio la comisión pagada, el depósito o el volumen de hoy de un socio: la web enseña lo último que se sabía |
+| `consulta_depositos_fallo` | api | aviso | «Consultar UID»: LBANK no dio los depósitos |
+| `cashback_datos_sin_guardar` | api | aviso | No se guardaron las cifras de una solicitud de cashback (Supabase) |
+| `email_aviso_contrasena_fallo` | api | aviso | No salió el email de aviso «cambiaste tu contraseña» |
+| `logros_fallo` | api | error | No se pudieron leer o guardar los logros de un socio |
+| `ciclo_fuente_fallo`, `noticias_fuente_fallo` | api | aviso | Una fuente del ciclo de mercado o de las noticias no respondió: sale con las demás |
+| `velas_historial_fallo` | api | aviso | OKX no dio las velas antiguas de un gráfico: sale con las recientes (`inst`, `tf`) |
+| `correos_fallo` | correos-job | error | La revisión de correos falló entera (`error`) |
+| `correos_prueba`, `correos_prueba_fallo` | api | info / error | Botón «Correos de prueba» de la administración: cuántos salieron (`n`, `exchange`) o por qué no |
+| `informe_dinero_fallo`, `informe_mercado_fallo`, `informe_volumen_fallo` | informe-job | aviso | El informe no pudo leer el dinero de los socios, el mercado o el volumen: sale sin esa parte |
+| `informe_solicitudes_sin_leer`, `informe_uid_sin_comprobar` | informe-job, api | aviso | El informe no pudo leer las solicitudes de cashback, o comprobar los UID nuevos |
+| `dinero_saldos_sin_leer`, `dinero_saldos_sin_guardar` | informe-job | aviso | No se pudieron leer o guardar los saldos del informe anterior (`v1/informe/saldos`): ese día no hay pérdidas ni liquidaciones |
+| `ranking_sin_clave` | ranking-job | aviso | Llamada sin la clave interna |
+| `vigilancia_fallo` | vigilancia-cron | error | La vigilancia de cada hora falló entera (`error`) |
+| `frescura_cron`, `frescura_fallo` | frescura | aviso / error | Medición temporal (hasta el 28-12-2026): el cron no devolvió 202 o la medición falló |
 
 ## Vigilancia: si algo se cae
 
@@ -167,6 +192,8 @@ Hay dos vigilancias, para que una avise aunque la otra caiga:
 ## Errores de la web (navegador)
 
 La web (`assets/js/main.js`, arriba del todo) manda a `POST /api/error` los errores de JavaScript que ven los socios: la página (sin parámetros), el mensaje y el archivo/línea. Nada del socio. Como mucho 5 por página, sin repetir, y no los de extensiones del navegador ni los fallos de red. Quedan como `web_error` y suman `errores:web`.
+
+Además, los fallos que la web **captura** (un `catch`) van al mismo registro con `logWeb('dónde', err)` (en la administración, `logAdm`): `web_error` con `tipo` «capturado» y el mensaje empezando por el «dónde» (p. ej. «ranking: Unexpected token <»). No se mandan los fallos de red (sin conexión: la vigilancia mira si la API está caída) ni las respuestas de la API con código (`no_deposit`, `unavailable`…: esas ya las registra el servidor). Los `catch` que no registran dicen por qué con `// sin log: motivo` (p. ej. el almacenamiento del navegador en modo privado). `test/logs-y-pruebas.test.js` lo comprueba en todo el código.
 
 ## Seguridad y pruebas
 

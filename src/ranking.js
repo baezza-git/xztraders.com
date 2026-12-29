@@ -104,7 +104,7 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
   if (!cfg.apiKey || !cfg.secretKey) throw new Error('LBANK sin configurar');
   if (!accounts?.forRanking) throw new Error('sin cuentas');
   const semana = weekStart(now);
-  const prev = store ? await store.get(RANKING.key).catch(() => null) : null;
+  const prev = store ? await store.get(RANKING.key).catch(() => null /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */) : null;
   const prevVol = new Map(prev?.semana === semana ? (prev.filas || []).map((f) => [f.uid, f.volumen]) : []);
   const list = rankingAccounts(await accounts.forRanking());
   const deadline = clock() + RANKING.budgetMs;
@@ -175,6 +175,7 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
         const v = Math.abs(Number(data?.turnover));
         volumen = Number.isFinite(v) ? v : 0;
       } catch (err) {
+        // sin log: se cuentan y se registran juntos al final (ranking_incompleto)
         if (notInTeam(err)) {
           fuera += 1;
           fueraUid.add(who.uid);
@@ -195,6 +196,7 @@ export async function buildRanking({ env, accounts, store, fetchImpl = fetch, no
         total = got.total;
         since = got.since;
       } catch (err) {
+        // sin log: se cuentan y se registran juntos al final (ranking_incompleto, rango_fallos)
         if (!notInTeam(err)) {
           vidaFallos += 1;
           ultimoError ??= errText(err);

@@ -249,7 +249,7 @@ export function rankForVolume(volume) {
 function safeUrl(value) {
   try {
     return new URL(value).protocol === 'https:' ? value : null;
-  } catch {
+  } catch { // sin log: enlace no válido, se descarta (no es un fallo)
     return null;
   }
 }

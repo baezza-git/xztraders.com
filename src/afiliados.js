@@ -27,6 +27,7 @@
    LBANK, que comparte con las entradas de los socios.
    ========================================================================== */
 
+import { log } from './log.js';
 import { lbankGet } from './lbank.js';
 import { parseUid, readConfig } from './member.js';
 import { bingxConfig, bingxGet, hasBingx } from './bingx.js';
@@ -140,10 +141,18 @@ export async function exchangeStats({ env, accounts, fetchImpl = fetch, now = Da
   if (!fresh && state.result && now - state.at < EX_CACHE_MS) return state.result;
   if (state.pending) return state.pending;
   state.pending = (async () => {
-    const all = accounts ? await accounts.all().catch(() => []) : [];
+    const all = accounts
+      ? await accounts.all().catch((err) => {
+          log('aviso', 'afiliados_cuentas_sin_leer', { error: err.message });
+          return [];
+        })
+      : [];
     const deadline = clock() + BUDGET_MS;
     const [lbank, bingx] = await Promise.all([lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }), bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline })]);
     const result = { actualizado: now, dia: exchangeDay(now), lbank, bingx };
+    // Los fallos de cada parte se juntan en «errores» (se ven en la administración) y aquí van al registro.
+    const errores = [...(lbank.errores || []).map((e) => `LBANK ${e}`), ...(bingx.errores || []).map((e) => `BingX ${e}`)];
+    if (errores.length) log('aviso', 'afiliados_errores', { errores });
     state.result = result;
     state.at = now;
     return result;
@@ -174,6 +183,7 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
     try {
       await fn();
     } catch (err) {
+      // sin log: se registran juntos en exchangeStats (afiliados_errores)
       out.errores.push(`${name}: ${errText(err)}`);
     }
   };
@@ -182,6 +192,7 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
   try {
     owner = await cachedOwner(get, cfg, now);
   } catch (err) {
+    // sin log: se registran juntos en exchangeStats (afiliados_errores)
     out.errores.push(`dueño de la clave: ${errText(err)}`);
     return out;
   }
@@ -293,6 +304,7 @@ async function bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
     out.dias = Object.entries(vol).map(([dia, v]) => ({ dia, vol: money(v) }));
     out.operan = active.size;
   } catch (err) {
+    // sin log: se registran juntos en exchangeStats (afiliados_errores)
     out.errores.push(`volumen: ${errText(err)}`);
   }
   // Invitados (todos, sin fechas; 10 minutos de caché): registros como en LBANK.
@@ -303,6 +315,7 @@ async function bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
       .filter((m) => m.uid);
     Object.assign(out, registrations(people, all, 'bingx', now));
   } catch (err) {
+    // sin log: se registran juntos en exchangeStats (afiliados_errores)
     out.errores.push(`registros: ${errText(err)}`);
   }
   return out;

@@ -125,7 +125,7 @@ export async function memberVolumes({ accounts, store, now = Date.now() }) {
   const read = async (key) => {
     try {
       return (await store.get(key))?.days || {};
-    } catch {
+    } catch { // sin log: se cuentan y se registran juntos (panel_historial_sin_leer)
       fallos += 1;
       return {};
     }
@@ -166,7 +166,7 @@ export async function adminPanel({ accounts, stats, store, now = Date.now(), vis
   const inRange = (d) => Boolean(d) && d >= range.desde && d <= range.hasta;
   const [all, counters] = await Promise.all([
     accounts.all(),
-    Promise.all(range.dias.map((d) => (stats ? stats.day(d).catch(() => ({})) : {}))),
+    Promise.all(range.dias.map((d) => (stats ? stats.day(d).catch((err) => (log('aviso', 'estadisticas_sin_leer', { dia: d, error: err.message }), {})) : {}))),
   ]);
   const list = all.filter((a) => !a.master);
   const vol = await memberVolumes({ accounts: list, store, now });

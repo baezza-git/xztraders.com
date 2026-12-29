@@ -33,7 +33,7 @@ function initialData(html) {
   if (end < 0) return null;
   try {
     return JSON.parse(html.slice(from, end));
-  } catch {
+  } catch { // sin log: página sin los datos; quien llama lo trata como «sin datos»
     return null;
   }
 }

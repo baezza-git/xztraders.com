@@ -16,6 +16,7 @@
    tradingVolume (o swapTradingVolume) solo de los UID con directInvitation
    de /account/inviteAccountList.
    Se guarda 10 minutos por periodo (2 minutos «hoy»). */
+import { log } from './log.js';
 import { lbankGet } from './lbank.js';
 import { readConfig } from './member.js';
 import { bingxConfig, bingxGet, hasBingx } from './bingx.js';
@@ -84,6 +85,9 @@ export async function revenue({ env, periodo = '30', fetchImpl = fetch, now = Da
       completo: parts.every((p) => !p.errores.length && p.comisionOk !== false && p.comision != null),
     },
   };
+  // Los fallos de cada parte se juntan en «errores» (se ven en la administración) y aquí van al registro.
+  const errores = [...(lbank.errores || []).map((e) => `LBANK ${e}`), ...(bingx.errores || []).map((e) => `BingX ${e}`)];
+  if (errores.length) log('aviso', 'revenue_errores', { periodo: key, errores });
   // Con errores no se guarda: se reintenta en la siguiente consulta.
   if (!lbank.errores?.length && !bingx.errores?.length) cache.set(key, { at: now, data });
   return data;
@@ -118,6 +122,7 @@ async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
     const ownerId = String(owner.openId || owner.numOpenId).toUpperCase();
     direct = new Set(members.filter((m) => m?.directInvitation).map((m) => String(m.openId || '').toUpperCase()).filter((u) => u && u !== ownerId));
   } catch (err) {
+    // sin log: se registran juntos en revenue (revenue_errores)
     out.errores.push(`equipo: ${errText(err)}`);
     return out;
   }
@@ -131,6 +136,7 @@ async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
       out.comision = money(rows.reduce((t, r) => t + num(r.returnCommission), 0));
       out.operaron = new Set(rows.filter(isDirect).filter((r) => num(r.fee) > 0 || num(r.returnCommission) > 0).map((r) => r.openId)).size;
     } catch (err) {
+      // sin log: se registran juntos en revenue (revenue_errores)
       out.comision = null;
       out.errores.push(`comisión de hoy: ${errText(err)}`);
     }
@@ -141,6 +147,7 @@ async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
     out.volumen = money(rows.reduce((s, r) => s + num(r.turnover), 0));
     out.operaron = new Set(rows.filter((r) => num(r.turnover) > 0).map((r) => r.openId)).size;
   } catch (err) {
+    // sin log: se registran juntos en revenue (revenue_errores)
     out.errores.push(`volumen: ${errText(err)}`);
   }
   // Lo que te ha pagado LBANK (spot y futuros, en USDT), como «Tu comisión» de Estadísticas.
@@ -148,6 +155,7 @@ async function lbankRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
     const rows = await get('/affiliate-api/v2/commission/stats/symbol/list', { ...owner, tradeType: '10', startTime: desde, endTime: hasta, start: 0, pageSize: 100 });
     out.comision = money((Array.isArray(rows) ? rows : []).reduce((s, r) => s + num(r.usdtAmount), 0));
   } catch (err) {
+    // sin log: se registran juntos en revenue (revenue_errores)
     out.comision = null;
     out.errores.push(`comisión: ${errText(err)}`);
   }
@@ -163,6 +171,7 @@ async function bingxRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
     const team = await cachedBingxTeam(env, { fetchImpl, now, sleep, clock, deadline });
     direct = new Set(team.filter((m) => m?.directInvitation).map((m) => String(m.uid)));
   } catch (err) {
+    // sin log: se registran juntos en revenue (revenue_errores)
     out.errores.push(`equipo: ${errText(err)}`);
     return out;
   }
@@ -206,6 +215,7 @@ async function bingxRevenue({ env, fetchImpl, now, sleep, clock, deadline, desde
       out.sinDatos = true;
     }
   } catch (err) {
+    // sin log: se registran juntos en revenue (revenue_errores)
     out.errores.push(`volumen: ${errText(err)}`);
   }
   return out;

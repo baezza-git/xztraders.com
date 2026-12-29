@@ -289,7 +289,7 @@ if (canvas) {
   try {
     init(canvas);
   } catch (err) {
-    // Sin WebGL: se queda el fondo CSS.
+    // sin log: sin WebGL se queda el fondo CSS (no es un fallo de la web).
     console.warn('Beams: WebGL no disponible', err);
   }
 }

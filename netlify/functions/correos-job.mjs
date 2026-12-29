@@ -18,7 +18,7 @@ export default async (request) => {
   }
   if (!accountsEnabled(env)) return log('error', 'correos_sin_config', { falta: 'Supabase o Resend' });
   const volume = blobStore('socios-volumen');
-  const store = volume && { get: (k) => volume.get(k).catch(() => null), set: (k, v) => volume.set(k, v).catch(() => {}) };
+  const store = volume && { get: (k) => volume.get(k).catch(() => null /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */), set: (k, v) => volume.set(k, v).catch(() => {} /* sin log: blobs.js ya lo registra (blobs_lectura_fallo / blobs_escritura_fallo) */) };
   const limitStore = blobStore('socios-limites', { consistency: 'strong' });
   try {
     const result = await runMailJob({ env, accounts: supabaseAccounts(env), mailer: loggedMailer(resendMailer(env), { tipo: 'auto' }), check: mailCheck(env, { store, limitStore }), stats: supabaseStats(env) });
