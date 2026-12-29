@@ -18767,3 +18767,339 @@ body[data-page="panel"] .page-head + section {
   font-size: 13.5px;
   font-weight: 600;
 }
+
+/* ---------- Administración: Resumen y Socios por día, semana o mes
+   (admin.js «Panel», GET /api/admin/panel). ---------- */
+.adm-side__badge--n {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-2);
+}
+
+.adm-pn__bar {
+  margin-top: 14px;
+}
+
+.adm-pn__bar.is-loading {
+  opacity: 0.65;
+}
+
+.adm-pn__period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-pn__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-pn__arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.adm-pn__arrow:disabled,
+.adm-pn__today:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.adm-pn__name {
+  min-width: 120px;
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.adm-pn__today {
+  min-height: 36px;
+  padding: 6px 14px;
+}
+
+.adm-pn__date {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+.adm-pn__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-pn__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.adm-pn__list li:last-child {
+  border-bottom: 0;
+}
+
+.adm-pn__who {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-pn__val {
+  flex: none;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-pn__more {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--accent, #a99bff);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Socios: filtros, búsqueda, orden y tabla. */
+.adm-so__tools {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.adm-so__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-so__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-so__chip b {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-so__chip[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: #0a0a0a;
+}
+
+.adm-so__chip[aria-pressed='true'] b {
+  background: rgba(0, 0, 0, 0.12);
+  color: #0a0a0a;
+}
+
+.adm-so__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.adm-so__search,
+.adm-so__sort {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.adm-so__search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.adm-so__count {
+  margin: 14px 0 8px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.adm-so__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.adm-so__table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.adm-so__table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.adm-so__table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.adm-so__who {
+  display: grid;
+  gap: 2px;
+}
+
+.adm-so__who small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.adm-so__num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.adm-so__table td.is-yes {
+  color: #8ee6b4;
+  font-weight: 650;
+}
+
+.adm-so__table td.is-no {
+  color: #f5d27a;
+  font-weight: 650;
+}
+
+.adm-so__tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.adm-so__tag.is-ok {
+  background: rgba(46, 204, 143, 0.15);
+  color: #8ee6b4;
+}
+
+.adm-so__tag.is-mid {
+  background: rgba(124, 108, 255, 0.18);
+  color: #c4bbff;
+}
+
+.adm-so__tag.is-warn {
+  background: rgba(245, 210, 122, 0.15);
+  color: #f5d27a;
+}
+
+.adm-so__tag.is-bad {
+  background: rgba(255, 107, 107, 0.15);
+  color: #ff9b9b;
+}
+
+.adm-so__tag.is-off {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-3);
+}
+
+/* En el móvil, cada socio es una tarjeta (sin deslizar de lado). */
+@media (max-width: 760px) {
+  .adm-pn__name {
+    min-width: 0;
+  }
+
+  .adm-so__table thead {
+    display: none;
+  }
+
+  .adm-so__table,
+  .adm-so__table tbody,
+  .adm-so__table tr,
+  .adm-so__table td {
+    display: block;
+    width: 100%;
+  }
+
+  .adm-so__table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 12px;
+    margin-bottom: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .adm-so__table td {
+    overflow: hidden;
+    padding: 4px 0;
+    border: 0;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .adm-so__table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-3);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .adm-so__table td.adm-so__first {
+    grid-column: 1 / -1;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .adm-so__table td.adm-so__first::before {
+    content: none;
+  }
+}

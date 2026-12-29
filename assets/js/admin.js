@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Administración (/socios/admin/): estadísticas en directo, solicitudes de
+   Administración (/socios/admin/): resumen y socios por día, semana o mes,
+   estadísticas en directo, solicitudes de
    cashback (aprobar o rechazar) y Consultar UID (volumen, comisión y depósitos). Se entra con el email y la contraseña de la cuenta master
    (POST /api/admin/login); la sesión (8 horas) se guarda solo en esta pestaña.
    ========================================================================== */
@@ -58,6 +59,7 @@
     showCashback(json);
     showTab(location.hash.slice(1), false);
     loadStats();
+    loadPanel(true);
     return true;
   }
 
@@ -75,6 +77,7 @@
     if (scroll) document.querySelector('.adm-layout')?.scrollIntoView({ block: 'start' });
     if (pane.id === 'estadisticas' && $('[data-adm-content]') && !$('[data-adm-content]').hidden) loadStats();
     if (pane.id === 'revenue' && store.get()) loadRevenue();
+    if ((pane.id === 'resumen' || pane.id === 'socios') && store.get() && !$('[data-adm-content]').hidden) loadPanel();
   }
   // Los enlaces internos (#pagos-volumen…) también cambian de sección.
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -855,6 +858,332 @@
     }),
   );
   $('[data-adm-st-reload]').addEventListener('click', loadStats);
+
+  // ---------- Resumen y Socios por día, semana o mes (GET /api/admin/panel, src/panel.js) ----------
+  // Las dos pestañas usan el mismo periodo y los mismos datos.
+
+  const PN_API = `${BASE}/panel`;
+  const PN_EVERY_MS = 60_000;
+  const PN_VIEWS = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']];
+  const PN_PHASE = { uid: 'UID sin validar', deposito: 'Sin depósito', operar: 'Depositó, sin operar', activo: 'Opera', inactivo: 'Inactivo', sin_confirmar: 'Sin confirmar email' };
+  const PN_TONE = { uid: 'bad', deposito: 'warn', operar: 'mid', activo: 'ok', inactivo: 'off', sin_confirmar: 'off' };
+  const pn = { vista: 'dia', fecha: null, data: null, busy: false, timer: 0, filtro: 'todos', q: '', orden: 'volumen' };
+  const vol = (n) => (n == null ? '—' : nf.format(Math.round(n)));
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : '—');
+  const dateShort = (iso) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Europe/Madrid' }) : '—');
+  const ago = (iso) => {
+    if (!iso) return '—';
+    const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+    return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} d`;
+  };
+  const who = (s) => s.alias || s.email;
+  const pnVisible = () => !$('[data-adm-content]').hidden && (!$('#resumen').hidden || !$('#socios').hidden) && document.visibilityState === 'visible';
+
+  async function loadPanel(force = false) {
+    clearTimeout(pn.timer);
+    if (!pnVisible() || pn.busy) return;
+    if (pn.data) renderPanel();
+    if (!force && pn.data && Date.now() - pn.data.at < 30_000) return;
+    pn.busy = true;
+    document.querySelectorAll('[data-adm-pn-bar]').forEach((b) => b.classList.add('is-loading'));
+    const q = new URLSearchParams({ vista: pn.vista, ...(pn.fecha ? { fecha: pn.fecha } : {}) });
+    const json = await fetch(`${PN_API}?${q}`, { headers: { Authorization: `Bearer ${store.get()}` } })
+      .then((res) => res.json())
+      .catch(() => ({ code: 'unavailable' }));
+    pn.busy = false;
+    document.querySelectorAll('[data-adm-pn-bar]').forEach((b) => b.classList.remove('is-loading'));
+    if (expired(json)) return;
+    document.querySelectorAll('[data-adm-pn-msg]').forEach((m) => {
+      m.hidden = Boolean(json.ok);
+      m.textContent = json.ok ? '' : `${ERRORS[json.code] || 'No se ha podido cargar.'} Se reintenta solo.`;
+    });
+    if (json.ok) {
+      pn.data = { ...json.panel, at: Date.now() };
+      pn.fecha = json.panel.periodo.fecha;
+      renderPanel();
+    }
+    pn.timer = setTimeout(() => loadPanel(true), PN_EVERY_MS);
+  }
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && loadPanel(true));
+
+  const go = (vista, fecha) => {
+    pn.vista = vista;
+    pn.fecha = fecha;
+    loadPanel(true);
+  };
+
+  // Barra del periodo: Día · Semana · Mes, ‹ nombre ›, Hoy y una fecha.
+  function periodBar() {
+    const p = pn.data?.periodo;
+    const bar = el('div', 'adm-pn__period');
+    const seg = el('div', 'adm-st__seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Periodo');
+    for (const [v, name] of PN_VIEWS) {
+      const b = el('button', '', name);
+      b.type = 'button';
+      b.dataset.admPnView = v;
+      b.setAttribute('aria-pressed', String(pn.vista === v));
+      b.addEventListener('click', () => go(v, pn.fecha));
+      seg.append(b);
+    }
+    const nav = el('div', 'adm-pn__nav');
+    const arrow = (txt, label, fecha, key) => {
+      const b = el('button', 'adm-pn__arrow', txt);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.dataset.admPn = key;
+      b.disabled = !fecha;
+      b.addEventListener('click', () => fecha && go(pn.vista, fecha));
+      return b;
+    };
+    const name = el('strong', 'adm-pn__name', p ? p.nombre : '…');
+    name.dataset.admPnName = '';
+    if (p && p.desde !== p.hasta) name.title = `${p.desde} → ${p.hasta}`;
+    nav.append(arrow('‹', 'Periodo anterior', p?.anterior, 'prev'), name, arrow('›', 'Periodo siguiente', p?.siguiente, 'next'));
+    const today = el('button', 'btn btn--line adm-pn__today', 'Hoy');
+    today.type = 'button';
+    today.dataset.admPn = 'hoy';
+    today.disabled = !p || (p.desde <= p.hoy && p.hoy <= p.hasta);
+    today.addEventListener('click', () => go(pn.vista, null));
+    const pick = el('input', 'adm-pn__date');
+    pick.type = 'date';
+    pick.setAttribute('aria-label', 'Ir a una fecha');
+    pick.dataset.admPnDate = '';
+    if (p) {
+      pick.max = p.hoy;
+      pick.value = p.fecha;
+    }
+    pick.addEventListener('change', () => pick.value && go(pn.vista, pick.value));
+    bar.append(seg, nav, today, pick);
+    return bar;
+  }
+
+  // Gráfico del periodo: volumen de los socios cada día; +N: cuentas nuevas.
+  function pnChart(serie) {
+    const box = el('div', 'adm-st__chart');
+    const hasVol = serie.some((d) => d.volumen > 0);
+    const max = Math.max(...serie.map((d) => (hasVol ? d.volumen || 0 : d.paginas)), 1);
+    for (const d of serie) {
+      const n = hasVol ? d.volumen || 0 : d.paginas;
+      const col = el('div', 'adm-st__col');
+      col.title = `${shortDay(d.dia)}: ${vol(d.volumen)} de Vol. Trading · ${nf.format(d.cuentas)} cuentas nuevas · ${nf.format(d.paginas)} páginas vistas`;
+      const bar = el('span', 'adm-st__colbar');
+      bar.style.setProperty('--h', `${Math.max(2, (n / max) * 100)}%`);
+      if (d.cuentas) bar.append(el('b', 'adm-st__reg', `+${d.cuentas}`));
+      col.append(el('small', 'adm-st__colnum', n ? shortUsd(n) : ''), bar, el('span', 'adm-st__coldate', shortDay(d.dia).replace('.', '')));
+      box.append(col);
+    }
+    const wrap = el('div');
+    wrap.append(box, el('p', 'adm-st__legend', `Barras: ${hasVol ? 'Vol. Trading de los socios (LBANK)' : 'páginas vistas'} cada día. +N: cuentas nuevas.`));
+    return wrap;
+  }
+
+  // Lista corta con enlace a Socios con ese filtro.
+  function shortList(rows, empty, cols, filter) {
+    if (!rows.length) return el('p', 'adm-st__empty', empty);
+    const list = el('ul', 'adm-pn__list');
+    for (const r of rows.slice(0, 8)) {
+      const li = el('li');
+      li.append(el('span', 'adm-pn__who', who(r)), el('span', 'adm-pn__val', cols(r)));
+      list.append(li);
+    }
+    const out = el('div');
+    out.append(list);
+    if (filter) {
+      const more = el('a', 'adm-pn__more', rows.length > 8 ? `Ver los ${rows.length} en Socios →` : 'Ver en Socios →');
+      more.href = '#socios';
+      more.addEventListener('click', () => (pn.filtro = filter));
+      out.append(more);
+    }
+    return out;
+  }
+
+  function funnel(rows) {
+    const top = rows[0]?.[1] || 0;
+    const list = el('ul', 'adm-st__bars adm-pn__funnel');
+    rows.forEach(([name, n], i) => {
+      const li = el('li');
+      const bar = el('span', 'adm-st__bar');
+      bar.style.setProperty('--w', `${Math.max(2, top ? (n / top) * 100 : 0)}%`);
+      li.append(el('span', 'adm-st__name', name), el('span', 'adm-st__num', `${nf.format(n)}${i ? ` · ${pct(n, rows[i - 1][1])}` : ''}`), bar);
+      list.append(li);
+    });
+    return list;
+  }
+
+  function renderResumen(d) {
+    const t = d.totales;
+    const e = d.enPeriodo;
+    const p = d.periodo;
+    const chip = $('[data-adm-pn-chip]');
+    chip.hidden = false;
+    chip.textContent = `Actualizado ${hour(d.actualizado).slice(0, 5)}`;
+    const inP = p.vista === 'dia' ? (p.nombre === 'Hoy' || p.nombre === 'Ayer' ? p.nombre.toLowerCase() : `el ${p.nombre}`) : p.vista === 'semana' ? 'en la semana' : 'en el mes';
+    const out = [
+      card('Socios ahora', kpis([
+        ['Registrados en la web', t.cuentas, `${nf.format(t.confirmados)} confirmados · ${nf.format(t.sinConfirmar)} sin confirmar`],
+        ['Con depósito', t.conDeposito, `${pct(t.conDeposito, t.confirmados)} de los confirmados`, 'up'],
+        ['Sin depósito', t.sinDeposito, 'hay que animarles', t.sinDeposito ? 'warn' : ''],
+        ['Operan', t.operan, `${nf.format(t.sinOperar)} depositaron y no operan`],
+        ['UID sin validar', t.uidMal, 'no son referidos tuyos', t.uidMal ? 'warn' : ''],
+        ['Vol. Trading total', vol(t.vida), 'de siempre, socios de LBANK'],
+        ['LBANK · BingX', `${nf.format(t.lbank)} · ${nf.format(t.bingx)}`, 'socios confirmados'],
+        ['Cashback pendiente', t.cashbackPendiente, 'por aprobar', t.cashbackPendiente ? 'warn' : ''],
+      ])),
+      card(`${p.nombre}${p.vista === 'dia' ? '' : ` (${shortDay(p.desde)} – ${shortDay(p.hasta)})`}`, kpis([
+        ['Cuentas nuevas', e.cuentas, `${nf.format(e.confirmados)} confirmaron el email`, e.cuentas ? 'up' : ''],
+        ['Depósitos nuevos', e.depositos, '', e.depositos ? 'up' : ''],
+        ['Primeras operaciones', e.primeras, '', e.primeras ? 'up' : ''],
+        ['Vol. Trading', vol(e.volumen), d.volumenOk ? `${nf.format(e.operaron || 0)} socios operaron` : 'sin datos de LBANK'],
+        ['Socios que entraron', e.activos, `${nf.format(e.entradas)} entradas a la cuenta`],
+        ['Páginas vistas', e.paginas, `${nf.format(e.visitas)} visitas nuevas`],
+        ['Solicitudes de cashback', e.cashback],
+      ])),
+    ];
+    if (d.serie.length > 1) out.push(card(`Día a día · ${p.nombre}`, pnChart(d.serie)));
+    const two = el('div', 'adm-st__two');
+    const top = d.socios.filter((s) => s.volumen > 0).sort((a, b) => b.volumen - a.volumen);
+    const noDep = d.socios.filter((s) => s.deposito === false).sort((a, b) => Date.parse(b.alta || 0) - Date.parse(a.alta || 0));
+    const nuevos = d.socios.filter((s) => s.nuevo).sort((a, b) => Date.parse(b.alta || 0) - Date.parse(a.alta || 0));
+    two.append(
+      card('Embudo de socios', funnel(d.embudo)),
+      card(`Más volumen ${inP}`, shortList(top, d.volumenOk ? 'Nadie ha operado en este periodo.' : 'LBANK aún no ha dado el volumen.', (s) => `${vol(s.volumen)}${s.rango ? ` · ${s.rango}` : ''}`, 'volumen')),
+      card(`Sin depósito (${noDep.length})`, shortList(noDep, '¡Todos han depositado!', (s) => `alta ${ago(s.alta)}`, 'sin_deposito')),
+      card(`Nuevos ${inP} (${nuevos.length})`, shortList(nuevos, 'Nadie nuevo en este periodo.', (s) => `${s.exchange} · ${PN_PHASE[s.fase] || 'Sin revisar'}`, 'nuevos')),
+    );
+    out.push(two);
+    out.push(el('p', 'adm-st__legend', `Días de España. Vol. Trading: futuros de LBANK${d.volumenActualizado ? `, actualizado a las ${hour(d.volumenActualizado).slice(0, 5)}` : ''} (cada hora, con el ranking); BingX no lo da por socio. Depósito y fase: de la última revisión con el exchange.`));
+    $('[data-adm-pn-out]').replaceChildren(...out);
+  }
+
+  // ---------- Socios: filtros, búsqueda, orden, tabla y CSV ----------
+
+  const SO_FILTERS = [
+    ['todos', 'Todos', () => true],
+    ['con_deposito', 'Con depósito', (s) => s.deposito === true],
+    ['sin_deposito', 'Sin depósito', (s) => s.deposito === false],
+    ['operan', 'Operan', (s) => s.fase === 'activo'],
+    ['volumen', 'Con volumen', (s) => s.volumen > 0],
+    ['uid', 'UID sin validar', (s) => s.fase === 'uid'],
+    ['sin_confirmar', 'Sin confirmar', (s) => !s.confirmado],
+    ['nuevos', 'Nuevos del periodo', (s) => s.nuevo],
+  ];
+  const SO_SORT = {
+    volumen: (a, b) => (b.volumen || 0) - (a.volumen || 0) || (b.vida || 0) - (a.vida || 0),
+    vida: (a, b) => (b.vida || 0) - (a.vida || 0),
+    alta: (a, b) => Date.parse(b.alta || 0) - Date.parse(a.alta || 0),
+    entrada: (a, b) => Date.parse(b.entrada || 0) - Date.parse(a.entrada || 0),
+  };
+  function soRows() {
+    const d = pn.data;
+    if (!d) return [];
+    const f = (SO_FILTERS.find(([k]) => k === pn.filtro) || SO_FILTERS[0])[2];
+    const q = pn.q.trim().toLowerCase();
+    return d.socios
+      .filter(f)
+      .filter((s) => !q || [s.email, s.alias, s.uid].some((v) => String(v || '').toLowerCase().includes(q)))
+      .sort(SO_SORT[pn.orden] || SO_SORT.volumen);
+  }
+
+  function renderSocios() {
+    const d = pn.data;
+    if (!d) return;
+    const filters = $('[data-adm-so-filters]');
+    filters.replaceChildren(
+      ...SO_FILTERS.map(([k, name, f]) => {
+        const b = el('button', 'adm-so__chip');
+        b.type = 'button';
+        b.dataset.admSoFilter = k;
+        b.setAttribute('aria-pressed', String(pn.filtro === k));
+        b.append(el('span', '', name), el('b', '', nf.format(d.socios.filter(f).length)));
+        b.addEventListener('click', () => {
+          pn.filtro = k;
+          renderSocios();
+        });
+        return b;
+      }),
+    );
+    $('[data-adm-so-sort]').value = pn.orden;
+    const rows = soRows();
+    const p = d.periodo;
+    $('[data-adm-so-count]').textContent = `${nf.format(rows.length)} de ${nf.format(d.socios.length)} socios · volumen: ${p.nombre.toLowerCase()}`;
+    if (!rows.length) return $('[data-adm-so-out]').replaceChildren(el('p', 'adm-st__empty', 'Ningún socio con este filtro.'));
+    const t = el('table', 'adm-so__table');
+    const head = ['Socio', 'UID', 'Alta', 'Estado', 'Depósito', `Vol. ${p.vista === 'dia' ? p.nombre.toLowerCase() : p.vista === 'semana' ? 'semana' : 'mes'}`, 'Vol. total', 'Rango', 'Entró', 'Cashback'];
+    const thead = el('thead');
+    const hr = el('tr');
+    head.forEach((h) => hr.append(el('th', '', h)));
+    thead.append(hr);
+    const tbody = el('tbody');
+    for (const s of rows) {
+      const tr = el('tr');
+      const cell = (label, content, cls = '') => {
+        const td = el('td', cls);
+        td.dataset.label = label;
+        if (content instanceof Node) td.append(content);
+        else td.textContent = content;
+        tr.append(td);
+      };
+      const name = el('div', 'adm-so__who');
+      name.append(el('strong', '', s.alias || s.email));
+      if (s.alias) name.append(el('small', '', s.email));
+      cell('Socio', name, 'adm-so__first');
+      const id = el('div', 'adm-so__who');
+      id.append(el('span', '', s.uid), el('small', '', s.exchange));
+      cell('UID', id);
+      cell('Alta', dateShort(s.alta));
+      cell('Estado', el('span', `adm-so__tag is-${PN_TONE[s.fase] || 'off'}`, PN_PHASE[s.fase] || 'Sin revisar'));
+      cell('Depósito', s.deposito == null ? '—' : s.deposito ? 'Sí' : 'No', s.deposito === true ? 'is-yes' : s.deposito === false ? 'is-no' : '');
+      cell(head[5], vol(s.volumen), 'adm-so__num');
+      cell('Vol. total', vol(s.vida), 'adm-so__num');
+      cell('Rango', s.rango || '—');
+      cell('Entró', ago(s.entrada));
+      cell('Cashback', s.cashback ? CB_STATE[s.cashback] || s.cashback : '—');
+      tbody.append(tr);
+    }
+    t.append(thead, tbody);
+    $('[data-adm-so-out]').replaceChildren(scrollable(t));
+  }
+
+  // Excel (CSV con «;», como lo abre Excel en español), con lo que se ve.
+  function downloadCsv() {
+    const d = pn.data;
+    if (!d) return;
+    const cols = [['Alias', (s) => s.alias || ''], ['Email', (s) => s.email], ['UID', (s) => s.uid], ['Exchange', (s) => s.exchange], ['Alta', (s) => (s.alta || '').slice(0, 10)], ['Email confirmado', (s) => (s.confirmado ? 'Sí' : 'No')], ['Estado', (s) => PN_PHASE[s.fase] || 'Sin revisar'], ['Depósito', (s) => (s.deposito == null ? '' : s.deposito ? 'Sí' : 'No')], [`Vol. Trading (${d.periodo.desde} a ${d.periodo.hasta})`, (s) => (s.volumen == null ? '' : String(Math.round(s.volumen)))], ['Vol. Trading total', (s) => (s.vida == null ? '' : String(Math.round(s.vida)))], ['Rango', (s) => s.rango || ''], ['Última entrada', (s) => (s.entrada || '').slice(0, 10)], ['Cashback', (s) => (s.cashback ? CB_STATE[s.cashback] || s.cashback : '')]];
+    // Sin fórmulas (=, +, -, @ al principio) y con comillas: seguro al abrirlo.
+    const safe = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+    const lines = [cols.map(([h]) => safe(h)).join(';'), ...soRows().map((s) => cols.map(([, f]) => safe(f(s))).join(';'))];
+    const blob = new Blob([`\ufeff${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
+    const a = el('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `socios-${d.periodo.vista}-${d.periodo.desde}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+
+  function renderPanel() {
+    const d = pn.data;
+    document.querySelectorAll('[data-adm-pn-bar]').forEach((b) => b.replaceChildren(periodBar()));
+    if (!d) return;
+    const badge = $('[data-adm-side-socios]');
+    badge.hidden = false;
+    badge.textContent = nf.format(d.totales.cuentas);
+    if (!$('#resumen').hidden) renderResumen(d);
+    if (!$('#socios').hidden) renderSocios();
+  }
+
+  $('[data-adm-so-q]').addEventListener('input', (e) => {
+    pn.q = e.currentTarget.value;
+    renderSocios();
+  });
+  $('[data-adm-so-sort]').addEventListener('change', (e) => {
+    pn.orden = e.currentTarget.value;
+    renderSocios();
+  });
+  $('[data-adm-so-csv]').addEventListener('click', downloadCsv);
 
   // ---------- Arranque ----------
 

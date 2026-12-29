@@ -10,8 +10,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Administración · XZ TRADERS</title>
     <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229b" />
-    <script src="/assets/js/admin.js?v=20261229b" defer></script>
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229c" />
+    <script src="/assets/js/admin.js?v=20261229c" defer></script>
   </head>
 
   <body class="admin" data-page="admin">
@@ -47,21 +47,63 @@
         <!-- Menú a la izquierda: se ve una sección cada vez (admin.js, showTab; la elegida va en la dirección, #cashback…) -->
         <div class="adm-layout">
           <nav class="adm-side" aria-label="Secciones de la administración">
-            <p class="adm-side__group">Resumen</p>
-            <a href="#estadisticas" data-adm-tab>Estadísticas <span class="adm-side__live" aria-hidden="true"></span></a>
-            <p class="adm-side__group">Socios</p>
+            <p class="adm-side__group">Tu negocio</p>
+            <a href="#resumen" data-adm-tab>Resumen</a>
+            <a href="#socios" data-adm-tab>Socios <span class="adm-side__badge adm-side__badge--n" data-adm-side-socios hidden></span></a>
+            <a href="#estadisticas" data-adm-tab>Hoy en directo <span class="adm-side__live" aria-hidden="true"></span></a>
+            <p class="adm-side__group">Dinero</p>
             <a href="#revenue" data-adm-tab>Revenue</a>
             <a href="#cashback" data-adm-tab>Cashback <span class="adm-side__badge" data-adm-side-cb hidden></span></a>
-            <a href="#uid" data-adm-tab>Consultar UID</a>
             <a href="#reparto" data-adm-tab>Comprobar el 10&nbsp;%</a>
+            <p class="adm-side__group">Herramientas</p>
+            <a href="#uid" data-adm-tab>Consultar UID</a>
             <button class="adm-side__out" type="button" data-adm-logout>Salir de la administración</button>
           </nav>
           <div class="adm-panes">
+        <!-- Resumen por día, semana o mes (GET /api/admin/panel, src/panel.js; admin.js, «Panel»). Lo pidió el dueño el 29-12-2026. -->
+        <section class="dash-sec" id="resumen">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Resumen</h2>
+              <span class="chip adm-pn__chip" data-adm-pn-chip hidden></span>
+            </div>
+            <div class="adm-pn__bar" data-adm-pn-bar></div>
+            <p class="adm-msg" data-adm-pn-msg hidden></p>
+            <div class="adm-st" data-adm-pn-out></div>
+          </div>
+        </section>
+
+        <!-- Socios: todos, con su fase, depósito y volumen del periodo; filtros, búsqueda, orden y CSV -->
+        <section class="dash-sec" id="socios">
+          <div class="container">
+            <div class="dash-head tp-head">
+              <h2 class="dash-title">Socios</h2>
+            </div>
+            <div class="adm-pn__bar" data-adm-pn-bar></div>
+            <p class="adm-msg" data-adm-pn-msg hidden></p>
+            <div class="adm-so__tools">
+              <div class="adm-so__filters" role="group" aria-label="Filtro" data-adm-so-filters></div>
+              <div class="adm-so__row">
+                <input class="adm-so__search" type="search" placeholder="Buscar email, alias o UID" aria-label="Buscar socio" data-adm-so-q />
+                <select class="adm-so__sort" aria-label="Ordenar" data-adm-so-sort>
+                  <option value="volumen">Más volumen (periodo)</option>
+                  <option value="vida">Más volumen (total)</option>
+                  <option value="alta">Más nuevos</option>
+                  <option value="entrada">Última entrada</option>
+                </select>
+                <button class="btn btn--line adm-so__csv" type="button" data-adm-so-csv>Descargar Excel</button>
+              </div>
+            </div>
+            <p class="adm-so__count" data-adm-so-count></p>
+            <div data-adm-so-out></div>
+          </div>
+        </section>
+
         <!-- Estadísticas en directo: lo del informe diario, de hoy o de ayer (GET /api/admin/estadisticas, src/informe.js liveStats; admin.js, se actualiza solo cada 30 s) -->
         <section class="dash-sec" id="estadisticas">
           <div class="container">
             <div class="dash-head tp-head">
-              <h2 class="dash-title">Estadísticas</h2>
+              <h2 class="dash-title">Hoy en directo</h2>
               <span class="chip chip--ok adm-st__live" data-adm-st-chip>En directo</span>
             </div>
             <p class="dash-sub">Lo mismo que el informe del email, al momento. Se actualiza solo cada 30 segundos. Los días son de España.</p>

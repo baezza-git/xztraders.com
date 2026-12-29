@@ -148,7 +148,7 @@ describe('embudo en el navegador', () => {
   it('la administración enseña qué exchange eligen y el registro al detalle', async () => {
     const master = await memberAccount(s.api, { master: true });
     const { page, ctx, errors } = await s.newPage({ device: DESKTOP });
-    await page.goto(`${s.web}/socios/admin/`);
+    await page.goto(`${s.web}/socios/admin/#estadisticas`); // «Hoy en directo» (la primera ahora es «Resumen»)
     await page.fill('#adm-email', master.email);
     await page.fill('#adm-pass', master.password);
     await page.click('[data-adm-form] button[type="submit"]');
@@ -169,7 +169,7 @@ describe('embudo en el navegador', () => {
   it('en el móvil, la tabla del registro al detalle cabe sin salirse', async () => {
     const master = await memberAccount(s.api, { master: true });
     const { page, ctx } = await s.newPage({ device: MOBILE });
-    await page.goto(`${s.web}/socios/admin/`);
+    await page.goto(`${s.web}/socios/admin/#estadisticas`); // «Hoy en directo» (la primera ahora es «Resumen»)
     await page.fill('#adm-email', master.email);
     await page.fill('#adm-pass', master.password);
     await page.click('[data-adm-form] button[type="submit"]');

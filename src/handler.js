@@ -20,6 +20,7 @@
      POST /api/admin/cashback { id, estado } → aprobar, rechazar o volver a pendiente
    ========================================================================== */
 
+import { adminPanel, panelRange } from './panel.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { LBankError } from './lbank.js';
 import { checkMember, parseUid, readConfig } from './member.js';
@@ -82,6 +83,7 @@ export function resetState() {
   cycleCache = null;
   whalesCache = null;
   liveCache.clear();
+  panelCache.clear();
   resetAfiliados();
   resetKickback();
   resetRevenue();
@@ -1217,6 +1219,26 @@ async function exchangeAdmin(request, env, ctx) {
   });
 }
 
+// GET /api/admin/panel?vista=dia|semana|mes&fecha=AAAA-MM-DD (src/panel.js):
+// resumen y socios del periodo. 30 s en memoria por periodo.
+const PANEL_CACHE_MS = 30_000;
+const panelCache = new Map(); // vista:fecha → { at, data }
+async function panelAdmin(request, env, ctx) {
+  const denied = await adminGate(request, env, ctx);
+  if (denied) return denied;
+  const q = new URL(request.url).searchParams;
+  const range = panelRange(q.get('vista'), q.get('fecha'), ctx.now);
+  const key = `${range.vista}:${range.fecha}`;
+  const hit = panelCache.get(key);
+  if (hit && ctx.now - hit.at < PANEL_CACHE_MS) return json({ ok: true, panel: hit.data }, 200, { 'Cache-Control': 'no-store' });
+  return withAccounts(env, ctx, async (c) => {
+    const data = await adminPanel({ accounts: c.accounts, stats: ctx.stats, store: ctx.store, now: c.now, vista: range.vista, fecha: range.fecha });
+    if (panelCache.size > 60) panelCache.clear();
+    panelCache.set(key, { at: c.now, data });
+    return json({ ok: true, panel: data }, 200, { 'Cache-Control': 'no-store' });
+  });
+}
+
 async function statsAdmin(request, env, ctx) {
   const denied = await adminGate(request, env, ctx);
   if (denied) return denied;
@@ -1266,7 +1288,7 @@ function me(request, env, { now }) {
 
 // Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
 // las mismas en config.path (lo comprueba test/funciones.test.js).
-export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/panel': ['GET'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
 
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
@@ -1336,6 +1358,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
   else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
   else if (path === '/api/admin/estadisticas') response = await statsAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats });
+  else if (path === '/api/admin/panel') response = await panelAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats, store });
     else if (path === '/api/admin/kickback') response = await kickbackAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
     else if (path === '/api/admin/revenue') response = await revenueAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
     else if (path === '/api/admin/exchange') response = await exchangeAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, sleep });

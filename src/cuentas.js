@@ -78,7 +78,7 @@ export const validToken = (token) => typeof token === 'string' && /^[A-Za-z0-9_-
 export class AccountsError extends Error {}
 
 const CASHBACK_COLUMNS = 'id,email,exchange,uid,master,cb_estado,cb_solicitado_at,cb_revisado_at,cb_desde,cb_datos';
-const REPORT_COLUMNS = 'id,email,exchange,uid,verified,master,created_at,verified_at,last_login,mail_optout,mail_stage,mail_stage_prev,mail_stage_at,mail_changed_at,mail_last_at,mail_checked_at';
+const REPORT_COLUMNS = 'id,email,exchange,uid,verified,master,created_at,verified_at,last_login,mail_optout,mail_stage,mail_stage_prev,mail_stage_at,mail_changed_at,mail_last_at,mail_checked_at,alias,foto_at,cb_estado';
 
 export function supabaseAccounts(env, fetchImpl = fetch) {
   const base = `${String(env.SUPABASE_URL).replace(/\/+$/, '')}/rest/v1/socios`;

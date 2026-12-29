@@ -107,6 +107,7 @@ Las tareas en segundo plano solo se ejecutan con una clave HMAC derivada de `SES
 | `/api/admin/cashback` | GET, POST | Lista y aprobación de solicitudes |
 | `/api/admin/uid` | GET | Consultar un UID de LBANK (`src/consulta.js`). Con `&devuelto=AAAA-MM-DD,…` (hasta 5 días): lo que LBANK le ingresó al socio cada día de tu comisión (`commission` de `/commission/details/trade_with_deduction` de ese día), para la columna «Le devolvió LBANK» |
 | `/api/admin/estadisticas` | GET | Estadísticas en directo (`liveStats`) |
+| `/api/admin/panel` | GET | Resumen y Socios por día, semana o mes (`src/panel.js`): totales, lo del periodo, embudo y cada socio con fase, depósito y volumen (del historial del ranking, `v1/rk/<uid>`). 30 s en memoria |
 | `/api/admin/exchange` | GET | Registros y equipo en LBANK y BingX (`src/afiliados.js`) |
 | `/api/admin/kickback` | GET | «Comprobar el 10 %» (`src/kickback.js`) |
 | `/api/admin/revenue` | GET | Revenue: volumen de los directos y comisión que te pagan (`src/revenue.js`) |
