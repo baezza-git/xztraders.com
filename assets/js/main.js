@@ -2053,7 +2053,7 @@ function nextStep() {
   }
   if (!(stats.lifetime > 0)) {
     if (stats.complete === false) return null; // historial a medias: mejor no decir nada
-    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Te guiamos en 4 pasos, con poco dinero.', cta: 'Operar ahora', href: LINKS.trade, external: true };
+    return { stage: 'operar', kicker: 'Paso 3 de 3', title: 'Haz tu primera operación', text: 'Pasa tus USDT a Futuros y opera: 5 pasos.', cta: 'Operar ahora', href: LINKS.trade, external: true };
   }
   const last = Number(stats.lastTrade);
   const days = last ? Math.floor((Date.now() - last) / 86_400_000) : 0;
@@ -2157,14 +2157,16 @@ function onbCopy(stage, pending) {
     why: 'Y desbloqueas todos los indicadores XZ TRADERS.',
     easy: {
       tag: 'Guía rápida',
-      title: 'Tu primera operación en 4 pasos',
+      // Sin pasar los USDT de Spot a Futuros no se puede operar (lo recordó el dueño).
+      title: 'Tu primera operación en 5 pasos',
       how: [
-        `En ${ex}, entra en «Futuros» y elige un par, como BTC/USDT.`,
-        'Pasa una cantidad pequeña a tu cuenta de futuros con «Transferir».',
-        'Pon un apalancamiento bajo (1x o 2x) y un importe pequeño.',
-        'Abre la operación (Long si crees que sube, Short si crees que baja) y ciérrala con «Cerrar».',
+        `En ${ex}, ve a «Activos» y pulsa «Transferir».`,
+        'De «Spot» a «Futuros»: pon tus USDT y confirma.',
+        'Entra en «Futuros» y elige BTC/USDT.',
+        'Apalancamiento bajo (1x o 2x) e importe pequeño.',
+        'Pulsa Long (sube) o Short (baja). Luego, «Cerrar».',
       ],
-      note: 'Vale cualquier operación, aunque sea pequeña. Tus indicadores se desbloquean solos.',
+      note: 'Vale cualquier operación, aunque sea pequeña.',
     },
     risk: 'Opera solo con lo que puedas permitirte perder. No es una recomendación de inversión.',
   };

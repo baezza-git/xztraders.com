@@ -1,6 +1,6 @@
 // Guía de la primera operación de futuros (lo pidió el dueño el 29-12-2026):
 // con el depósito hecho y sin operar, el paso 3 enseña «Guía rápida: tu
-// primera operación en 4 pasos», destacada como la del depósito, en el Inicio
+// primera operación en 5 pasos», destacada como la del depósito, en el Inicio
 // y encima de la lista de Indicadores. Con el aviso de riesgo y «No es una
 // recomendación de inversión». Si ya ha operado, no sale.
 import assert from 'node:assert/strict';
@@ -28,23 +28,27 @@ const guide = (page) =>
     };
   });
 
+// Primero, pasar los USDT de Spot a Futuros (sin eso no se puede operar).
 const LBANK_STEPS = [
-  'En LBANK, entra en «Futuros» y elige un par, como BTC/USDT.',
-  'Pasa una cantidad pequeña a tu cuenta de futuros con «Transferir».',
-  'Pon un apalancamiento bajo (1x o 2x) y un importe pequeño.',
-  'Abre la operación (Long si crees que sube, Short si crees que baja) y ciérrala con «Cerrar».',
+  'En LBANK, ve a «Activos» y pulsa «Transferir».',
+  'De «Spot» a «Futuros»: pon tus USDT y confirma.',
+  'Entra en «Futuros» y elige BTC/USDT.',
+  'Apalancamiento bajo (1x o 2x) e importe pequeño.',
+  'Pulsa Long (sube) o Short (baja). Luego, «Cerrar».',
 ];
 
 describe('Primera operación de futuros: guía rápida', () => {
-  it('Inicio: «Guía rápida», 4 pasos, riesgo y «No es una recomendación de inversión»', async () => {
+  it('Inicio: «Guía rápida», 5 pasos (primero, Spot → Futuros), riesgo y «No es una recomendación de inversión»', async () => {
     const { page, ctx, errors } = await s.newPage({ device: MOBILE, token: memberToken({ lifetime: 0 }) });
     await page.goto(`${s.web}/socios/`);
     await page.waitForSelector('.onb--s3 [data-onb-easy]');
     const g = await guide(page);
     assert.equal(g.tag, 'Guía rápida');
-    assert.equal(g.title, 'Tu primera operación en 4 pasos');
+    assert.equal(g.title, 'Tu primera operación en 5 pasos');
     assert.deepEqual(g.steps, LBANK_STEPS);
-    assert.equal(g.note, 'Vale cualquier operación, aunque sea pequeña. Tus indicadores se desbloquean solos.');
+    assert.ok(g.steps.findIndex((t) => /Spot.*Futuros/.test(t)) < g.steps.findIndex((t) => /Long/.test(t)), 'primero pasar los USDT a Futuros, luego operar');
+    assert.ok(g.steps.every((t) => t.length <= 60), 'poco texto');
+    assert.equal(g.note, 'Vale cualquier operación, aunque sea pequeña.');
     assert.equal(g.risk, 'Opera solo con lo que puedas permitirte perder. No es una recomendación de inversión.');
     assert.equal(g.oldList, 0, 'sin la lista vieja repetida');
     assert.equal(await overflow(page), false);
@@ -60,7 +64,7 @@ describe('Primera operación de futuros: guía rápida', () => {
     assert.equal(g.lock, 'Te queda 1 paso para desbloquear tus indicadores');
     assert.deepEqual(g.steps, LBANK_STEPS);
     assert.equal(await page.locator('[data-lockbox]').count(), 1);
-    assert.match(await page.locator('.side').textContent(), /Te guiamos en 4 pasos, con poco dinero\./);
+    assert.match(await page.locator('.side').textContent(), /Pasa tus USDT a Futuros y opera: 5 pasos\./);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -68,7 +72,7 @@ describe('Primera operación de futuros: guía rápida', () => {
     const { page, ctx } = await s.newPage({ device: MOBILE, token: memberToken({ lifetime: 0, exchange: 'bingx', uid: '1234567' }) });
     await page.goto(`${s.web}/socios/`);
     await page.waitForSelector('.onb--s3 [data-onb-easy]');
-    assert.equal((await guide(page)).steps[0], 'En BingX, entra en «Futuros» y elige un par, como BTC/USDT.');
+    assert.equal((await guide(page)).steps[0], 'En BingX, ve a «Activos» y pulsa «Transferir».');
     await ctx.close();
   });
   it('ya ha operado: no sale (ni en Inicio ni en Indicadores); sin depósito, sale la del depósito', async () => {
