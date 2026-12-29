@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { blobStore } from '../../src/blobs.js';
 import { accountsEnabled, supabaseAccounts } from '../../src/cuentas.js';
 import { buildRanking, rankingJobKey } from '../../src/ranking.js';
+import { syncBingxVolumes } from '../../src/bingx.js';
 import { flushLogs, log } from '../../src/log.js';
 
 export default async (request) => {
@@ -21,6 +22,12 @@ export default async (request) => {
     await buildRanking({ env, accounts: supabaseAccounts(env), store });
   } catch (err) {
     log('error', 'ranking_fallo', { error: err.message });
+  }
+  // Volumen de los socios de BingX, para el panel de administración.
+  try {
+    await syncBingxVolumes({ env, accounts: supabaseAccounts(env), store });
+  } catch (err) {
+    log('error', 'bingx_volumen_fallo', { error: err.message });
   }
   await flushLogs(env);
 };

@@ -42,6 +42,8 @@ beforeEach(async () => {
     [RANKING.key]: { semana: WEEK, actualizado: NOW - 600_000, filas: [{ id: ids.activo, uid: 'LBA0ACTIVO', volumen: 800, total: 2500 }], vida: { LBA0ACTIVO: { id: ids.activo, total: 2500 } } },
     // Historial por días de LBANK (hasta ayer): 20 dic 1000 · 27 dic 500 · 28 dic 300.
     'v1/rk/LBA0ACTIVO': { days: { [lbDay(2026, 11, 20)]: 1000, [lbDay(2026, 11, 27)]: 500, [WEEK]: 300 } },
+    // BingX (v1/bingx/bx:<uid>): 2 dic 7000 · 28 dic 1200 · hoy 300.
+    'v1/bingx/bx:12345678': { days: { [lbDay(2026, 11, 2)]: 7000, [WEEK]: 1200, [lbDay(2026, 11, 29)]: 300 } },
   });
   await stats.add({ 'visitas:paginas': 40, 'visitas:entradas': 12, 'entradas:cuenta': 5, registros: 2, 'cashback:solicitudes': 1 }, NOW);
   await stats.add({ 'visitas:paginas': 7, registros: 1, 'entradas:cuenta': 2 }, NOW - DAY);
@@ -108,8 +110,8 @@ describe('panel de administración (GET /api/admin/panel)', () => {
     const p = (await get()).panel;
     const e = p.enPeriodo;
     assert.deepEqual([e.cuentas, e.confirmados, e.depositos, e.primeras, e.paginas, e.visitas, e.entradas, e.registros, e.cashback, e.activos], [2, 2, 0, 1, 40, 12, 5, 2, 1, 1]);
-    assert.equal(e.volumen, 500, '800 de la semana − 300 del lunes');
-    assert.equal(e.operaron, 1);
+    assert.equal(e.volumen, 500 + 300, 'LBANK: 800 de la semana − 300 del lunes; BingX: 300 de hoy');
+    assert.equal(e.operaron, 2);
     const toro = p.socios.find((s) => s.alias === 'Toro');
     assert.deepEqual([toro.volumen, toro.vida, toro.rango, toro.deposito, toro.fase, toro.cashback, toro.foto, toro.cambio], [500, 2500, 'Hierro V', true, 'activo', 'pendiente', true, 'Depositó, sin operar → Opera']);
     assert.equal(p.volumenActualizado, NOW - 600_000);
@@ -131,18 +133,45 @@ describe('panel de administración (GET /api/admin/panel)', () => {
     assert.equal(mes.enPeriodo.cuentas, 4);
   });
 
-  it('cada socio: fase, depósito, BingX sin volumen, sin confirmar sin datos del exchange', async () => {
+  it('BingX: el volumen de cada socio por días (hoy, semana, mes) y su rango', async () => {
+    const bx = async (q) => (await get(q)).panel.socios.find((s) => s.email === 'bingx@example.com');
+    let b = await bx('');
+    assert.deepEqual([b.exchange, b.volumen, b.vida, b.rango, b.deposito], ['BingX', 300, 8500, 'Hierro V', true]);
+    assert.equal((await bx('?vista=semana')).volumen, 1500);
+    assert.equal((await bx('?vista=mes')).volumen, 8500);
+    assert.equal((await bx('?vista=dia&fecha=2026-12-28')).volumen, 1200);
+    const p = (await get('?vista=mes')).panel;
+    assert.equal(p.enPeriodo.volumen, 2300 + 8500, 'el volumen del periodo suma LBANK y BingX');
+    assert.equal(p.enPeriodo.operaron, 2);
+    assert.equal(p.serie.find((d) => d.dia === '2026-12-02').volumen, 7000);
+    assert.equal(p.totales.vida, 2500 + 8500);
+  });
+
+  it('BingX sin historial guardado: 0; sin confirmar: sin datos', async () => {
+    store.m.delete('v1/bingx/bx:12345678');
+    const b = (await get()).panel.socios.find((s) => s.email === 'bingx@example.com');
+    assert.deepEqual([b.volumen, b.vida], [0, 0]);
+  });
+
+  it('cada socio: fase, depósito, sin confirmar sin datos del exchange', async () => {
     const by = Object.fromEntries((await get()).panel.socios.map((s) => [s.email, s]));
-    assert.deepEqual([by['bingx@example.com'].exchange, by['bingx@example.com'].volumen, by['bingx@example.com'].deposito], ['BingX', null, true]);
+    assert.deepEqual([by['bingx@example.com'].exchange, by['bingx@example.com'].deposito], ['BingX', true]);
     assert.deepEqual([by['sindep@example.com'].deposito, by['sindep@example.com'].volumen, by['sindep@example.com'].rango, by['sindep@example.com'].bajaEmails, by['sindep@example.com'].nuevo], [false, 0, null, true, true]);
     assert.deepEqual([by['uidmal@example.com'].fase, by['uidmal@example.com'].deposito], ['uid', false]);
     assert.deepEqual([by['nuevo@example.com'].fase, by['nuevo@example.com'].deposito], [null, null]);
     assert.deepEqual([by['sinconfirmar@example.com'].fase, by['sinconfirmar@example.com'].confirmado, by['sinconfirmar@example.com'].volumen, by['sinconfirmar@example.com'].deposito], ['sin_confirmar', false, null, null]);
   });
 
-  it('sin el ranking guardado o con el almacén caído: el resto sale, el volumen «null»', async () => {
-    store = mapStore();
+  it('sin el ranking guardado: LBANK «null», BingX sí; con el almacén caído: todo «null»', async () => {
+    store = mapStore({ 'v1/bingx/bx:12345678': { days: { [lbDay(2026, 11, 29)]: 300 } } });
     let p = (await get()).panel;
+    assert.equal(p.volumenOk, true);
+    assert.ok(p.socios.filter((s) => s.exchange === 'LBANK').every((s) => s.volumen === null));
+    assert.equal(p.socios.find((s) => s.exchange === 'BingX').volumen, 300);
+    resetState();
+    store = mapStore();
+    store.get = async (k) => (k === RANKING.key ? null : Promise.reject(new Error('x')));
+    p = (await get()).panel;
     assert.equal(p.volumenOk, false);
     assert.equal(p.enPeriodo.volumen, null);
     assert.ok(p.socios.every((s) => s.volumen === null));

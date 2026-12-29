@@ -9,13 +9,16 @@
    - En el periodo: cuentas nuevas, confirmadas, depósitos y primeras
      operaciones, páginas vistas, visitas, entradas y el volumen de futuros de
      los socios de LBANK (del historial por días que guarda el ranking cada
-     hora, v1/rk/<uid>; hoy, lo que falta lo da el volumen de la semana).
+     hora, v1/rk/<uid>; hoy, lo que falta lo da el volumen de la semana) y
+     de BingX (v1/bingx/bx:<uid>, al día cada hora con syncBingxVolumes y
+     cuando el socio entra; lo pidió el dueño el 29-12-2026).
    - Socios: uno por fila, con su fase, depósito, volumen del periodo y de
-     siempre, rango y última entrada. BingX no da el volumen por socio: «null».
+     siempre, rango y última entrada.
    Nada de contraseñas ni enlaces de confirmación. Solo para el dueño. */
 import { madridDay } from './estadisticas.js';
 import { EXCHANGES, rankForVolume } from './tiers.js';
 import { RANKING, rankingAccounts } from './ranking.js';
+import { parseBingxUid } from './bingx.js';
 import { log } from './log.js';
 
 const DAY = 86_400_000;
@@ -86,54 +89,73 @@ const lbankDay = (ms) => new Date(Number(ms) + LBANK_OFFSET).toISOString().slice
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
- * Volumen por día de cada socio de LBANK: { [accountId]: { [AAAA-MM-DD]: n } },
- * con el de siempre (vida) y si se pudo leer. `store`: el del ranking.
+ * Volumen por día de cada socio: { byId: Map(accountId → { perDay, vida }),
+ * lbank, bingx } (si se pudo leer cada uno). `store`: el del ranking.
  */
 export async function memberVolumes({ accounts, store, now = Date.now() }) {
   const out = new Map();
-  if (!store) return { byId: out, ok: false, actualizado: null };
+  if (!store) return { byId: out, ok: false, lbank: false, bingx: false, actualizado: null };
   let saved = null;
+  let lbankOk = true;
   try {
     saved = await store.get(RANKING.key);
   } catch (err) {
+    lbankOk = false;
     log('aviso', 'panel_ranking_sin_leer', { error: err.message });
-    return { byId: out, ok: false, actualizado: null };
   }
+  lbankOk = lbankOk && Boolean(saved);
   const today = madridDay(now);
   const lbankToday = lbankDay(Math.floor((now + LBANK_OFFSET) / DAY) * DAY - LBANK_OFFSET);
   const weekVol = new Map((saved?.filas || []).map((f) => [f.id, Number(f.volumen) || 0]));
   const weekStart = Number(saved?.semana) || 0;
   const thisWeek = weekStart && now - weekStart < 7 * DAY;
   let fallos = 0;
-  await Promise.all(
-    rankingAccounts(accounts).map(async (who) => {
-      let days = {};
-      try {
-        days = (await store.get(`v1/rk/${who.uid}`))?.days || {};
-      } catch {
-        fallos += 1;
-      }
-      const perDay = {};
-      let inWeek = 0;
-      for (const [k, amount] of Object.entries(days)) {
-        const n = Number(amount) || 0;
-        if (n <= 0) continue;
-        // Los días de LBANK que acaban después de hoy en España, a hoy.
-        const d = lbankDay(k) > today ? today : lbankDay(k);
-        perDay[d] = (perDay[d] || 0) + n;
-        if (thisWeek && Number(k) >= weekStart) inWeek += n;
-      }
-      // Hoy: el historial llega hasta ayer; lo que falta, del volumen de la semana.
-      const extra = thisWeek ? Math.max(0, (weekVol.get(who.id) || 0) - inWeek) : 0;
-      if (extra > 0.005) {
-        const d = lbankToday > today ? today : lbankToday;
-        perDay[d] = (perDay[d] || 0) + extra;
-      }
-      out.set(who.id, { perDay, vida: Number(saved?.vida?.[who.uid]?.total) || 0 });
-    }),
-  );
+  let bingxOk = true;
+  // Los días de LBANK y BingX (00:00 de UTC+8) que acaban después de hoy en España, a hoy.
+  const toDays = (days) => {
+    const perDay = {};
+    for (const [k, amount] of Object.entries(days || {})) {
+      const n = Number(amount) || 0;
+      if (n <= 0) continue;
+      const d = lbankDay(k) > today ? today : lbankDay(k);
+      perDay[d] = (perDay[d] || 0) + n;
+    }
+    return perDay;
+  };
+  const read = async (key) => {
+    try {
+      return (await store.get(key))?.days || {};
+    } catch {
+      fallos += 1;
+      return {};
+    }
+  };
+  const lbankJobs = lbankOk
+    ? rankingAccounts(accounts).map(async (who) => {
+        const days = await read(`v1/rk/${who.uid}`);
+        const perDay = toDays(days);
+        let inWeek = 0;
+        if (thisWeek) for (const [k, n] of Object.entries(days)) if (Number(k) >= weekStart && Number(n) > 0) inWeek += Number(n);
+        // Hoy: el historial llega hasta ayer; lo que falta, del volumen de la semana.
+        const extra = thisWeek ? Math.max(0, (weekVol.get(who.id) || 0) - inWeek) : 0;
+        if (extra > 0.005) {
+          const d = lbankToday > today ? today : lbankToday;
+          perDay[d] = (perDay[d] || 0) + extra;
+        }
+        out.set(who.id, { perDay, vida: Number(saved?.vida?.[who.uid]?.total) || 0 });
+      })
+    : [];
+  const bingxJobs = accounts
+    .filter((a) => a.exchange === 'bingx' && a.verified && !a.master && parseBingxUid(a.uid))
+    .map(async (a) => {
+      const before = fallos;
+      const perDay = toDays(await read(`v1/bingx/bx:${parseBingxUid(a.uid)}`));
+      if (fallos > before) bingxOk = false;
+      out.set(a.id, { perDay, vida: 0 });
+    });
+  await Promise.all([...lbankJobs, ...bingxJobs]);
   if (fallos) log('aviso', 'panel_historial_sin_leer', { fallos });
-  return { byId: out, ok: Boolean(saved), actualizado: Number(saved?.actualizado) || null };
+  return { byId: out, ok: lbankOk || (bingxOk && bingxJobs.length > 0), lbank: lbankOk, bingx: bingxOk, actualizado: Number(saved?.actualizado) || null };
 }
 
 const sumKeys = (days, key) => days.reduce((s, d) => s + (Number(d?.[key]) || 0), 0);
@@ -151,7 +173,8 @@ export async function adminPanel({ accounts, stats, store, now = Date.now(), vis
 
   const socios = list.map((a) => {
     const v = vol.byId.get(a.id);
-    const isLbank = (a.exchange || 'lbank') === 'lbank';
+    const isBingx = a.exchange === 'bingx';
+    const known = a.verified && (isBingx ? vol.bingx && Boolean(v) : vol.lbank);
     const periodo = v ? round2(range.dias.reduce((s, d) => s + (v.perDay[d] || 0), 0)) : null;
     const vida = v ? round2(Math.max(v.vida, Object.values(v.perDay).reduce((s, n) => s + n, 0))) : null;
     const stage = a.verified ? a.mail_stage ?? null : null;
@@ -165,9 +188,9 @@ export async function adminPanel({ accounts, stats, store, now = Date.now(), vis
       confirmado: Boolean(a.verified),
       fase: a.verified ? stage : 'sin_confirmar',
       deposito: !a.verified || stage == null ? null : DEPOSITED.has(stage),
-      volumen: isLbank && a.verified && vol.ok ? periodo ?? 0 : null,
-      vida: isLbank && a.verified && vol.ok ? vida ?? 0 : null,
-      rango: isLbank && a.verified && vol.ok ? rankForVolume(vida ?? 0)?.nombre ?? null : null,
+      volumen: known ? periodo ?? 0 : null,
+      vida: known ? vida ?? 0 : null,
+      rango: known ? rankForVolume(vida ?? 0)?.nombre ?? null : null,
       entrada: a.last_login || null,
       cashback: a.cb_estado || null,
       foto: Boolean(a.foto_at),
@@ -236,6 +259,7 @@ export async function adminPanel({ accounts, stats, store, now = Date.now(), vis
     actualizado: now,
     volumenActualizado: vol.actualizado,
     volumenOk: vol.ok,
+    volumenBingx: vol.bingx,
     totales,
     enPeriodo,
     embudo,

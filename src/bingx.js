@@ -115,6 +115,67 @@ async function depositStatus({ uid, relation, options, store, now }) {
  * code not_registered | not_direct. stats lleva exchange: 'bingx'.
  * Los errores de red o de BingX se lanzan como BingXError.
  */
+// Historial de volumen de futuros de un UID de BingX (v1/bingx/bx:<uid>):
+// lo usan la entrada del socio y, cada hora, el panel de administración.
+export function bingxVolumeHistory({ uid, since, now, store, options, sleep = null }) {
+  return syncHistory({
+    uid: `bx:${uid}`,
+    since,
+    now,
+    store,
+    tradeKey: 'bingx',
+    maxWindows: 5, // el año entero de una vez (5 tramos de 90 días)
+    fetchDays: async (startTime, endTime) => {
+      const out = [];
+      for (let from = startTime; from <= endTime; from += VOLUME_WINDOW_DAYS * DAY_MS) {
+        const to = Math.min(endTime, from + VOLUME_WINDOW_DAYS * DAY_MS - 1);
+        for (let page = 1; page <= 5; page++) {
+          if (sleep) await sleep(BINGX_PACE_MS);
+          const data = await bingxGet(VOLUME_PATH, { uid, startTime: from, endTime: to, pageIndex: page, pageSize: 100 }, { ...options, now });
+          const list = data?.list || [];
+          for (const d of list) out.push({ statsDate: Number(d.commissionTime), tradeAmt: Number(d.swapTradingVolume) || 0 });
+          if (list.length < 100) break;
+        }
+      }
+      return out;
+    },
+  });
+}
+
+/**
+ * Cada hora (ranking-job.mjs): pone al día el volumen de los socios de BingX
+ * confirmados, para el panel de administración. Si uno falla, sigue con los
+ * demás (se queda lo que había). Devuelve { socios, fallos }.
+ */
+export const BINGX_PACE_MS = 300;
+export async function syncBingxVolumes({ env, accounts, store, fetchImpl = fetch, now = Date.now(), sleep = (t) => new Promise((r) => setTimeout(r, t)), budgetMs = 120_000, clock = Date.now }) {
+  if (!hasBingx(env) || !store || !accounts?.all) return { socios: 0, fallos: 0 };
+  const cfg = bingxConfig(env);
+  const options = { apiKey: cfg.apiKey, secretKey: cfg.secretKey, fetchImpl };
+  const seen = new Set();
+  // Sin los de fase «uid»: no son invitados tuyos y BingX no da su volumen (fallaría cada hora).
+  const list = (await accounts.all()).filter((a) => a.exchange === 'bingx' && a.verified && !a.master && a.mail_stage !== 'uid').map((a) => parseBingxUid(a.uid)).filter((u) => u && !seen.has(u) && seen.add(u));
+  const start = clock();
+  let fallos = 0;
+  let sinTiempo = 0;
+  let ultimoError = null;
+  for (const uid of list) {
+    if (clock() - start > budgetMs) {
+      sinTiempo += 1;
+      continue;
+    }
+    try {
+      await bingxVolumeHistory({ uid, since: now - HISTORY_DAYS * DAY_MS, now, store, options, sleep });
+    } catch (err) {
+      fallos += 1;
+      ultimoError = err.message;
+    }
+  }
+  const mal = fallos || sinTiempo;
+  log(mal ? 'aviso' : 'info', mal ? 'bingx_volumen_incompleto' : 'bingx_volumen_ok', { socios: list.length, fallos, sin_tiempo: sinTiempo, ...(ultimoError ? { error: ultimoError } : {}) });
+  return { socios: list.length, fallos, sinTiempo };
+}
+
 export async function checkBingxMember(uid, config, fetchImpl = fetch, now = Date.now(), store = null) {
   const options = { apiKey: config.apiKey, secretKey: config.secretKey, fetchImpl };
   let relation;
@@ -130,27 +191,7 @@ export async function checkBingxMember(uid, config, fetchImpl = fetch, now = Dat
   // Volumen de futuros día a día (en tramos de 30 días; el historial se guarda en Blobs).
   const registered = Number(relation.registerDateTime) || now;
   const since = Math.max(registered, now - HISTORY_DAYS * DAY_MS);
-  const history = await syncHistory({
-    uid: `bx:${uid}`,
-    since,
-    now,
-    store,
-    tradeKey: 'bingx',
-    maxWindows: 5, // el año entero de una vez (5 tramos de 90 días)
-    fetchDays: async (startTime, endTime) => {
-      const out = [];
-      for (let from = startTime; from <= endTime; from += VOLUME_WINDOW_DAYS * DAY_MS) {
-        const to = Math.min(endTime, from + VOLUME_WINDOW_DAYS * DAY_MS - 1);
-        for (let page = 1; page <= 5; page++) {
-          const data = await bingxGet(VOLUME_PATH, { uid, startTime: from, endTime: to, pageIndex: page, pageSize: 100 }, { ...options, now });
-          const list = data?.list || [];
-          for (const d of list) out.push({ statsDate: Number(d.commissionTime), tradeAmt: Number(d.swapTradingVolume) || 0 });
-          if (list.length < 100) break;
-        }
-      }
-      return out;
-    },
-  });
+  const history = await bingxVolumeHistory({ uid, since, now, store, options });
 
   const totals = summarize(history.days, now);
   const deposit = await depositStatus({ uid, relation, options, store, now });

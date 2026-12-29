@@ -984,7 +984,7 @@
       box.append(col);
     }
     const wrap = el('div');
-    wrap.append(box, el('p', 'adm-st__legend', `Barras: ${hasVol ? 'Vol. Trading de los socios (LBANK)' : 'páginas vistas'} cada día. +N: cuentas nuevas.`));
+    wrap.append(box, el('p', 'adm-st__legend', `Barras: ${hasVol ? 'Vol. Trading de los socios' : 'páginas vistas'} cada día. +N: cuentas nuevas.`));
     return wrap;
   }
 
@@ -1036,7 +1036,7 @@
         ['Sin depósito', t.sinDeposito, 'hay que animarles', t.sinDeposito ? 'warn' : ''],
         ['Operan', t.operan, `${nf.format(t.sinOperar)} depositaron y no operan`],
         ['UID sin validar', t.uidMal, 'no son referidos tuyos', t.uidMal ? 'warn' : ''],
-        ['Vol. Trading total', vol(t.vida), 'de siempre, socios de LBANK'],
+        ['Vol. Trading total', vol(t.vida), 'de siempre, LBANK y BingX'],
         ['LBANK · BingX', `${nf.format(t.lbank)} · ${nf.format(t.bingx)}`, 'socios confirmados'],
         ['Cashback pendiente', t.cashbackPendiente, 'por aprobar', t.cashbackPendiente ? 'warn' : ''],
       ])),
@@ -1044,7 +1044,7 @@
         ['Cuentas nuevas', e.cuentas, `${nf.format(e.confirmados)} confirmaron el email`, e.cuentas ? 'up' : ''],
         ['Depósitos nuevos', e.depositos, '', e.depositos ? 'up' : ''],
         ['Primeras operaciones', e.primeras, '', e.primeras ? 'up' : ''],
-        ['Vol. Trading', vol(e.volumen), d.volumenOk ? `${nf.format(e.operaron || 0)} socios operaron` : 'sin datos de LBANK'],
+        ['Vol. Trading', vol(e.volumen), d.volumenOk ? `${nf.format(e.operaron || 0)} socios operaron` : 'sin datos de los exchanges'],
         ['Socios que entraron', e.activos, `${nf.format(e.entradas)} entradas a la cuenta`],
         ['Páginas vistas', e.paginas, `${nf.format(e.visitas)} visitas nuevas`],
         ['Solicitudes de cashback', e.cashback],
@@ -1057,12 +1057,12 @@
     const nuevos = d.socios.filter((s) => s.nuevo).sort((a, b) => Date.parse(b.alta || 0) - Date.parse(a.alta || 0));
     two.append(
       card('Embudo de socios', funnel(d.embudo)),
-      card(`Más volumen ${inP}`, shortList(top, d.volumenOk ? 'Nadie ha operado en este periodo.' : 'LBANK aún no ha dado el volumen.', (s) => `${vol(s.volumen)}${s.rango ? ` · ${s.rango}` : ''}`, 'volumen')),
+      card(`Más volumen ${inP}`, shortList(top, d.volumenOk ? 'Nadie ha operado en este periodo.' : 'Los exchanges aún no han dado el volumen.', (s) => `${vol(s.volumen)}${s.rango ? ` · ${s.rango}` : ''}`, 'volumen')),
       card(`Sin depósito (${noDep.length})`, shortList(noDep, '¡Todos han depositado!', (s) => `alta ${ago(s.alta)}`, 'sin_deposito')),
       card(`Nuevos ${inP} (${nuevos.length})`, shortList(nuevos, 'Nadie nuevo en este periodo.', (s) => `${s.exchange} · ${PN_PHASE[s.fase] || 'Sin revisar'}`, 'nuevos')),
     );
     out.push(two);
-    out.push(el('p', 'adm-st__legend', `Días de España. Vol. Trading: futuros de LBANK${d.volumenActualizado ? `, actualizado a las ${hour(d.volumenActualizado).slice(0, 5)}` : ''} (cada hora, con el ranking); BingX no lo da por socio. Depósito y fase: de la última revisión con el exchange.`));
+    out.push(el('p', 'adm-st__legend', `Días de España. Vol. Trading: futuros de LBANK y BingX, al día cada hora${d.volumenActualizado ? ` (última: ${hour(d.volumenActualizado).slice(0, 5)})` : ''}; BingX, del último año.${d.volumenBingx === false ? ' BingX no ha respondido: sus cifras pueden faltar.' : ''} Depósito y fase: de la última revisión con el exchange.`));
     $('[data-adm-pn-out]').replaceChildren(...out);
   }
 

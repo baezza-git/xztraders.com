@@ -32,6 +32,8 @@ before(async () => {
   await s.api.store.set(RANKING.key, { semana: week, actualizado: now - 600_000, filas: [{ id: ballena.id, uid: 'LBA0BALLENA', volumen: 90_000 }, { id: toro.id, uid: 'LBA0TORO', volumen: 0 }], vida: { LBA0BALLENA: { total: 1_250_000 }, LBA0TORO: { total: 40_000 } } });
   await s.api.store.set('v1/rk/LBA0BALLENA', { days: { [today - 40 * DAY]: 1_000_000 } });
   await s.api.store.set('v1/rk/LBA0TORO', { days: { [today - 2 * DAY]: 40_000 } });
+  // BingX: su historial de volumen (lo pone al día la tarea de cada hora).
+  await s.api.store.set('v1/bingx/bx:87654321', { days: { [today - 3 * DAY]: 25_000, [today]: 5_000 } });
 });
 after(async () => s?.close());
 
@@ -66,11 +68,11 @@ describe('Administración: Resumen', () => {
     assert.equal(await kpi(page, 'Socios ahora', 'Sin depósito'), '2');
     assert.equal(await kpi(page, 'Socios ahora', 'Operan'), '2');
     assert.equal(await kpi(page, 'Socios ahora', 'UID sin validar'), '1');
-    assert.equal(await kpi(page, 'Socios ahora', 'Vol. Trading total'), '1.290.000');
+    assert.equal(await kpi(page, 'Socios ahora', 'Vol. Trading total'), '1.320.000', 'LBANK y BingX');
     assert.equal(await page.textContent('[data-adm-side-socios]'), '7');
     // Hoy: dos cuentas nuevas y el volumen de hoy (lo de la semana que falta en el historial).
     assert.equal(await kpi(page, 'Hoy', 'Cuentas nuevas'), '2');
-    assert.equal(await kpi(page, 'Hoy', 'Vol. Trading'), '90.000');
+    assert.equal(await kpi(page, 'Hoy', 'Vol. Trading'), '95.000', 'LBANK 90.000 + BingX 5000');
     assert.match(await page.locator('#resumen').textContent(), /Más volumen hoy.*Ballena.*90\.000 · Plata V/);
     assert.match(await page.locator('#resumen').textContent(), /Sin depósito \(2\)/);
     assert.match(await page.locator('#resumen').textContent(), /Embudo de socios.*Cuenta creada7.*Email confirmado6 · 86 %/);
@@ -154,7 +156,9 @@ describe('Administración: Socios', () => {
     assert.equal(row.Cashback, 'Pendiente');
     await page.fill('[data-adm-so-q]', '87654321');
     assert.equal(await page.textContent('#socios tbody td[data-label="UID"]'), '87654321BingX');
-    assert.equal(await page.textContent('#socios tbody td[data-label="Vol. total"]'), '—', 'BingX no da el volumen');
+    assert.equal(await page.textContent('#socios tbody td[data-label="Vol. total"]'), '30.000', 'BingX también');
+    assert.equal(await page.textContent('#socios tbody td[data-label="Vol. hoy"]'), '5000');
+    assert.equal(await page.textContent('#socios tbody td[data-label="Rango"]'), 'Hierro IV');
     await page.fill('[data-adm-so-q]', 'nadie-asi');
     assert.equal(await page.textContent('[data-adm-so-out]'), 'Ningún socio con este filtro.');
     await page.fill('[data-adm-so-q]', '');

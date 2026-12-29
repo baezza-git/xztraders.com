@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { bingxSign, checkBingxMember, parseBingxUid } from '../src/bingx.js';
+import { bingxSign, checkBingxMember, parseBingxUid, syncBingxVolumes } from '../src/bingx.js';
 import { handleApi, resetState } from '../src/handler.js';
 import { readSession } from '../src/session.js';
 import { DAY_MS, dayStart } from '../src/history.js';
@@ -99,5 +99,58 @@ describe('BingX', () => {
     const { BINGX_API_KEY, ...env } = ENV;
     const res = await handleApi(new Request('https://xztraders-socios.netlify.app/api/login', { method: 'POST', body: JSON.stringify({ uid: '1111111', exchange: 'bingx' }) }), env, { fetchImpl: fakeBingx(users), now: NOW, ip: '1.2.3.4' });
     assert.deepEqual(await res.json(), { ok: false, code: 'bingx_pending' });
+  });
+});
+
+// Cada hora (ranking-job.mjs): el volumen de los socios de BingX, para el
+// panel de administración (lo pidió el dueño el 29-12-2026).
+describe('BingX: volumen de los socios cada hora (syncBingxVolumes)', () => {
+  const mapStore = () => {
+    const m = new Map();
+    return { m, get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : null), set: async (k, v) => m.set(k, structuredClone(v)) };
+  };
+  const accounts = (rows) => ({ all: async () => rows });
+  const ROWS = [
+    { exchange: 'bingx', uid: '1111111', verified: true },
+    { exchange: 'bingx', uid: '11 11 111', verified: true }, // el mismo UID con espacios: una vez
+    { exchange: 'bingx', uid: '4444444', verified: false }, // sin confirmar: no
+    { exchange: 'bingx', uid: '5555555', verified: true, master: true }, // master: no
+    { exchange: 'lbank', uid: 'LBA0X', verified: true }, // LBANK: no
+    { exchange: 'bingx', uid: 'malo', verified: true }, // UID raro: no
+    { exchange: 'bingx', uid: '3333333', verified: true, mail_stage: 'uid' }, // no es invitado tuyo: no (fallaría cada hora)
+  ];
+  const noSleep = async () => {};
+
+  it('guarda el historial de cada socio confirmado (v1/bingx/bx:<uid>), una vez por UID', async () => {
+    const store = mapStore();
+    const calls = [];
+    const r = await syncBingxVolumes({ env: ENV, accounts: accounts(ROWS), store, fetchImpl: fakeBingx(users, calls), now: NOW, sleep: noSleep });
+    assert.deepEqual([r.socios, r.fallos], [1, 0]);
+    const saved = store.m.get('v1/bingx/bx:1111111');
+    assert.equal(saved.days[today - 2 * DAY_MS], 600_000);
+    assert.equal(saved.days[today - 100 * DAY_MS], 500_000);
+    assert.ok(calls.every((c) => c.p.uid === '1111111' && c.path.endsWith('/commissionDataList')), 'solo el volumen; nada de relación ni depósitos');
+    // La hora siguiente: solo desde ayer (no el año entero otra vez).
+    const again = [];
+    await syncBingxVolumes({ env: ENV, accounts: accounts(ROWS), store, fetchImpl: fakeBingx(users, again), now: NOW + 3_600_000, sleep: noSleep });
+    assert.equal(again.length, 1);
+  });
+
+  it('un socio falla: sigue con los demás; sin claves o sin almacén, nada', async () => {
+    const store = mapStore();
+    const rows = [{ exchange: 'bingx', uid: '1111111', verified: true }, { exchange: 'bingx', uid: '4444444', verified: true }];
+    const flaky = fakeBingx(users);
+    const fetchImpl = (url, init) => (url.includes('uid=1111111') ? Promise.reject(new Error('BingX caído')) : flaky(url, init));
+    const r = await syncBingxVolumes({ env: ENV, accounts: accounts(rows), store, fetchImpl, now: NOW, sleep: noSleep });
+    assert.deepEqual([r.socios, r.fallos], [2, 1]);
+    assert.ok(store.m.has('v1/bingx/bx:4444444'));
+    assert.deepEqual(await syncBingxVolumes({ env: { ...ENV, BINGX_API_KEY: '' }, accounts: accounts(rows), store, now: NOW }), { socios: 0, fallos: 0 });
+    assert.deepEqual(await syncBingxVolumes({ env: ENV, accounts: accounts(rows), store: null, now: NOW }), { socios: 0, fallos: 0 });
+  });
+
+  it('con un tope de tiempo: los que no caben, para la hora siguiente', async () => {
+    let t = 0;
+    const r = await syncBingxVolumes({ env: ENV, accounts: accounts([{ exchange: 'bingx', uid: '1111111', verified: true }, { exchange: 'bingx', uid: '4444444', verified: true }]), store: mapStore(), fetchImpl: fakeBingx(users), now: NOW, sleep: noSleep, budgetMs: 10, clock: () => (t += 20) });
+    assert.equal(r.sinTiempo, 2);
   });
 });
