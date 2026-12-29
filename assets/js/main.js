@@ -5012,6 +5012,473 @@ class IdPrimitive extends XzPrimitive {
   }
 }
 
+/* Herramientas de dibujo en los gráficos XZ Scalping e XZ Señales (lo pidió el
+   dueño el 29-12-2026: «las herramientas de pintar, líneas, etc. que tiene
+   TradingView»). Encima de las velas, como otra capa (DrawPrimitive): línea de
+   tendencia, horizontal, vertical, rectángulo, Fibonacci, medir, pincel y
+   texto, con color, deshacer y borrar. Cada punto se guarda como hora de vela
+   y precio, así se queda en su sitio al moverse el gráfico o llegar velas
+   nuevas. Se guardan en este navegador, por página, moneda y temporalidad
+   (localStorage, xz_dibujos:…). En la pestaña TradingView no hace falta: el
+   widget ya trae las suyas. */
+const DRAW_TOOLS = [
+  ['cursor', 'Cursor (mover el gráfico y elegir un dibujo)', 'M6 3l12 9-5.5 1.2L16 20l-2.6 1.2-2.6-6.6L6 18z'],
+  ['tendencia', 'Línea de tendencia', 'M5 19L19 5M5 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M19 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+  ['horizontal', 'Línea horizontal', 'M3 12h18M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+  ['vertical', 'Línea vertical', 'M12 3v18M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+  ['rectangulo', 'Rectángulo', 'M4 6h16v12H4z'],
+  ['fibo', 'Retroceso de Fibonacci', 'M3 5h18M3 9.7h18M3 14.3h18M3 19h18M6 19L18 5'],
+  ['medir', 'Medir (% y velas)', 'M4 20V4M4 20h16M8 16l3-4 3 2 5-7'],
+  ['pincel', 'Pincel', 'M3 16c2.5-6 5 5 8-1s5-7 10-2'],
+  ['texto', 'Texto', 'M5 6V4h14v2M12 4v16M9 20h6'],
+];
+const DRAW_COLORS = ['#f5c542', '#22c98a', '#f05252', '#5b9cff', '#ffffff', '#b48cff'];
+const DRAW_MAX = 100; // dibujos por gráfico
+const BRUSH_MAX = 400; // puntos por trazo de pincel
+const TEXT_MAX = 60;
+const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+const DRAW_HIT = 8; // px para elegir un dibujo con el dedo o el ratón
+const draw = { tool: 'cursor', color: DRAW_COLORS[0], list: [], pending: null, selected: null, history: [], key: '', prim: null, t0: 0, tf: 60 };
+
+const drawKey = () => `xz_dibujos:${PAGE}:${xz.state?.coin}:${xz.state?.xzTf}`;
+
+// Limpia lo guardado (podría venir roto o tocado a mano): solo lo que sabemos pintar.
+function drawClean(list) {
+  if (!Array.isArray(list)) return [];
+  const pt = (p) => p && Number.isFinite(p.t) && Number.isFinite(p.p) && { t: p.t, p: p.p };
+  const out = [];
+  for (const d of list.slice(0, DRAW_MAX)) {
+    if (!d || !DRAW_TOOLS.some(([k]) => k === d.tipo) || d.tipo === 'cursor') continue;
+    const c = { id: String(d.id || Math.random()).slice(0, 20), tipo: d.tipo, color: DRAW_COLORS.includes(d.color) ? d.color : DRAW_COLORS[0], a: pt(d.a) };
+    if (!c.a) continue;
+    if (['tendencia', 'rectangulo', 'fibo', 'medir'].includes(d.tipo)) {
+      c.b = pt(d.b);
+      if (!c.b) continue;
+    }
+    if (d.tipo === 'pincel') {
+      c.pts = (Array.isArray(d.pts) ? d.pts : []).slice(0, BRUSH_MAX).map(pt).filter(Boolean);
+      if (c.pts.length < 2) continue;
+    }
+    if (d.tipo === 'texto') {
+      c.texto = typeof d.texto === 'string' ? d.texto.slice(0, TEXT_MAX) : '';
+      if (!c.texto.trim()) continue;
+    }
+    out.push(c);
+  }
+  return out;
+}
+
+function drawLoad() {
+  const key = drawKey();
+  if (key === draw.key) return;
+  draw.key = key;
+  draw.pending = null;
+  draw.selected = null;
+  draw.history = [];
+  let raw = null;
+  try {
+    raw = localStorage.getItem(key);
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
+  try {
+    draw.list = raw ? drawClean(JSON.parse(raw)) : [];
+  } catch (err) {
+    logWeb('dibujos guardados', err);
+    draw.list = [];
+  }
+  drawUpdate();
+}
+
+function drawSave() {
+  try {
+    if (draw.list.length) localStorage.setItem(draw.key, JSON.stringify(draw.list));
+    else localStorage.removeItem(draw.key);
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno): se ven, pero no se guardan */ }
+}
+
+// Antes de cada cambio, una copia para «Deshacer» (las 30 últimas).
+function drawChange(fn) {
+  draw.history.push(JSON.stringify(draw.list));
+  if (draw.history.length > 30) draw.history.shift();
+  fn();
+  draw.list = draw.list.slice(-DRAW_MAX);
+  drawSave();
+  drawUpdate();
+}
+
+function drawUpdate() {
+  draw.prim?.requestUpdate?.();
+  const bar = document.querySelector('[data-xz-draw]');
+  if (!bar) return;
+  bar.querySelectorAll('[data-draw-tool]').forEach((b) => {
+    const on = b.dataset.drawTool === draw.tool;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  bar.querySelector('[data-draw-color] i')?.style.setProperty('background', draw.color);
+  const undo = bar.querySelector('[data-draw-undo]');
+  if (undo) undo.disabled = !draw.history.length;
+  const del = bar.querySelector('[data-draw-delete]');
+  if (del) del.disabled = !draw.selected;
+  const all = bar.querySelector('[data-draw-clear]');
+  if (all) all.disabled = !draw.list.length;
+  document.querySelector('[data-xz-chart]')?.classList.toggle('is-drawing', draw.tool !== 'cursor');
+}
+
+// Hora de vela y precio ↔ píxeles del gráfico (las velas van seguidas, sin huecos).
+function drawX(t) {
+  return xz.chart ? xz.chart.timeScale().logicalToCoordinate((t - draw.t0) / draw.tf) : null;
+}
+function drawY(p) {
+  return xz.candles ? xz.candles.priceToCoordinate(p) : null;
+}
+function drawPoint(x, y, snap = true) {
+  const l = xz.chart?.timeScale().coordinateToLogical(x);
+  const p = xz.candles?.coordinateToPrice(y);
+  if (l === null || l === undefined || p === null || p === undefined || !Number.isFinite(p)) return null;
+  return { t: draw.t0 + (snap ? Math.round(l) : l) * draw.tf, p };
+}
+
+class DrawPrimitive {
+  constructor() {
+    this.views = [{ zOrder: () => 'top', renderer: () => ({ draw: (target) => this.paint(target) }) }];
+  }
+
+  attached({ requestUpdate }) {
+    this.requestUpdate = requestUpdate;
+  }
+
+  detached() {
+    this.requestUpdate = null;
+  }
+
+  paneViews() {
+    return this.views;
+  }
+
+  paint(target) {
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const items = draw.pending ? [...draw.list, draw.pending] : draw.list;
+      for (const d of items) drawOne(ctx, d, mediaSize, d.id === draw.selected);
+    });
+  }
+}
+
+function drawOne(ctx, d, size, selected) {
+  const coin = xz.state?.coin;
+  const xa = drawX(d.a.t);
+  const ya = drawY(d.a.p);
+  const xb = d.b ? drawX(d.b.t) : null;
+  const yb = d.b ? drawY(d.b.p) : null;
+  if (xa === null && ya === null) return;
+  ctx.save();
+  ctx.strokeStyle = d.color;
+  ctx.fillStyle = d.color;
+  ctx.lineWidth = selected ? 2.5 : 1.5;
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  const line = (x1, y1, x2, y2) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+  const tag = (text, x, y, align = 'left') => {
+    ctx.textAlign = align;
+    const w = ctx.measureText(text).width + 8;
+    const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+    ctx.fillStyle = 'rgba(8, 8, 11, 0.85)';
+    ctx.fillRect(left, y - 9, w, 18);
+    ctx.fillStyle = d.color;
+    ctx.fillText(text, align === 'right' ? x - 4 : align === 'center' ? x : x + 4, y + 0.5);
+  };
+  const handles = (pts) => {
+    if (!selected) return;
+    for (const [x, y] of pts) {
+      if (x === null || y === null) continue;
+      ctx.fillStyle = '#08080b';
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  };
+  if (d.tipo === 'tendencia' && ![xa, ya, xb, yb].includes(null)) {
+    line(xa, ya, xb, yb);
+    handles([[xa, ya], [xb, yb]]);
+  } else if (d.tipo === 'horizontal' && ya !== null) {
+    line(0, ya, size.width, ya);
+    tag(xzPrice(d.a.p, coin), size.width - 2, ya, 'right');
+  } else if (d.tipo === 'vertical' && xa !== null) {
+    line(xa, 0, xa, size.height);
+  } else if ((d.tipo === 'rectangulo' || d.tipo === 'medir') && ![xa, ya, xb, yb].includes(null)) {
+    const up = d.b.p >= d.a.p;
+    const color = d.tipo === 'medir' ? (up ? '#22c98a' : '#f05252') : d.color;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = `${color}22`;
+    ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
+    ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
+    if (d.tipo === 'medir') {
+      const pct = ((d.b.p - d.a.p) / d.a.p) * 100;
+      const bars = Math.round(Math.abs(d.b.t - d.a.t) / draw.tf);
+      d = { ...d, color };
+      ctx.fillStyle = color;
+      const text = `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toLocaleString('es-ES', { maximumFractionDigits: 2 })} % · ${bars} vela${bars === 1 ? '' : 's'}`;
+      ctx.textAlign = 'center';
+      const w = ctx.measureText(text).width + 12;
+      const cx = (xa + xb) / 2;
+      const ty = up ? Math.min(ya, yb) - 14 : Math.max(ya, yb) + 14;
+      ctx.fillRect(cx - w / 2, ty - 10, w, 20);
+      ctx.fillStyle = '#08080b';
+      ctx.fillText(text, cx, ty + 0.5);
+    }
+    handles([[xa, ya], [xb, yb]]);
+  } else if (d.tipo === 'fibo' && ![xa, ya, xb, yb].includes(null)) {
+    const left = Math.min(xa, xb);
+    const right = Math.max(xa, xb);
+    FIB_LEVELS.forEach((lvl, i) => {
+      const price = d.b.p + (d.a.p - d.b.p) * lvl;
+      const y = drawY(price);
+      if (y === null) return;
+      const next = FIB_LEVELS[i + 1];
+      if (next !== undefined) {
+        const y2 = drawY(d.b.p + (d.a.p - d.b.p) * next);
+        if (y2 !== null) {
+          ctx.fillStyle = `${d.color}${i % 2 ? '14' : '0d'}`;
+          ctx.fillRect(left, Math.min(y, y2), right - left, Math.abs(y2 - y));
+        }
+      }
+      ctx.globalAlpha = lvl === 0.5 || lvl === 0.618 ? 1 : 0.75;
+      line(left, y, right, y);
+      ctx.globalAlpha = 1;
+      tag(`${String(lvl).replace('.', ',')} (${xzPrice(price, coin)})`, left - 4, y, 'right');
+    });
+    ctx.setLineDash([4, 4]);
+    line(xa, ya, xb, yb);
+    ctx.setLineDash([]);
+    handles([[xa, ya], [xb, yb]]);
+  } else if (d.tipo === 'pincel' && d.pts?.length > 1) {
+    ctx.lineWidth = selected ? 3 : 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    let started = false;
+    for (const q of d.pts) {
+      const x = drawX(q.t);
+      const y = drawY(q.p);
+      if (x === null || y === null) continue;
+      if (started) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      started = true;
+    }
+    ctx.stroke();
+  } else if (d.tipo === 'texto' && xa !== null && ya !== null) {
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.texto, xa, ya);
+    if (selected) {
+      const w = ctx.measureText(d.texto).width;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(xa - 4, ya - 11, w + 8, 22);
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.restore();
+}
+
+// ¿Qué dibujo hay en (x, y)? El de encima primero. null si ninguno.
+function drawHit(x, y) {
+  const near = (px, py, ax, ay, bx, by) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const k = len ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) : 0;
+    return Math.hypot(px - (ax + k * dx), py - (ay + k * dy)) <= DRAW_HIT;
+  };
+  const inside = (ax, ay, bx, by) => x >= Math.min(ax, bx) - DRAW_HIT && x <= Math.max(ax, bx) + DRAW_HIT && y >= Math.min(ay, by) - DRAW_HIT && y <= Math.max(ay, by) + DRAW_HIT;
+  for (const d of [...draw.list].reverse()) {
+    const xa = drawX(d.a.t);
+    const ya = drawY(d.a.p);
+    const xb = d.b ? drawX(d.b.t) : null;
+    const yb = d.b ? drawY(d.b.p) : null;
+    if (d.tipo === 'tendencia' && ![xa, ya, xb, yb].includes(null) && near(x, y, xa, ya, xb, yb)) return d.id;
+    if (d.tipo === 'horizontal' && ya !== null && Math.abs(y - ya) <= DRAW_HIT) return d.id;
+    if (d.tipo === 'vertical' && xa !== null && Math.abs(x - xa) <= DRAW_HIT) return d.id;
+    if (['rectangulo', 'medir', 'fibo'].includes(d.tipo) && ![xa, ya, xb, yb].includes(null) && inside(xa, ya, xb, yb)) return d.id;
+    if (d.tipo === 'texto' && xa !== null && ya !== null && x >= xa - 4 && x <= xa + d.texto.length * 8 + 4 && Math.abs(y - ya) <= 12) return d.id;
+    if (d.tipo === 'pincel') {
+      const pts = d.pts.map((q) => [drawX(q.t), drawY(q.p)]).filter(([px, py]) => px !== null && py !== null);
+      for (let i = 1; i < pts.length; i++) if (near(x, y, ...pts[i - 1], ...pts[i])) return d.id;
+    }
+  }
+  return null;
+}
+
+function drawSetTool(tool) {
+  draw.tool = tool;
+  draw.pending = null;
+  // Mientras se dibuja, el gráfico no se mueve con el dedo ni la rueda.
+  const free = tool === 'cursor';
+  xz.chart?.applyOptions({ handleScroll: free, handleScale: free });
+  drawUpdate();
+}
+
+function drawFinish(d) {
+  draw.pending = null;
+  drawChange(() => draw.list.push(d));
+  draw.selected = d.id;
+  drawSetTool('cursor');
+}
+
+function drawSelect(id) {
+  draw.selected = id;
+  drawUpdate();
+}
+
+function drawDelete() {
+  if (!draw.selected) return;
+  const id = draw.selected;
+  draw.selected = null;
+  drawChange(() => (draw.list = draw.list.filter((d) => d.id !== id)));
+}
+
+function drawInit(box) {
+  const bar = document.querySelector('[data-xz-draw]');
+  if (!bar || bar.childElementCount) return;
+  draw.prim = new DrawPrimitive();
+  xz.candles.attachPrimitive(draw.prim);
+  const svg = (path) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', path);
+    s.append(p);
+    return s;
+  };
+  const button = (cls, label, data, icon) => {
+    const b = el('button', `xzd__btn ${cls}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.dataset[data[0]] = data[1];
+    if (icon) b.append(icon);
+    return b;
+  };
+  for (const [key, label, path] of DRAW_TOOLS) bar.append(button('', label, ['drawTool', key], svg(path)));
+  bar.append(el('span', 'xzd__sep'));
+  const color = button('xzd__color', 'Color', ['drawColor', ''], el('i'));
+  const undo = button('', 'Deshacer', ['drawUndo', ''], svg('M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4'));
+  const del = button('', 'Borrar el dibujo elegido', ['drawDelete', ''], svg('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'));
+  const clear = button('xzd__clear', 'Borrar todos los dibujos de este gráfico', ['drawClear', ''], null);
+  clear.textContent = 'Borrar todo';
+  bar.append(color, undo, del, clear);
+
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('drawTool' in b.dataset) return drawSetTool(b.dataset.drawTool === draw.tool ? 'cursor' : b.dataset.drawTool);
+    if ('drawColor' in b.dataset) {
+      draw.color = DRAW_COLORS[(DRAW_COLORS.indexOf(draw.color) + 1) % DRAW_COLORS.length];
+      // Con un dibujo elegido, también le cambia el color.
+      const sel = draw.list.find((d) => d.id === draw.selected);
+      if (sel) drawChange(() => (sel.color = draw.color));
+      else drawUpdate();
+      return;
+    }
+    if ('drawUndo' in b.dataset && draw.history.length) {
+      draw.list = drawClean(JSON.parse(draw.history.pop()));
+      draw.selected = null;
+      drawSave();
+      return drawUpdate();
+    }
+    if ('drawDelete' in b.dataset) return drawDelete();
+    if ('drawClear' in b.dataset && draw.list.length && window.confirm('¿Borrar todos los dibujos de este gráfico?')) {
+      draw.selected = null;
+      drawChange(() => (draw.list = []));
+    }
+  });
+
+  // Elegir un dibujo con el cursor (un toque o clic encima).
+  xz.chart.subscribeClick((param) => {
+    if (draw.tool !== 'cursor' || !param.point) return;
+    drawSelect(drawHit(param.point.x, param.point.y));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!draw.selected || !['Delete', 'Backspace'].includes(e.key) || e.target.closest?.('input, textarea')) return;
+    e.preventDefault();
+    drawDelete();
+  });
+
+  // Dibujar: se capturan los toques antes que el gráfico (fase de captura).
+  const at = (e) => {
+    const r = box.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > xz.chart.timeScale().width()) return null;
+    return { x, y };
+  };
+  const make = (tipo, a, b) => ({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, tipo, color: draw.color, a, ...(b ? { b } : {}) });
+  let down = null; // dónde empezó el toque (para distinguir clic de arrastre)
+  box.addEventListener('pointerdown', (e) => {
+    if (draw.tool === 'cursor') return;
+    const pos = at(e);
+    if (!pos) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const p = drawPoint(pos.x, pos.y, draw.tool !== 'pincel');
+    if (!p) return;
+    try {
+      box.setPointerCapture(e.pointerId);
+    } catch { /* sin log: el navegador no deja capturar el puntero: se dibuja igual */ }
+    if (draw.tool === 'horizontal' || draw.tool === 'vertical') return drawFinish(make(draw.tool, p));
+    if (draw.tool === 'texto') {
+      const text = (window.prompt('Texto:') || '').trim().slice(0, TEXT_MAX);
+      if (text) drawFinish({ ...make('texto', p), texto: text });
+      else drawSetTool('cursor');
+      return;
+    }
+    if (draw.tool === 'pincel') {
+      draw.pending = { ...make('pincel', p), pts: [p] };
+      down = pos;
+      return drawUpdate();
+    }
+    // Dos puntos: arrastrando, o clic y clic (como TradingView).
+    if (draw.pending) return drawFinish({ ...draw.pending, b: p });
+    draw.pending = make(draw.tool, p, p);
+    down = pos;
+    drawUpdate();
+  }, true);
+  box.addEventListener('pointermove', (e) => {
+    if (draw.tool === 'cursor' || !draw.pending) return;
+    const pos = at(e);
+    if (!pos) return;
+    e.stopPropagation();
+    const p = drawPoint(pos.x, pos.y, draw.tool !== 'pincel');
+    if (!p) return;
+    if (draw.pending.tipo === 'pincel') {
+      if (down && draw.pending.pts.length < BRUSH_MAX) draw.pending.pts.push(p);
+    } else draw.pending.b = p;
+    draw.prim?.requestUpdate?.();
+  }, true);
+  box.addEventListener('pointerup', (e) => {
+    if (draw.tool === 'cursor' || !draw.pending) return;
+    e.stopPropagation();
+    const pos = at(e) || down;
+    const moved = down && pos && Math.hypot(pos.x - down.x, pos.y - down.y) > 6;
+    down = null;
+    if (draw.pending.tipo === 'pincel') {
+      if (draw.pending.pts.length > 1) drawFinish(draw.pending);
+      else (draw.pending = null), drawUpdate();
+      return;
+    }
+    if (moved) drawFinish(draw.pending);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && draw.tool !== 'cursor') drawSetTool('cursor');
+  });
+  drawUpdate();
+}
+
 function xzCreate(box) {
   const L = window.LightweightCharts;
   if (!L) return false;
@@ -5029,6 +5496,7 @@ function xzCreate(box) {
   if (IS_INTRADIA) {
     xz.prim = new IdPrimitive();
     xz.candles.attachPrimitive(xz.prim);
+    drawInit(box);
     return true;
   }
   const line = { lineWidth: 1, lineStyle: L.LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
@@ -5036,6 +5504,7 @@ function xzCreate(box) {
   xz.emaL = xz.chart.addSeries(L.LineSeries, { ...line, color: '#F5C542' });
   xz.prim = new XzPrimitive();
   xz.candles.attachPrimitive(xz.prim);
+  drawInit(box);
   return true;
 }
 
@@ -5063,6 +5532,8 @@ function xzRender(d, fresh) {
   const dec = XZ_DECIMALS[coin] ?? 2;
   xz.candles.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
   xz.candles.setData(bars);
+  Object.assign(draw, { t0: bars[0].time, tf: tfSec });
+  drawLoad();
   const lineData = (values) => values.map((v, i) => (v === null ? { time: bars[i].time } : { time: bars[i].time, value: v }));
   xz.emaR.setData(lineData(d.emaR));
   xz.emaL.setData(lineData(d.emaL));
@@ -5097,6 +5568,8 @@ function idRender(d, fresh) {
   const dec = XZ_DECIMALS[coin] ?? 2;
   xz.candles.applyOptions({ priceFormat: { type: 'price', precision: dec, minMove: 10 ** -dec } });
   xz.candles.setData(bars);
+  Object.assign(draw, { t0: bars[0].time, tf: tfSec });
+  drawLoad();
   const u = d.ultima;
   xz.prim.set({
     n: bars.length,
@@ -5200,7 +5673,7 @@ function initTradingView() {
       b.classList.toggle('is-on', b.dataset.tvInterval === interval);
       b.hidden = isXz && 'tvOnly' in b.dataset;
     });
-    document.querySelectorAll('[data-xz-info], [data-xz-legend]').forEach((n) => (n.hidden = !isXz));
+    document.querySelectorAll('[data-xz-info], [data-xz-legend], [data-xz-draw]').forEach((n) => (n.hidden = !isXz));
     xzBox.hidden = !isXz;
     frameBox.hidden = isXz;
     try {

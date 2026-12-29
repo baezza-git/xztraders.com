@@ -42,7 +42,7 @@ Cada página tiene `<body data-page="…">`, y `main.js` arranca lo suyo según 
 | `/socios/notificaciones/` | `notificaciones` | Grupo Señales (bot de Telegram) |
 | `/socios/academia/` | `academia` | Vídeos (la lista viene de `/api/academia`) |
 | `/socios/estrategia/` | `estrategia` | Scalping Japonés |
-| `/socios/tradingview/`, `/socios/intradia/` | `tradingview`, `intradia` | Scalping 1 min e Intradía 1 H (indicadores calculados en la API) |
+| `/socios/tradingview/`, `/socios/intradia/` | `tradingview`, `intradia` | Scalping 1 min e Intradía 1 H (indicadores calculados en la API). Herramientas de dibujo (`drawInit`, `DrawPrimitive` en main.js), guardadas en el navegador (`xz_dibujos:página:moneda:temporalidad`) |
 | `/socios/volumen/`, `/socios/fibonacci/`, `/socios/ema/` | … | Herramientas de gráfico |
 | `/socios/liquidaciones/`, `/socios/ballenas/`, `/socios/ciclo/`, `/socios/noticias/`, `/socios/calendario/` | … | Mercado |
 | `/socios/perfil/` | `perfil` | Alias, foto y contraseña (el alias sale en el Ranking y no se repite: `alias_taken`). A quien no tiene alias, en las demás páginas sale el popup «Elige tu alias» una vez cada 24 h (`showAliasPopup`, `localStorage xz_alias_pop:<cuenta>`) |

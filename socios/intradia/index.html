@@ -29,11 +29,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229h" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229i" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
     <!-- TradingView Lightweight Charts v5.3.0 (Apache 2.0): el gráfico del indicador XZ Scalping -->
     <script src="/assets/vendor/lightweight-charts.standalone.production.js?v=5.3.0" defer></script>
-    <script src="/assets/js/main.min.js?v=20261229h" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261229i" defer blocking="render"></script>
       </head>
 
   <body data-page="intradia">
@@ -177,6 +177,8 @@
               <span><span data-id-hist-label>Histórico</span> <b data-id-hist>—</b></span>
               <span>SL = TP1 = 1,5 ATR · TP2 = 2 × TP1</span>
             </div>
+            <!-- Herramientas de dibujo del gráfico XZ (main.js, drawInit) -->
+            <div class="xzd" role="toolbar" aria-label="Herramientas de dibujo" data-xz-draw></div>
             <div class="tv__chart" data-tv-chart>
               <div class="xz-chart" data-xz-chart></div>
               <div class="tv__frame" data-tv-frame hidden></div>
