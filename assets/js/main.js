@@ -44,6 +44,7 @@ const API = {
   intradia: `${API_BASE}/api/mercado/intradia`,
   academia: `${API_BASE}/api/academia`,
   noticias: `${API_BASE}/api/mercado/noticias`,
+  calendario: `${API_BASE}/api/mercado/calendario`,
   ballenas: `${API_BASE}/api/mercado/ballenas`,
   ciclo: `${API_BASE}/api/mercado/ciclo`,
   cashback: `${API_BASE}/api/cashback`,
@@ -5305,17 +5306,168 @@ function calendarUrl(narrow) {
   return `https://sslecal2.investing.com/?${params.toString().replace(/%2C/g, ',')}`;
 }
 
+// A veces el widget de Investing no carga (su protección contra robots lo
+// bloquea: bloqueadores de anuncios, VPN, algunas redes móviles…). Por eso:
+// si no termina de cargar en ECAL_TIMEOUT_MS, se reintenta (ECAL_TRIES veces en
+// total); si sigue sin cargar, se pasa solo a la «Lista rápida» (nuestro
+// servidor: src/calendario.js) y queda en el registro. «↻ Recargar» lo vuelve
+// a intentar cuando quiera el socio. Investing no deja ver si su página salió
+// bien (es de otro sitio): si Investing la bloquea (enseña un error o su
+// comprobación anti-robots) la web no lo puede saber, así que la lista está
+// siempre a un toque y, si el socio la elige, se queda elegida (ECAL_VIEW_KEY).
+const ECAL_TIMEOUT_MS = 15_000;
+const ECAL_VIEW_KEY = 'xz_cal_vista';
+const ECAL_TRIES = 3;
+
+function ecalDay(t) {
+  const s = new Date(t).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+const ecalHour = (t) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+
+// La lista: un bloque por día (hora de Madrid), los ya pasados en gris y el
+// siguiente marcado «Próxima».
+function renderCalendarList(box, cal, now = Date.now()) {
+  const items = cal.items || [];
+  if (!items.length) return box.replaceChildren(el('p', 'ecal__loading', 'Esta semana no hay noticias de importancia alta de EE. UU.'));
+  const next = items.find((e) => e.t > now);
+  const days = new Map();
+  for (const e of items) {
+    const d = ecalDay(e.t);
+    if (!days.has(d)) days.set(d, []);
+    days.get(d).push(e);
+  }
+  const out = [];
+  for (const [day, list] of days) {
+    const sec = el('section', 'ecal-day');
+    sec.append(el('h3', 'ecal-day__title', day));
+    const ul = el('ul', 'ecal-day__list');
+    for (const e of list) {
+      const li = el('li', `ecal-ev${e.t <= now ? ' is-past' : ''}${e === next ? ' is-next' : ''}`);
+      li.append(el('span', 'ecal-ev__time', ecalHour(e.t)));
+      const body = el('div', 'ecal-ev__body');
+      const title = el('p', 'ecal-ev__title', e.titulo);
+      if (e.en) title.title = e.en;
+      body.append(title);
+      const meta = el('p', 'ecal-ev__meta');
+      if (e === next) meta.append(el('span', 'ecal-ev__next', 'Próxima'));
+      meta.append(el('span', '', `Previsión: ${e.prevision || '—'}`), el('span', '', `Anterior: ${e.anterior || '—'}`));
+      body.append(meta);
+      li.append(body);
+      ul.append(li);
+    }
+    sec.append(ul);
+    out.push(sec);
+  }
+  if (cal.vieja) out.push(el('p', 'ecal__help', `Lista de las ${ecalHour(cal.actualizado)}: ahora no se ha podido actualizar.`));
+  box.replaceChildren(...out);
+}
+
 function initCalendar() {
   const box = document.querySelector('[data-ecal]');
   if (!box) return;
+  const listBox = document.querySelector('[data-ecal-list]');
+  const note = document.querySelector('[data-ecal-note]');
+  const help = document.querySelector('[data-ecal-help]');
+  const tabs = [...document.querySelectorAll('[data-ecal-tab]')];
   const narrow = window.matchMedia('(max-width: 640px)').matches;
-  const frame = document.createElement('iframe');
-  frame.className = 'ecal__frame';
-  frame.title = 'Calendario económico de Investing.com';
-  frame.loading = 'lazy';
-  frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  frame.src = calendarUrl(narrow);
-  box.replaceChildren(frame);
+  let tries = 0;
+  let timer = null;
+  let listLoaded = false;
+  let listBusy = false;
+  let gaveUp = false; // Investing no cargó tras ECAL_TRIES intentos
+  let started = false; // ya se pidió Investing alguna vez
+
+  const say = (text) => {
+    if (!note) return;
+    note.textContent = text || '';
+    note.hidden = !text;
+  };
+
+  // remember: lo eligió el socio (no la vuelta automática a la lista).
+  const show = (which, remember = false) => {
+    if (remember) {
+      try {
+        localStorage.setItem(ECAL_VIEW_KEY, which);
+      } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
+    }
+    for (const t of tabs) {
+      const on = t.dataset.ecalTab === which;
+      t.classList.toggle('is-on', on);
+      t.setAttribute('aria-pressed', String(on));
+    }
+    box.hidden = which !== 'investing';
+    if (listBox) listBox.hidden = which !== 'lista';
+    if (help) help.hidden = which !== 'investing';
+    if (which === 'lista') loadList();
+    // Volver a «Investing» después de rendirse: otra tanda de intentos.
+    if (which === 'investing' && (gaveUp || !started)) restart();
+  };
+
+  async function loadList(force = false) {
+    if (!listBox || listBusy || (listLoaded && !force)) return;
+    listBusy = true;
+    try {
+      const body = await apiJson(API.calendario, force ? 0 : 10 * 60_000);
+      if (body.code === 'no_session') return logout(true);
+      if (!body.ok) throw new Error(body.code);
+      renderCalendarList(listBox, body.calendario);
+      listLoaded = true;
+    } catch (err) {
+      logWeb('calendario lista', err);
+      listBox.replaceChildren(el('p', 'ecal__loading', 'No hemos podido cargar la lista. Inténtalo en unos minutos.'));
+    } finally {
+      listBusy = false;
+    }
+  }
+
+  const failed = () => {
+    clearTimeout(timer);
+    if (tries < ECAL_TRIES) return load();
+    gaveUp = true;
+    logWeb('calendario', new Error(`Investing no carga tras ${ECAL_TRIES} intentos`));
+    say('El calendario de Investing no ha cargado. Te enseñamos la lista rápida; pulsa «↻ Recargar» para intentarlo otra vez.');
+    show('lista');
+  };
+
+  function load() {
+    tries += 1;
+    clearTimeout(timer);
+    const frame = document.createElement('iframe');
+    frame.className = 'ecal__frame';
+    frame.title = 'Calendario económico de Investing.com';
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    // Cada intento, una dirección nueva (así no sale una copia rota guardada).
+    frame.src = tries > 1 ? `${calendarUrl(narrow)}&_=${Date.now()}` : calendarUrl(narrow);
+    frame.addEventListener('load', () => clearTimeout(timer), { once: true });
+    frame.addEventListener('error', failed, { once: true });
+    timer = setTimeout(failed, ECAL_TIMEOUT_MS);
+    box.replaceChildren(frame);
+  }
+
+  function restart() {
+    started = true;
+    say('');
+    tries = 0;
+    gaveUp = false;
+    box.replaceChildren(el('p', 'ecal__loading', 'Cargando calendario…'));
+    load();
+  }
+
+  for (const t of tabs) t.addEventListener('click', () => show(t.dataset.ecalTab, true));
+  // «↻ Recargar»: lo que se esté viendo (Investing o la lista).
+  document.querySelector('[data-ecal-retry]')?.addEventListener('click', () => {
+    if (listBox && !listBox.hidden) {
+      say('');
+      loadList(true);
+    } else restart();
+  });
+  let saved = null;
+  try {
+    saved = localStorage.getItem(ECAL_VIEW_KEY);
+  } catch { /* sin log: almacenamiento del navegador (privado o lleno) */ }
+  // Si el socio eligió la lista, sale la lista (e Investing no se pide hasta que lo toque).
+  show(listBox && saved === 'lista' ? 'lista' : 'investing');
 }
 
 /* Noticias (/socios/noticias/): titulares de Watcher Guru (src/noticias.js),

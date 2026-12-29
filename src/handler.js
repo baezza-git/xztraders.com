@@ -40,6 +40,7 @@ import { VELAS_MAX_PAGES, VELAS_TFS, okxBars } from './velas.js';
 import { DIRECTO, fetchLive, watchUrl } from './directo.js';
 import { RANKING, photoRef, rankingView } from './ranking.js';
 import { NEWS_FEEDS, clearTranslations, fetchNews, translateNews } from './noticias.js';
+import { getCalendar, resetCalendar } from './calendario.js';
 import { loadCycle } from './ciclo.js';
 import { fetchTopTraders } from './ballenas.js';
 import { sampleEmails, unsubOk } from './correos.js';
@@ -80,6 +81,7 @@ export function resetState() {
   rankingPhotos = new Map();
   liveYoutubeWarnedAt = 0;
   newsCache.clear();
+  resetCalendar();
   clearTranslations();
   cycleCache = null;
   whalesCache = null;
@@ -969,6 +971,20 @@ async function news(request, env, { now, fetchImpl }) {
   return json({ ok: true, noticias: { feed, items: entry.items, updated: entry.at } }, 200);
 }
 
+// Lista de respaldo del calendario económico (src/calendario.js): por si el
+// widget de Investing no carga. Solo con sesión de socio y depósito.
+async function calendar(request, env, { now, fetchImpl }) {
+  const session = memberSession(request, env, now);
+  if (!session) return json({ ok: false, code: 'no_session' }, 200);
+  if (depositLocked(session.stats)) return json({ ok: false, code: 'no_deposit' }, 200);
+  try {
+    return json({ ok: true, calendario: await getCalendar({ fetchImpl, now }) }, 200);
+  } catch (err) {
+    log('aviso', 'mercado_fallo', { fuente: 'calendario', error: err.message });
+    return json({ ok: false, code: 'unavailable' }, 503);
+  }
+}
+
 // Ciclo de Bitcoin (src/ciclo.js): solo con sesión de socio y depósito. Una
 // hora de caché: el precio diario y la altura de bloque cambian despacio.
 const CYCLE_CACHE_MS = 60 * 60_000;
@@ -1316,7 +1332,7 @@ function me(request, env, { now }) {
 
 // Rutas de la API y sus métodos. netlify/functions/api.mjs tiene que tener
 // las mismas en config.path (lo comprueba test/funciones.test.js).
-export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/panel': ['GET'], '/api/admin/correos-prueba': ['POST'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
+export const API_ROUTES = { '/api/login': ['POST'], '/api/registro': ['POST'], '/api/verificar': ['POST'], '/api/reenviar': ['POST'], '/api/olvido': ['POST'], '/api/restablecer': ['POST'], '/api/cambiar-uid': ['POST'], '/api/baja': ['POST'], '/api/visita': ['POST'], '/api/error': ['POST'], '/api/salud': ['GET'], '/api/me': ['GET'], '/api/logros': ['GET'], '/api/mercado/mapa': ['GET'], '/api/mercado/scalping': ['GET'], '/api/mercado/intradia': ['GET'], '/api/mercado/noticias': ['GET'], '/api/mercado/calendario': ['GET'], '/api/mercado/ciclo': ['GET'], '/api/mercado/ballenas': ['GET'], '/api/mercado/velas': ['GET'], '/api/directo': ['GET'], '/api/ranking': ['GET'], '/api/ranking/foto': ['GET'], '/api/academia': ['GET'], '/api/cashback': ['GET', 'POST'], '/api/admin/cashback': ['GET', 'POST'], '/api/admin/uid': ['GET'], '/api/admin/login': ['POST'], '/api/admin/estadisticas': ['GET'], '/api/admin/panel': ['GET'], '/api/admin/correos-prueba': ['POST'], '/api/admin/exchange': ['GET'], '/api/admin/kickback': ['GET'], '/api/admin/revenue': ['GET'], '/api/perfil': ['GET', 'POST'] };
 
 export async function handleApi(request, env, options = {}) {
   const start = Date.now();
@@ -1375,6 +1391,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/mercado/ballenas') response = await whales(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/ciclo') response = await cycle(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/noticias') response = await news(request, env, { now, fetchImpl });
+  else if (path === '/api/mercado/calendario') response = await calendar(request, env, { now, fetchImpl });
   else if (path === '/api/academia') response = academia(request, env, { now });
   else if (path === '/api/mercado/scalping') response = await scalping(request, env, { now, fetchImpl });
   else if (path === '/api/mercado/velas') response = await velas(request, env, { now, fetchImpl });

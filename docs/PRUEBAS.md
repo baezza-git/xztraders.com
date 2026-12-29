@@ -50,6 +50,7 @@ Si encuentras un fallo, primero el test que lo reproduce (rojo) y luego el arreg
 | `logs-y-pruebas.test.js` | **La regla de registros y pruebas en todo el proyecto**: ningún `catch` callado (registra, relanza o «sin log: motivo»), cada evento explicado en `docs/OPERACIONES.md`, niveles válidos, sin `console.*` en `src/`, y cada archivo de código con pruebas. El buscador de `catch` está en `test/helpers/catches.js` |
 | `demo.test.js` | Cuenta de demostración (PACOMASTER): el UID con espacios o minúsculas, nivel máximo, siempre los mismos datos, sin la comisión de hoy |
 | `scripts.test.js` | `scripts/check-uid.mjs`: sin UID o sin claves dice qué falta y no llama a LBANK |
+| `calendario.test.js` | Lista rápida del calendario (respaldo de Investing): solo EE. UU. e importancia alta, traducida, media hora de caché, si la fuente falla la de antes o 503, registros, y la ruta (sesión, depósito, GET, origen) |
 | `build.test.js` | El minificador |
 | `scalping`, `intradia`, `heatmap`, `ciclo`, `ballenas`, `noticias`, `logros`, `frescura` | Mercado e indicadores |
 
@@ -65,6 +66,7 @@ NODE_PATH=$(npm root -g) npm run test:web     # aquí Playwright ya está instal
 
 | Archivo | Qué prueba |
 | --- | --- |
+| `test-web/calendario.test.mjs` | Calendario: Investing carga; si se cuelga, 3 intentos (dirección nueva cada vez), pasa sola a la lista rápida, lo dice y lo registra; «↻ Recargar»; la lista por días (próxima, pasadas, sin HTML, semana vacía, vieja, servidor caído); sin desborde en móvil, 320 px y escritorio |
 | `test-web/paginas.test.mjs` | Todas las páginas, en móvil y escritorio: sin errores de JavaScript, sin archivos que falten, sin desborde lateral, sin redirigir (las de socio, con sesión) |
 | `test-web/recorridos.test.mjs` | Registro guiado completo (LBANK y BingX, UID mal, email, confirmar y entrar), acceso con contraseña mal y bien, páginas de socio sin sesión o caducada, tarjeta de cashback de Inicio (sin pedir, pendiente, aprobado, BingX), solicitar cashback, páginas bloqueadas sin depósito, alias del perfil, administración (master sí, socio no), calculadora de la portada, visitas y errores de la web |
 | `test-web/empezar-vuelve.test.mjs` | Registro guiado: al volver a entrar por el enlace (otra visita u otra pestaña) siempre sale el paso del exchange sin ninguno elegido; con la cuenta ya creada empieza por el principio; `?ex=` manda; una recarga sigue donde estaba; lo guardado roto no rompe nada (móvil y escritorio) |

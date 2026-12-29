@@ -96,6 +96,7 @@ Las tareas en segundo plano solo se ejecutan con una clave HMAC derivada de `SES
 | `/api/perfil` | GET, POST | Alias, foto y contraseña (`src/perfil.js`) |
 | `/api/logros`, `/api/academia` | GET | Logros (sin uso en el menú) y vídeos |
 | `/api/mercado/{mapa,scalping,intradia,noticias,ciclo,ballenas}` | GET | Datos de mercado (con caché) |
+| `/api/mercado/calendario` | GET | Lista rápida del calendario (respaldo de Investing): EE. UU., importancia alta, de Forex Factory, traducida, 30 min de caché |
 | `/api/ranking` | GET | Ranking semanal (`src/ranking.js`): `{semana, fin, actualizado, total, top:[{puesto, nombre, volumen, yo?}], yo:{puesto, volumen, faltan}, atrasado?}`. Con sesión de socio. `nombre` = alias o UID con asteriscos (lo hace el servidor; nunca sale el UID entero ni el id de la cuenta). Lee lo que guarda ranking-job, como mucho una vez por minuto |
 | `/api/directo` | GET | ¿Está el dueño en directo en YouTube? (`src/directo.js`). Lee la pestaña «Directos» del canal (sin claves): `{ok, live, url}`. Sin sesión; YouTube se mira cada 2 min (al minuto si falla). Para el botón de arriba del área de socios (`buildLive` en main.js), que sustituye al buscador: «YouTube» lleva al canal (`https://www.youtube.com/@baezza/`) y, en directo, «EN DIRECTO» en rojo lleva a ese directo |
 | `/api/mercado/velas?moneda=ETH&tf=15m&paginas=3` | GET | Velas de OKX para Volume Profile, Fibonacci y EMA 200 (`src/velas.js`). Con sesión y depósito; unos segundos en caché. Si falla (503), la web las pide directamente a OKX |
@@ -137,7 +138,7 @@ Todas las respuestas llevan `nosniff`, `X-Frame-Options: DENY`, `no-store` y HST
 | `limits.js` | Límites contra el abuso (en Blobs, con respaldo en memoria) |
 | `perfil.js` | Alias, foto (256×256) y contraseña |
 | `afiliados.js`, `kickback.js`, `revenue.js`, `consulta.js` | Administración: datos de afiliado, comprobar el 10 %, revenue y consultar UID |
-| `scalping.js`, `intradia.js`, `heatmap.js`, `ciclo.js`, `ballenas.js`, `noticias.js`, `monedas.js` | Mercado e indicadores |
+| `scalping.js`, `intradia.js`, `heatmap.js`, `ciclo.js`, `ballenas.js`, `noticias.js`, `calendario.js`, `monedas.js` | Mercado e indicadores |
 | `academia.js`, `logros.js`, `demo.js` | Vídeos, logros y la cuenta demo (`PACOMASTER`) |
 | `blobs.js` | Netlify Blobs con manejo de fallos |
 | `frescura.js` | Medición temporal (borrar después del 28-12-2026) |

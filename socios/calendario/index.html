@@ -29,9 +29,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229f" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261229g" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261229f" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261229g" defer blocking="render"></script>
       </head>
 
   <body data-page="calendario">
@@ -141,10 +141,22 @@
 
       <section class="dash-sec dash-sec--tight">
         <div class="container">
+          <div class="ecal-bar">
+            <div class="liq-filters" role="group" aria-label="Cómo ver el calendario" data-ecal-tabs>
+              <button type="button" class="is-on" aria-pressed="true" data-ecal-tab="investing">Investing</button>
+              <button type="button" aria-pressed="false" data-ecal-tab="lista">Lista rápida</button>
+            </div>
+            <button class="ecal-bar__retry" type="button" data-ecal-retry>↻ Recargar</button>
+          </div>
+          <p class="ecal__note" data-ecal-note hidden></p>
           <div class="ecal" data-ecal>
             <p class="ecal__loading">Cargando calendario…</p>
           </div>
-          <p class="ecal__credit">Calendario económico en tiempo real proporcionado por <a href="https://es.investing.com/" target="_blank" rel="nofollow noopener">Investing.com España</a>.</p>
+          <div class="ecal-list" data-ecal-list hidden>
+            <p class="ecal__loading" data-ecal-list-msg>Cargando la lista…</p>
+          </div>
+          <p class="ecal__help" data-ecal-help>¿Sale en blanco o con un error? Pulsa «Lista rápida» (se queda elegida) o «↻ Recargar».</p>
+          <p class="ecal__credit">Calendario económico en tiempo real proporcionado por <a href="https://es.investing.com/" target="_blank" rel="nofollow noopener">Investing.com España</a>. Lista rápida: <a href="https://www.forexfactory.com/calendar" target="_blank" rel="nofollow noopener">Forex Factory</a>, en hora de Madrid.</p>
         </div>
       </section>
     </main>

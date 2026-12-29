@@ -8996,6 +8996,117 @@ body.modal-open {
   }
 }
 
+/* Calendario: pestañas Investing / Lista rápida, Recargar y la lista de respaldo */
+.ecal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ecal-bar__retry {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ecal-bar__retry:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.ecal__note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(243, 201, 139, 0.35);
+  border-radius: 12px;
+  background: rgba(243, 201, 139, 0.08);
+  color: #f3c98b;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.ecal__help {
+  margin: 10px 2px 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.ecal-list {
+  padding: 6px 18px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  background: #0f0f0f;
+}
+
+.ecal-day__title {
+  margin: 16px 0 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.ecal-day__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ecal-ev {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ecal-ev__time {
+  flex: 0 0 46px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ecal-ev__body {
+  min-width: 0;
+}
+
+.ecal-ev__title {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ecal-ev__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 3px 0 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.ecal-ev__next {
+  color: #f3c98b;
+  font-weight: 600;
+}
+
+.ecal-ev.is-past {
+  opacity: 0.5;
+}
+
+.ecal-ev.is-next .ecal-ev__time {
+  color: #f3c98b;
+}
+
 /* Noticias (/socios/noticias/): titulares de Watcher Guru */
 .news {
   padding: 18px;
