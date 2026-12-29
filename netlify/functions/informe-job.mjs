@@ -24,7 +24,7 @@ export default async (request) => {
     const volume = blobStore('socios-volumen');
     const store = volume && { get: (k) => volume.get(k).catch(() => null), set: (k, v) => volume.set(k, v).catch(() => {}) };
     const check = mailCheck(env, { store, limitStore: blobStore('socios-limites', { consistency: 'strong' }) });
-    const r = await sendReport({ env, accounts: supabaseAccounts(env), stats: supabaseStats(env), mailer: loggedMailer(resendMailer(env), { tipo: 'informe' }), check });
+    const r = await sendReport({ env, accounts: supabaseAccounts(env), stats: supabaseStats(env), mailer: loggedMailer(resendMailer(env), { tipo: 'informe' }), check, store, fetchImpl: fetch });
     log(r.alerts.length ? 'aviso' : 'info', 'informe_enviado', { dia: r.day, socios: r.members, alertas: r.alerts.length });
     // Para la vigilancia (src/vigilancia.js): el informe de hoy ya salió.
     await supabaseStats(env)?.add({ 'informe:enviado': 1 }).catch(() => {});

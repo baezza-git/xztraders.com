@@ -4,6 +4,10 @@
    anterior: socios y fases, cambios de fase, registros, visitas, emails
    enviados, salud de las tareas automáticas y errores. Se manda a REPORT_TO
    (variable de Netlify; no se guarda en el código).
+   Desde el 29-12-2026 (lo pidió el dueño), también el dinero de los socios
+   (depósitos de ayer, los grandes y las bajadas grandes de saldo:
+   src/dinero.js), su volumen de ayer (src/panel.js) y el mercado de ayer
+   (precios y liquidaciones de OKX: src/mercado-dia.js).
    Datos: la tabla socios (cuentas) y la tabla estadisticas (contadores).
    ========================================================================== */
 
@@ -12,6 +16,9 @@ import { madridDay } from './estadisticas.js';
 import { EXCHANGES } from './tiers.js';
 import { cashbackSummary, cashbackWorkbook } from './solicitudes.js';
 import { log } from './log.js';
+import { MONEY, dayBounds, memberMoney } from './dinero.js';
+import { MARKET, marketDay } from './mercado-dia.js';
+import { memberVolumes } from './panel.js';
 
 const DAY = 86_400_000;
 // Desde este día existe la vigilancia de cada hora (src/vigilancia.js).
@@ -150,7 +157,7 @@ export function todayRange(now) {
 
 // Junta los datos del informe (sin HTML: así se puede probar). `range`: el
 // día que se cuenta (por defecto, ayer; las estadísticas en directo, hoy).
-export function buildReport({ accounts, stats, week = [], now, cashback = [], uidChecks = {}, range = null }) {
+export function buildReport({ accounts, stats, week = [], now, cashback = [], uidChecks = {}, range = null, money = null, market = null, volume = null }) {
   const { day, inDay } = range || reportDay(now);
   const members = accounts.filter((a) => a.verified && !a.master);
   const s = stats || {};
@@ -193,6 +200,8 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
   const unchecked = members.filter((a) => !(now - lastCheck(a) <= 2 * DAY)).length;
   if (unchecked && s['correos:pasadas']) alerts.push(`${unchecked} socio(s) llevan más de 2 días sin revisar.`);
 
+  if (money && (money.fallos || money.sinTiempo)) alerts.push(`No se pudo leer el dinero de ${money.fallos + money.sinTiempo} socio(s) en el exchange: sus depósitos y su saldo faltan en este informe.`);
+
   const cb = cashbackSummary(cashback);
   const cbDay = cashback.filter((a) => !a.master && a.exchange === 'lbank' && a.cb_estado && inDay(a.cb_solicitado_at)).length;
   return {
@@ -228,7 +237,21 @@ export function buildReport({ accounts, stats, week = [], now, cashback = [], ui
     funnel: FUNNEL.map(([k, name]) => [name, s[`embudo:${k}`] || 0]),
     embudo: funnelReport(s, week),
     counts: { registros: s.registros || 0, verificaciones: s.verificaciones || 0, entradas: s['entradas:cuenta'] || 0 },
+    money,
+    market,
+    volume: volumeOfDay(volume, members, day),
   };
+}
+
+// Volumen de futuros de ayer de los socios (LBANK y BingX, del historial que
+// pone al día la tarea de cada hora): total y los que más.
+function volumeOfDay(vol, members, day) {
+  if (!vol?.ok) return null;
+  const rows = members
+    .map((a) => ({ ...a, vol: Math.round(vol.byId.get(a.id)?.perDay?.[day] || 0) }))
+    .filter((a) => a.vol > 0)
+    .sort((x, y) => y.vol - x.vol);
+  return { total: rows.reduce((n, a) => n + a.vol, 0), operaron: rows.length, top: rows.slice(0, 5) };
 }
 
 // ---------- Email
@@ -320,6 +343,7 @@ ${kpis([
   ['Han operado', fmt(r.traded), `${fmt(r.firstTrades.length)} primera vez ayer`],
   ['Inactivos', fmt(r.byStage.inactivo), '30+ días sin operar'],
 ])}
+${moneyHtml(r, { h2, kpis, table })}
 ${h2('Solicitudes de cashback')}
 ${kpis([
   ['Pendientes', fmt(r.cashback.pendientes), r.cashback.pendientes ? 'por aprobar: Excel adjunto' : 'nada por aprobar'],
@@ -352,6 +376,7 @@ ${table(
 )}
 ${h2('Registro guiado ayer (/empezar/)')}
 ${funnelHtml(r.embudo, { kpis, table })}
+${marketHtml(r.market, { h2, kpis, table })}
 ${h2('Visitas ayer')}
 ${kpis([
   ['Visitas', fmt(r.visits.entradas), 'llegadas desde fuera'],
@@ -374,10 +399,14 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     r.embudo.errors.length ? `Errores al crear la cuenta: ${r.embudo.errors.map(([n, k]) => `${n} (${k})`).join(', ')}` : null,
     `Cashback: ${r.cashback.pendientes} pendientes (${r.cashback.ayer} nuevas ayer) · ${r.cashback.aprobados} aprobados · ${r.cashback.rechazados} rechazados`,
     `Visitas: ${r.visits.entradas} · páginas vistas: ${r.visits.paginas} (web ${r.visits.publicas}, socios ${r.visits.socios})`,
+    ...moneyText(r),
+    marketText(r.market),
   ].filter((l) => l != null);
   const tag = [
     r.registered.length && `${r.registered.length} registro${r.registered.length === 1 ? '' : 's'}`,
     r.newDeposits.length && `${r.newDeposits.length} depósito${r.newDeposits.length === 1 ? '' : 's'}`,
+    bigDeposits(r).length && `💰 ${bigDeposits(r).length} depósito${bigDeposits(r).length === 1 ? '' : 's'} grande${bigDeposits(r).length === 1 ? '' : 's'}`,
+    r.money?.bajadas?.length && `📉 ${r.money.bajadas.length} bajada${r.money.bajadas.length === 1 ? '' : 's'} de saldo`,
     r.cashback?.pendientes && `${r.cashback.pendientes} cashback por aprobar`,
   ]
     .filter(Boolean)
@@ -388,6 +417,87 @@ ${table(['Página', 'Vistas'], r.visits.top.map(([p, n]) => [p, fmt(n)]), 'Sin v
     html,
     text: lines.join('\n\n'),
   };
+}
+
+// ---------- Dinero de los socios y mercado de ayer (secciones del email)
+
+const usd = (n) => `${fmt(Math.round(n || 0))} USDT`;
+const musd = (n) => (n >= 1_000_000 ? `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n / 1_000_000)} M$` : `${fmt(Math.round((n || 0) / 1000))} mil $`);
+const who = (a) => `${a.alias ? `${a.alias} · ` : ''}${a.email} · ${ex(a)} ${a.uid}`;
+const bigDeposits = (r) => (r.money?.depositos || []).filter((d) => d.grande);
+const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(Math.round(n)))}`;
+
+function moneyHtml(r, { h2, kpis, table }) {
+  const m = r.money;
+  const v = r.volume;
+  let out = h2('Dinero de los socios ayer');
+  if (!m) {
+    out += `<tr><td style="padding:0 28px;font-size:14px;color:#686874">Hoy no se pudo mirar con los exchanges.</td></tr>`;
+  } else {
+    const stable = m.depositos.filter((d) => ['USDT', 'USDC'].includes(d.asset));
+    const change = m.total.antes == null ? 'desde mañana, con el de hoy' : `${signed(m.total.ahoraComparable - m.total.antes)} desde el informe anterior`;
+    out += kpis([
+      ['Depósitos ayer', fmt(m.depositos.length), `${usd(stable.reduce((n, d) => n + d.amount, 0))} en USDT/USDC`],
+      ['Depósitos grandes', fmt(bigDeposits(r).length), `de ${fmt(MONEY.bigDeposit)} USDT o más`],
+      ['Bajadas de saldo', fmt(m.bajadas.length), 'grandes: retirada o pérdidas'],
+    ]);
+    out += kpis([
+      ['Saldo de los socios', usd(m.total.ahora), change],
+      ['Vol. Trading ayer', v ? fmt(v.total) : '—', v ? `${fmt(v.operaron)} socios operaron` : 'sin datos de volumen'],
+      ['Socios mirados', fmt(m.leidos), m.fallos || m.sinTiempo ? `${fmt(m.fallos + m.sinTiempo)} sin leer` : 'todos bien'],
+    ]);
+    out += table(['Depósito', 'Cantidad'], m.depositos.map((d) => [`${d.grande ? '💰 ' : ''}${who(d)}`, `${fmt(d.amount)} ${d.asset}`]), 'Ningún depósito ayer.');
+    if (m.bajadas.length) {
+      out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#f3c98b">Bajadas grandes de saldo</td></tr>`;
+      out += table(['Socio', 'Antes → ahora'], m.bajadas.map((s) => [who(s), `${fmt(s.antes)} → ${fmt(s.ahora)} (${signed(s.cambio)})`]));
+    }
+  }
+  if (v?.top.length) {
+    out += `<tr><td style="padding:14px 28px 6px;font-size:13px;font-weight:600;color:#e4e4ec">Más volumen ayer</td></tr>`;
+    out += table(['Socio', 'Vol. Trading'], v.top.map((a) => [who(a), fmt(a.vol)]));
+  }
+  out += `<tr><td style="padding:8px 28px 0;font-size:12px;line-height:1.55;color:#686874">Saldo: spot + futuros (LBANK) o el que da BingX, al hacer el informe. LBANK y BingX no dicen las retiradas: una bajada grande (${fmt(MONEY.bigDrop)} USDT o más y el ${Math.round(MONEY.bigDropShare * 100)} % del saldo) puede ser una retirada o pérdidas al operar. Las liquidaciones de los socios no se ven por la API.</td></tr>`;
+  return out;
+}
+
+function marketHtml(mk, { h2, kpis, table }) {
+  let out = h2('Mercado ayer (OKX)');
+  if (!mk || (!mk.precios.length && !mk.liquidaciones.length)) return `${out}<tr><td style="padding:0 28px;font-size:14px;color:#686874">OKX no respondió.</td></tr>`;
+  if (mk.precios.length) {
+    out += kpis(mk.precios.map((p) => [p.coin, fmt(Math.round(p.close)), `${p.cambio > 0 ? '+' : ''}${String(p.cambio).replace('.', ',')} % · ${fmt(Math.round(p.low))}–${fmt(Math.round(p.high))}`]));
+  }
+  if (mk.total) {
+    const least = mk.total.completo ? '' : 'al menos ';
+    out += kpis([
+      ['Liquidado', `${least}${musd(mk.total.total)}`, `${fmt(mk.total.n)} liquidaciones`],
+      ['Largos', musd(mk.total.largos), 'apostaban a que subía'],
+      ['Cortos', musd(mk.total.cortos), 'apostaban a que bajaba'],
+    ]);
+    out += table(
+      ['Moneda', 'Largos', 'Cortos', 'La mayor'],
+      mk.liquidaciones.map((l) => [l.coin, musd(l.largos), musd(l.cortos), l.mayor ? `${musd(l.mayor.usd)} ${l.mayor.lado}` : '—']),
+    );
+    if (mk.mayor) out += `<tr><td style="padding:10px 28px 0;font-size:13.5px;color:${mk.mayor.usd >= MARKET.bigLiquidation ? '#f3c98b' : '#b4b4c0'}">${mk.mayor.usd >= MARKET.bigLiquidation ? '⚡ ' : ''}La liquidación más grande: ${esc(musd(mk.mayor.usd))} en ${esc(mk.mayor.coin)} (un ${esc(mk.mayor.lado)} a ${esc(fmt(Math.round(mk.mayor.precio)))} $). ${mk.total.grandes ? `${fmt(mk.total.grandes)} de más de 1 M$.` : ''}</td></tr>`;
+  }
+  out += `<tr><td style="padding:8px 28px 0;font-size:12px;line-height:1.55;color:#686874">Solo OKX (perpetuos en USDT de BTC, ETH y SOL), el día de Madrid. No es el total del mercado.</td></tr>`;
+  return out;
+}
+
+function moneyText(r) {
+  const m = r.money;
+  if (!m) return ['Dinero de los socios: no se pudo mirar con los exchanges.'];
+  return [
+    `Depósitos ayer: ${m.depositos.length}${m.depositos.length ? ` (${m.depositos.map((d) => `${d.grande ? 'GRANDE ' : ''}${d.alias || d.email}: ${d.amount} ${d.asset}`).join(', ')})` : ''} · saldo de los socios: ${Math.round(m.total.ahora)} USDT`,
+    m.bajadas.length ? `Bajadas grandes de saldo (retirada o pérdidas): ${m.bajadas.map((s) => `${s.alias || s.email}: ${s.antes} → ${s.ahora}`).join(', ')}` : null,
+    r.volume ? `Vol. Trading ayer: ${r.volume.total} (${r.volume.operaron} socios)` : null,
+  ].filter(Boolean);
+}
+
+function marketText(mk) {
+  if (!mk?.total && !mk?.precios?.length) return null;
+  const p = mk.precios.map((x) => `${x.coin} ${Math.round(x.close)} (${x.cambio > 0 ? '+' : ''}${x.cambio} %)`).join(' · ');
+  const l = mk.total ? `liquidado en OKX ${mk.total.completo ? '' : 'al menos '}${musd(mk.total.total)} (largos ${musd(mk.total.largos)}, cortos ${musd(mk.total.cortos)})${mk.mayor ? `; la mayor ${musd(mk.mayor.usd)} en ${mk.mayor.coin}` : ''}` : '';
+  return `Mercado ayer: ${[p, l].filter(Boolean).join(' · ')}`;
 }
 
 // Clave de la función de fondo (la lanza solo el cron).
@@ -421,7 +531,7 @@ export async function checkNewUids(all, { check, now, budgetMs = 60_000, pauseMs
 }
 
 // Junta todo y lo manda (lo llama informe-job.mjs).
-export async function sendReport({ env, accounts, stats, mailer, check = null, now = Date.now() }) {
+export async function sendReport({ env, accounts, stats, mailer, check = null, now = Date.now(), store = null, fetchImpl = null, sleep, clock }) {
   const { day } = reportDay(now);
   const days = [];
   for (let i = 0; i < 7; i++) days.push(madridDay(Date.parse(`${day}T12:00:00Z`) - i * DAY));
@@ -435,7 +545,30 @@ export async function sendReport({ env, accounts, stats, mailer, check = null, n
   }
   const all = await accounts.all();
   const uidChecks = await checkNewUids(all, { check, now });
-  const report = buildReport({ accounts: all, stats: week[0], week, now, cashback, uidChecks });
+  // Dinero de los socios, su volumen y el mercado de ayer: si algo falla, el informe sale igual.
+  let money = null;
+  let market = null;
+  let volume = null;
+  if (fetchImpl) {
+    try {
+      money = await memberMoney({ env, accounts: all, store, day, now, fetchImpl, ...(sleep ? { sleep } : {}), ...(clock ? { clock } : {}) });
+    } catch (err) {
+      log('aviso', 'informe_dinero_fallo', { error: err.message });
+    }
+    try {
+      market = await marketDay(dayBounds(day), { fetchImpl });
+    } catch (err) {
+      log('aviso', 'informe_mercado_fallo', { error: err.message });
+    }
+  }
+  if (store) {
+    try {
+      volume = await memberVolumes({ accounts: all, store, now });
+    } catch (err) {
+      log('aviso', 'informe_volumen_fallo', { error: err.message });
+    }
+  }
+  const report = buildReport({ accounts: all, stats: week[0], week, now, cashback, uidChecks, money, market, volume });
   // El Excel va siempre que haya alguna solicitud (pendientes y todas).
   const attachments = report.cashback.total ? [{ filename: `cashback-solicitudes-${madridDay(now)}.xlsx`, content: cashbackWorkbook(cashback).toString('base64') }] : [];
   await mailer({ to: env.REPORT_TO, ...reportEmail(report, { site: String(env.SITE_URL || 'https://xztraders.com').replace(/\/+$/, '') }), attachments });

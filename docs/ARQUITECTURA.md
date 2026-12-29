@@ -129,6 +129,8 @@ Todas las respuestas llevan `nosniff`, `X-Frame-Options: DENY`, `no-store` y HST
 | `solicitudes.js` | Estados de la solicitud de cashback (`cashbackState`, `adminRow`) |
 | `correos.js` | Fases del socio y emails automáticos |
 | `informe.js` | Informe diario y estadísticas en directo; `xlsx.js` hace el Excel |
+| `dinero.js` | Para el informe: depósitos de ayer y saldo de cada socio (LBANK y BingX), bajadas grandes de saldo (`v1/informe/saldos`) |
+| `mercado-dia.js` | Para el informe: precio de BTC, ETH y SOL y liquidaciones del día en OKX |
 | `estadisticas.js` | Contadores diarios (`track`, `supabaseStats`, `memoryStats`, `madridDay`) |
 | `log.js` | Registros: `log()`, `limpiar()`, `flushLogs()`, `loggedMailer()` |
 | `vigilancia.js` | Comprobaciones de cada hora y avisos (`checkAll`, `diffAlerts`, `runWatch`, `purgeLogs`) |

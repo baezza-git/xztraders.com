@@ -175,3 +175,90 @@ describe('visitas', () => {
     assert.equal(d['errores:api:registro'], 1);
   });
 });
+
+// Más completo (lo pidió el dueño el 29-12-2026): el dinero de los socios
+// (depósitos, los grandes, bajadas de saldo), su volumen de ayer y el mercado.
+describe('informe diario: dinero de los socios y mercado', () => {
+  const accounts = [
+    { id: '1', email: 'ballena@x.com', alias: 'Ballena', exchange: 'lbank', uid: 'LBA1', verified: true, created_at: iso(AYER - 9 * DAY), mail_stage: 'activo', mail_checked_at: iso(AYER) },
+    { id: '2', email: 'b@x.com', exchange: 'bingx', uid: '87654321', verified: true, created_at: iso(AYER - 9 * DAY), mail_stage: 'activo', mail_checked_at: iso(AYER) },
+  ];
+  const money = {
+    ok: true, socios: 2, leidos: 2, fallos: 0, sinTiempo: 0, desdeSaldos: NOW - DAY,
+    depositos: [{ id: '1', email: 'ballena@x.com', alias: 'Ballena', exchange: 'lbank', uid: 'LBA1', amount: 2500, asset: 'USDT', grande: true }, { id: '2', email: 'b@x.com', exchange: 'bingx', uid: '87654321', amount: 150, asset: 'USDC', grande: false }],
+    saldos: [],
+    bajadas: [{ id: '2', email: 'b@x.com', exchange: 'bingx', uid: '87654321', antes: 3000, ahora: 200, cambio: -2800 }],
+    total: { ahora: 3200, antes: 3500, ahoraComparable: 3200 },
+  };
+  const market = {
+    precios: [{ coin: 'BTC', open: 48000, close: 49200, high: 49500, low: 47700, cambio: 2.5 }],
+    liquidaciones: [{ coin: 'BTC', largos: 1_000_000, cortos: 6_000_000, total: 7_000_000, n: 900, mayor: { usd: 2_340_000, lado: 'corto', precio: 48750 }, grandes: 1, completo: true }],
+    total: { largos: 1_000_000, cortos: 6_000_000, total: 7_000_000, n: 900, grandes: 1, completo: true },
+    mayor: { usd: 2_340_000, lado: 'corto', precio: 48750, coin: 'BTC' },
+    fallos: 0,
+  };
+  const day = '2026-12-23';
+  const volume = { ok: true, byId: new Map([['1', { perDay: { [day]: 90_000, '2026-12-22': 5 } }], ['2', { perDay: { [day]: 10_000 } }]]) };
+
+  it('en el email: depósitos (los grandes marcados), bajadas de saldo, volumen de ayer y mercado; en el asunto, los grandes', () => {
+    const r = buildReport({ accounts, stats: { 'correos:pasadas': 1, 'vigilancia:pasadas': 1 }, now: NOW, money, market, volume });
+    assert.deepEqual([r.volume.total, r.volume.operaron, r.volume.top[0].alias], [100_000, 2, 'Ballena']);
+    const { subject, html, text } = reportEmail(r);
+    assert.match(subject, /💰 1 depósito grande · 📉 1 bajada de saldo/);
+    assert.match(html, /Dinero de los socios ayer/);
+    assert.match(html, /💰 Ballena · ballena@x\.com · LBANK LBA1/);
+    assert.match(html, /2500 USDT/);
+    assert.match(html, /Bajadas grandes de saldo/);
+    assert.match(html, /3000 → 200 \(−2800\)/);
+    assert.match(html, /retirada o pérdidas al operar/, 'dice que no se sabe si es retirada');
+    assert.match(html, /Más volumen ayer/);
+    assert.match(html, /90\.000/);
+    assert.match(html, /Mercado ayer \(OKX\)/);
+    assert.match(html, /49\.200/);
+    assert.match(html, /\+2,5 %/);
+    assert.match(html, /7 M\$/);
+    assert.match(html, /⚡ La liquidación más grande: 2,3 M\$ en BTC \(un corto a 48\.750 \$\)/);
+    assert.match(html, /No es el total del mercado/);
+    assert.match(text, /Depósitos ayer: 2 \(GRANDE Ballena: 2500 USDT/);
+    assert.match(text, /Mercado ayer: BTC 49200 \(\+2\.5 %\)/);
+    assert.match(text, /Bajadas grandes de saldo \(retirada o pérdidas\)/);
+  });
+
+  it('sin datos (exchanges u OKX caídos): lo dice y el resto del informe sale; los socios sin leer, en «Revisar»', () => {
+    const r = buildReport({ accounts, stats: {}, now: NOW });
+    const { html, subject } = reportEmail(r);
+    assert.match(html, /Hoy no se pudo mirar con los exchanges/);
+    assert.match(html, /OKX no respondió/);
+    assert.doesNotMatch(subject, /💰|📉/);
+    const r2 = buildReport({ accounts, stats: {}, now: NOW, money: { ...money, fallos: 1, sinTiempo: 1, bajadas: [], depositos: [], total: { ahora: 0, antes: null, ahoraComparable: 0 } } });
+    assert.ok(r2.alerts.some((a) => /dinero de 2 socio/.test(a)));
+    assert.match(reportEmail(r2).html, /desde mañana/);
+    assert.match(reportEmail(r2).html, /Ningún depósito ayer/);
+  });
+
+  it('sendReport lo junta todo (exchanges, OKX y el volumen guardado); sin fetchImpl no pregunta fuera', async () => {
+    const accs = memoryAccounts();
+    const a = await accs.insert({ email: 'z@x.com', exchange: 'lbank', uid: 'LBA0ZZZ' });
+    await accs.update(a.id, { verified: true, mail_stage: 'activo' });
+    const asked = [];
+    const fetchImpl = async (url) => {
+      const u = new URL(url);
+      asked.push(u.host);
+      if (u.host.includes('okx')) return Response.json({ code: '0', data: [] });
+      if (u.pathname.endsWith('/invite/user/info')) return Response.json({ result: true, error_code: 0, data: { currencyTotalFeeAmt: '1200', contractTotalFeeAmt: '0' } });
+      return Response.json({ result: true, error_code: 0, data: [{ assetNum: '1500', assetCode: 'USDT', status: 'Completed', createTime: AYER }] });
+    };
+    const m = new Map();
+    const store = { get: async (k) => m.get(k) ?? null, set: async (k, v) => m.set(k, v) };
+    const sent = [];
+    const r = await sendReport({ env: { ...env, LBANK_API_KEY: 'k', LBANK_API_SECRET: 's' }, accounts: accs, stats: memoryStats(), mailer: async (x) => sent.push(x), now: NOW, store, fetchImpl, sleep: async () => {} });
+    assert.deepEqual(r.money.depositos.map((d) => [d.amount, d.grande]), [[1500, true]]);
+    assert.ok(asked.includes('www.okx.com') && asked.some((h) => h.includes('lbank')));
+    assert.match(sent[0].subject, /💰 1 depósito grande/);
+    assert.ok(m.has('v1/informe/saldos'), 'guarda los saldos para mañana');
+    const sent2 = [];
+    const r2 = await sendReport({ env, accounts: accs, stats: memoryStats(), mailer: async (x) => sent2.push(x), now: NOW });
+    assert.equal(r2.money, null);
+    assert.equal(r2.market, null);
+  });
+});
