@@ -38,16 +38,17 @@ async function open(device, answer, path = '/socios/') {
   const d = directo(answer);
   const { page, ctx, errors } = await s.newPage({ device, token: tk, routes: [d.route] });
   await page.goto(`${s.web}${path}`);
-  await page.waitForSelector('[data-live]');
+  await page.waitForSelector('[data-live]', { state: 'attached' });
   return { page, ctx, errors, asked: d.asked };
 }
 const state = (page) => page.$eval('[data-live]', (b) => {
   const c = getComputedStyle(b);
   const r = b.getBoundingClientRect();
   const shown = (sel) => { const e = b.querySelector(sel); return Boolean(e) && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; };
-  return { icon: shown('.live-btn__yt'), dot: shown('.live-btn__dot'), text: b.innerText.trim(), href: b.href, target: b.target, rel: b.rel, live: b.classList.contains('is-live'), bg: c.backgroundColor, visible: r.width > 0 && c.display !== 'none' && c.visibility !== 'hidden', left: r.left, right: r.right, vw: innerWidth };
+  return { icon: shown('.live-btn__yt'), dot: shown('.live-btn__dot'), text: b.querySelector('.live-btn__txt').textContent.trim(), href: b.href, target: b.target, rel: b.rel, live: b.classList.contains('is-live'), bg: c.backgroundColor, visible: r.width > 0 && c.display !== 'none' && c.visibility !== 'hidden', left: r.left, right: r.right, vw: innerWidth };
 });
-const waitText = (page, text) => page.waitForFunction((t) => document.querySelector('[data-live]')?.innerText.trim() === t, text, { timeout: 5000 });
+// El texto del botón (en el móvil, con el aviso de verificado al lado, solo se ve el logo).
+const waitText = (page, text) => page.waitForFunction((t) => document.querySelector('[data-live] .live-btn__txt')?.textContent.trim() === t, text, { timeout: 5000 });
 
 describe('área de socios: buscador fuera, directos dentro', () => {
   it('ya no hay buscador (ni botón ni Ctrl+K)', async () => {
@@ -65,6 +66,14 @@ describe('área de socios: buscador fuera, directos dentro', () => {
       const { page, ctx, errors } = await open(device, OFF);
       await waitText(page, 'YouTube');
       const b = await state(page);
+      if (device === SMALL) {
+        // En 320 px no cabe con «LBANK verificado», «Operar» y la foto: sin
+        // directo, el YouTube se quita (con directo, sí sale: abajo).
+        assert.equal(b.visible, false);
+        assert.equal(await overflow(page), false);
+        assert.deepEqual(errors, []);
+        return ctx.close();
+      }
       assert.equal(b.visible, true);
       assert.equal(b.live, false);
       assert.equal(b.href, CHANNEL);

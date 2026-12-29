@@ -187,6 +187,7 @@ function cachedProfile() {
 function saveSession(token, profile) {
   session.set(token);
   if (profile) dataCache.set('me', { token, profile });
+  paintVerify(); // ¿ya verificado? (el aviso de arriba, al lado de YouTube)
   // Ya es socio: el registro guiado (/empezar/) no hace falta recordarlo.
   try {
     localStorage.removeItem('xz_alta');
@@ -1215,6 +1216,49 @@ function buildLive() {
   return btn;
 }
 
+/* Arriba, al lado de YouTube (lo pidió el dueño el 29-12-2026): si la cuenta
+   del exchange está verificada, «✓ LBANK verificado» (o BingX); si no, «Sin
+   verificar» en ámbar, que lleva a la verificación del UID del Inicio
+   (/socios/#tareas: «Ya me he registrado», cambiar el UID, «¿No te
+   detectamos?»). Sale del token de la sesión (stats.pending, como el
+   siguiente paso); se repinta al guardar una sesión nueva. Demo o sin datos:
+   nada. */
+function verifyState() {
+  const data = sessionData();
+  const stats = data?.stats;
+  if (!stats || data.demo) return null;
+  return { ok: !stats.pending, exchange: sessionExchange() === 'bingx' ? 'BingX' : 'LBANK' };
+}
+
+function paintVerify() {
+  const node = document.querySelector('[data-verify]');
+  if (!node) return;
+  const st = verifyState();
+  node.hidden = !st;
+  if (!st) return;
+  const ok = st.ok;
+  node.classList.toggle('is-ok', ok);
+  node.classList.toggle('is-pending', !ok);
+  const label = ok ? `Cuenta de ${st.exchange} verificada` : `Cuenta de ${st.exchange} sin verificar: verifica tu UID`;
+  node.setAttribute('aria-label', label);
+  node.title = label;
+  if (ok) node.removeAttribute('href');
+  else node.href = '/socios/#tareas';
+  const ic = icon(ok ? 'i-shield' : 'i-alert');
+  ic.setAttribute('class', 'verify-btn__ic');
+  const text = el('span', 'verify-btn__txt');
+  if (ok) text.append(el('b', '', st.exchange), el('span', 'verify-btn__long', ' verificado'));
+  else text.textContent = 'Sin verificar';
+  node.replaceChildren(ic, text);
+}
+
+function buildVerify() {
+  const node = el('a', 'verify-btn');
+  node.dataset.verify = '';
+  node.hidden = true;
+  return node;
+}
+
 function initMemberNav() {
   const page = document.body.dataset.page;
   if (!session.get() || !MEMBER_PAGES.includes(page)) return;
@@ -1240,6 +1284,9 @@ function initMemberNav() {
   // YouTube (o «EN DIRECTO»), a la derecha del título (donde estaba el buscador).
   const live = buildLive();
   (document.querySelector('.nav__title') || document.querySelector('.nav__inner .brand'))?.after(live);
+  // Verificado en LBANK o BingX (o «Sin verificar»), justo después de YouTube.
+  live.after(buildVerify());
+  paintVerify();
 
   const build = (className) => {
     const nav = el('nav', className);
@@ -2530,6 +2577,12 @@ function renderTasks(profile) {
   const done = tasks.filter((t) => t.done).length;
   sec.hidden = !tasks.length || done === tasks.length;
   if (sec.hidden) return;
+  // Desde «Sin verificar» (arriba) u otro enlace a /socios/#tareas: la sección
+  // sale después de cargar, así que el navegador no llega solo. Una vez.
+  if (location.hash === '#tareas' && !renderTasks.scrolled) {
+    renderTasks.scrolled = true;
+    requestAnimationFrame(() => sec.scrollIntoView({ block: 'start' }));
+  }
   const active = tasks.find((t) => !t.done);
   const box = sec.querySelector('.tasks');
   sec.querySelector('[data-onb]')?.remove();
