@@ -52,6 +52,12 @@ describe('BingX (bingxGet / checkBingxMember)', () => {
     await assert.rejects(bingxGet('/p', {}, { ...BX, fetchImpl: async () => new Response('nope', { status: 500 }) }), (e) => e instanceof BingXError && e.status === 500);
     await assert.rejects(bingxGet('/p', {}, { ...BX, fetchImpl: async () => Response.json({ code: 100001, msg: 'signature error' }) }), (e) => e instanceof BingXError && e.code === 100001);
   });
+  it('firma con la hora de envío, aunque la tarea empezara hace minutos', async () => {
+    let sent;
+    const antes = Date.now();
+    await bingxGet('/p', {}, { ...BX, now: antes - 5 * 60_000, fetchImpl: async (u) => ((sent = Number(new URL(u).searchParams.get('timestamp'))), Response.json({ code: 0, data: {} })) });
+    assert.ok(sent >= antes && sent <= Date.now());
+  });
   it('un UID que BingX no conoce: no registrado (no es un error)', async () => {
     const r = await checkBingxMember('12345678', BX, async () => Response.json({ code: 100450, msg: 'not found' }), NOW);
     assert.equal(r.ok, false);

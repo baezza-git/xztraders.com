@@ -284,7 +284,9 @@ async function lbankPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
 async function bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
   if (!hasBingx(env)) return { configurado: false };
   const out = { configurado: true, errores: [] };
-  try {
+  // Volumen e invitados a la vez: en fila, el volumen gastaba los 8 s y los
+  // registros salían siempre «sin tiempo».
+  const volumen = async () => {
     const opts = bingxConfig(env);
     const vol = Object.fromEntries(lastDays(now).map((d) => [d, 0]));
     const active = new Set();
@@ -303,20 +305,19 @@ async function bingxPart({ env, all, fetchImpl, now, sleep, clock, deadline }) {
     }
     out.dias = Object.entries(vol).map(([dia, v]) => ({ dia, vol: money(v) }));
     out.operan = active.size;
-  } catch (err) {
-    // sin log: se registran juntos en exchangeStats (afiliados_errores)
-    out.errores.push(`volumen: ${errText(err)}`);
-  }
+  };
   // Invitados (todos, sin fechas; 10 minutos de caché): registros como en LBANK.
-  try {
+  const invitados = async () => {
     const list = await cachedBingxTeam(env, { fetchImpl, now, sleep, clock, deadline });
     const people = list
       .map((m) => ({ uid: String(m?.uid ?? ''), at: num(m?.registerDateTime) || null, directo: Boolean(m?.directInvitation), kyc: Boolean(m?.kycResult), deposito: Boolean(m?.deposit), opero: Boolean(m?.trade) }))
       .filter((m) => m.uid);
     Object.assign(out, registrations(people, all, 'bingx', now));
-  } catch (err) {
+  };
+  const parte = (nombre, fn) => fn().catch((err) => {
     // sin log: se registran juntos en exchangeStats (afiliados_errores)
-    out.errores.push(`registros: ${errText(err)}`);
-  }
+    out.errores.push(`${nombre}: ${errText(err)}`);
+  });
+  await Promise.all([parte('volumen', volumen), parte('registros', invitados)]);
   return out;
 }

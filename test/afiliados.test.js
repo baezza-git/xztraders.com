@@ -4,7 +4,7 @@ import { handleApi, resetState } from '../src/handler.js';
 import { createSession } from '../src/session.js';
 import { memoryAccounts } from '../src/cuentas.js';
 import { memoryStats } from '../src/estadisticas.js';
-import { exchangeDay } from '../src/afiliados.js';
+import { exchangeDay, exchangeStats } from '../src/afiliados.js';
 import { dayStart, DAY_MS } from '../src/history.js';
 
 // Datos de afiliado del panel de admin (GET /api/admin/exchange, src/afiliados.js).
@@ -141,6 +141,17 @@ describe('datos de afiliado (admin)', () => {
     // El dueño (24 h) y el equipo (10 min) no se vuelven a pedir.
     assert.equal(calls.filter((c) => c.endsWith('apiKeyToUid')).length, 1);
     assert.equal(calls.filter((c) => c.endsWith('team/list')).length, 1);
+  });
+
+  it('BingX: un volumen lento no deja sin tiempo a los registros', async () => {
+    let t = NOW;
+    const slow = async (url) => {
+      if (new URL(url).pathname.endsWith('/commissionDataList')) t += 9_000;
+      return fakeFetch(url);
+    };
+    const { bingx } = await exchangeStats({ env: ENV, accounts, fetchImpl: slow, now: NOW, sleep: async () => {}, clock: () => t });
+    assert.deepEqual(bingx.errores, []);
+    assert.equal(bingx.equipo.total, 3);
   });
 
   it('sin claves de BingX, solo LBANK', async () => {

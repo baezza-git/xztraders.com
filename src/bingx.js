@@ -58,8 +58,10 @@ export function bingxSign(query, secretKey) {
   return createHmac('sha256', secretKey).update(query).digest('hex');
 }
 
-export async function bingxGet(path, params, { apiKey, secretKey, fetchImpl = fetch, now = Date.now() }) {
-  const query = new URLSearchParams({ ...params, timestamp: String(now) }).toString();
+// La firma lleva la hora del momento de enviar (stamp), nunca la del inicio de la
+// tarea: BingX rechaza las atrasadas («Invalid or expired timestamp»).
+export async function bingxGet(path, params, { apiKey, secretKey, fetchImpl = fetch, stamp = Date.now }) {
+  const query = new URLSearchParams({ ...params, timestamp: String(stamp()) }).toString();
   let res;
   try {
     res = await fetchImpl(`${BINGX_URL}${path}?${query}&signature=${bingxSign(query, secretKey)}`, {
