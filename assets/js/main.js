@@ -5730,7 +5730,10 @@ function xzRender(d, fresh) {
     cruces: d.cruces.map((c) => ({ ...c, i: index(c.t) })),
     ops: d.ops.map((o) => ({ ...o, i0: index(o.desde), i1: index(o.hasta), iRes: o.tResultado === null ? null : index(o.tResultado) })),
   });
-  if (fresh) xz.chart.timeScale().setVisibleLogicalRange({ from: bars.length - 140, to: bars.length + 6 });
+  if (fresh) {
+    priceRefit(xz.chart);
+    xz.chart.timeScale().setVisibleLogicalRange({ from: bars.length - 140, to: bars.length + 6 });
+  }
 
   // Resumen, como la tabla del indicador
   setText('[data-xz-modo]', d.modo === 'reversion' ? 'Reversión (S-D)' : 'Tendencia (L-V)');
@@ -5742,6 +5745,15 @@ function xzRender(d, fresh) {
   setText('[data-xz-hist]', `Ops: L${d.stats.total.largos}/S${d.stats.total.cortos}`);
   setText('[data-xz-cfg]', `${d.config.apal}x · TP +${d.config.roeTP}% / SL −${d.config.roeSL}% ROE`);
   setText('[data-xz-reset]', xzReset());
+}
+
+/* Al cambiar de moneda (o de temporalidad), la escala de precios vuelve a
+   ajustarse sola. Si el socio la había movido o estirado (arrastrando la
+   columna de precios o con los dedos), se quedaba con los precios de la moneda
+   anterior y las velas nuevas salían fuera del gráfico: BTC (≈90.000) → SOL
+   (≈125) se veía vacío hasta recargar (lo avisó el dueño el 31-12-2026). */
+function priceRefit(chart) {
+  chart.priceScale('right').applyOptions({ autoScale: true });
 }
 
 function idRender(d, fresh) {
@@ -5765,6 +5777,7 @@ function idRender(d, fresh) {
     ultima: u && { ...u, i0: index(u.desde), i1: index(u.hasta), iTp1: index(u.tp1), iSl: index(u.slTocado), iTp2: index(u.tp2Tocado) },
   });
   if (fresh) {
+    priceRefit(xz.chart);
     // Las últimas velas (menos en el móvil) y, a la derecha, sitio para la caja y sus precios (~130 px).
     const w = xz.chart.timeScale().width() || 600;
     const n = w < 600 ? 50 : 120;
@@ -7290,7 +7303,10 @@ function vpRender({ fit = false } = {}) {
   const fmt = (n) => xzPrice(n, vp.coin);
   vp.candles.setData(bars.map((b) => ({ time: xzLocal(b.t), open: b.o, high: b.h, low: b.l, close: b.c })));
   vp.prim.set({ p, anchorIndex: idx, fmt });
-  if (fit) vp.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(idx - 20, bars.length - 160)), to: bars.length + 4 });
+  if (fit) {
+    priceRefit(vp.chart);
+    vp.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(idx - 20, bars.length - 160)), to: bars.length + 4 });
+  }
   document.querySelectorAll('[data-vp-anchor]').forEach((b) => b.classList.toggle('is-on', b.dataset.vpAnchor === vp.anchorMode));
   const last = bars.at(-1).c;
   setText('[data-vp-poc]', fmt(p.pocPrice));
@@ -7554,7 +7570,10 @@ function fibRender({ fit = false } = {}) {
   fib.prim.set({ f, x2, fmt, showGP: fib.showGP, showPrice: fib.showPrice });
   // Sitio a la derecha para las líneas extendidas y sus etiquetas.
   fib.chart.timeScale().applyOptions({ rightOffset: fib.extendR + 14 });
-  if (fit) fib.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(f.x1 - 15, bars.length - 120)), to: x2 + 14 });
+  if (fit) {
+    priceRefit(fib.chart);
+    fib.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(f.x1 - 15, bars.length - 120)), to: x2 + 14 });
+  }
   const last = bars.at(-1).c;
   setText('[data-fib-title]', `Niveles · ${f.upSwing ? 'impulso alcista' : 'impulso bajista'}`);
   const list = document.querySelector('[data-fib-levels]');
@@ -7700,7 +7719,10 @@ function emaRender({ fit = false } = {}) {
   const e = emaOf(bars.map((b) => b.c), EMA_LEN);
   ema200.candles.setData(bars.map((b) => ({ time: xzLocal(b.t), open: b.o, high: b.h, low: b.l, close: b.c })));
   ema200.line.setData(bars.map((b, i) => (e[i] === null ? { time: xzLocal(b.t) } : { time: xzLocal(b.t), value: e[i] })));
-  if (fit) ema200.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 300), to: bars.length + 6 });
+  if (fit) {
+    priceRefit(ema200.chart);
+    ema200.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 300), to: bars.length + 6 });
+  }
   const n = bars.length - 1;
   const last = bars[n].c;
   const v = e[n];

@@ -67,6 +67,7 @@ NODE_PATH=$(npm root -g) npm run test:web     # aquí Playwright ya está instal
 
 | Archivo | Qué prueba |
 | --- | --- |
+| `test-web/escala.test.mjs` | Gráficos con velas (Intradía 1H, Scalping 1MIN, Volume Profile, Fibonacci, EMA 200): tras estirar la columna de precios en BTC y pasar a SOL, las velas de SOL se ven (la escala se ajusta sola); y de vuelta a BTC también |
 | `test-web/bonos.test.mjs` | Bonos: los 3 de LBANK con su enlace, el que acaba antes primero, días que quedan y fin; «Último día»; se quitan solos al terminar; sin bonos, mensaje; si falla al pintar, aviso sin romper la página; sin palabras quitadas; móvil 320 y 390 px sin desbordes; «HOT» en el menú (escritorio y «Más» del móvil) solo mientras haya alguno |
 | `test-web/menu.test.mjs` | Menú: «Herramientas» (antes «Mercado») plegable en el lateral: cerrado de entrada, abre y cierra, se recuerda entre páginas y al recargar, abierto en sus páginas, con el teclado, con el almacenamiento lleno; en el móvil, el botón y su panel dicen «Herramientas» y los nombres de la barra caben en 320, 360, 390 y 430 px |
 | `test-web/verificado.test.mjs` | Aviso de verificado arriba, al lado de YouTube: LBANK y BingX verificados (sin enlace), sin verificar con el nombre del exchange en ámbar (3 motivos y BingX, enlace a la verificación), demo sin aviso; el enlace lleva a «Ya me he registrado» a la vista; al verificarse pasa solo a verificado; cabe con la foto en 320, 360, 390 y 430 px y en escritorio |

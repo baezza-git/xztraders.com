@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 31-12-2026 | Gráficos: al cambiar de moneda, la escala de precios vuelve a ajustarse sola (lo avisó el dueño: en Intradía, de BTC a SOL no salían las velas hasta recargar). Pasaba si el socio había movido o estirado la columna de precios: se quedaba con los precios de la moneda anterior. Arreglado en Intradía 1H, Scalping 1MIN, Volume Profile, Fibonacci y EMA 200 (`priceRefit`). Pruebas en `test-web/escala.test.mjs` (v=20261230d) |
 | 30-12-2026 | Bonos nuevos de LBANK (los pidió el dueño): Aventura de Navidad (hasta el 12-01-2027), Sorteo de Año Nuevo 2027 (hasta el 5-01-2027) y Carnaval de Earn (hasta el 30-01-2027); fuera el Carnaval de depósitos. La web los pinta desde `BONOS` en `main.js`, dice los días que quedan y los quita sola al terminar. «HOT» en Bonos (menú lateral y «Más» del móvil) mientras haya alguno; fuera la etiqueta «BONUS» (v=20261230c) |
 | 30-12-2026 | Menú: «Mercado» pasa a llamarse «Herramientas» (lo pidió el dueño). En el menú lateral es plegable: cerrado de entrada, abierto en sus páginas, y se recuerda lo que elige cada socio (`xz_menu_herramientas`). En el móvil, el botón de abajo y su panel también; la barra de abajo da más sitio a los nombres largos (v=20261230b) |
 | 30-12-2026 | «Scalping 1MIN» (antes «Scalping 1min» / «1m» en el móvil) en el menú, el título y la pestaña del navegador (lo pidió el dueño) (v=20261230a) |
