@@ -127,6 +127,20 @@ describe('dinero de los socios: memberMoney', () => {
     assert.ok(m.sinTiempo > 0);
   });
 
+  it('BingX: cada consulta firmada con la hora de ese momento, aunque el informe empezara hace minutos', async () => {
+    // Como BingX: rechaza una hora de más de 5 s de diferencia (30-12-2026:
+    // los 6 socios de BingX fallaron así porque se firmaba con la hora del principio).
+    const strict = fakeExchanges({ lb, bx });
+    const fetchImpl = async (url) => {
+      const u = new URL(url);
+      if (u.host.includes('bingx') && Math.abs(Number(u.searchParams.get('timestamp')) - Date.now()) > 5_000) return Response.json({ code: 100421, msg: 'Invalid or expired timestamp' });
+      return strict(url);
+    };
+    const m = await memberMoney({ env: ENV, accounts, store: mapStore(), day: DAY, now: Date.now() - 3 * 60_000, fetchImpl, sleep: noSleep });
+    assert.equal(m.fallos, 0);
+    assert.equal(m.saldos.find((x) => x.id === 'bx')?.ahora, 1500, 'el de BingX se lee');
+  });
+
   it('sin claves de LBANK o BingX, se saltan esos socios; sin almacén, sin comparar', async () => {
     const m = await memberMoney({ env: { ...ENV, LBANK_API_KEY: '' }, accounts, store: null, day: DAY, now: NOW, fetchImpl: fakeExchanges({ lb, bx }), sleep: noSleep });
     assert.deepEqual(m.saldos.map((x) => x.id), ['bx']);

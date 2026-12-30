@@ -115,9 +115,12 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
       return lbankGet(path, params, lbOpts);
     }
   };
+  // La firma de BingX lleva la hora de AHORA (no la del principio): leer a
+  // todos tarda minutos y BingX rechaza una hora de hace más de unos segundos
+  // («Invalid or expired timestamp»: pasó el 30-12-2026 con todos los de BingX).
   const bingx = async (path, params) => {
     await sleep(MONEY.bxPaceMs);
-    return bingxGet(path, params, { ...bx, now });
+    return bingxGet(path, params, { ...bx, now: Date.now() });
   };
   const depositos = [];
   const saldos = [];
