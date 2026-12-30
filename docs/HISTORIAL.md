@@ -21,6 +21,7 @@ Lo que se ha hecho y por qué, y lo que queda por hacer. Añade arriba cada camb
 
 | Fecha | Cambio |
 | --- | --- |
+| 30-12-2026 | Menú: «Mercado» pasa a llamarse «Herramientas» (lo pidió el dueño). En el menú lateral es plegable: cerrado de entrada, abierto en sus páginas, y se recuerda lo que elige cada socio (`xz_menu_herramientas`). En el móvil, el botón de abajo y su panel también; la barra de abajo da más sitio a los nombres largos (v=20261230b) |
 | 30-12-2026 | «Scalping 1MIN» (antes «Scalping 1min» / «1m» en el móvil) en el menú, el título y la pestaña del navegador (lo pidió el dueño) (v=20261230a) |
 | 30-12-2026 | Informe diario: los 6 socios de BingX no salían en el dinero (BingX rechazaba la consulta: «Invalid or expired timestamp»). La firma llevaba la hora del principio del informe y leer a todos tarda minutos; ahora cada consulta firma con la hora de ese momento (`src/dinero.js`, prueba en `test/dinero.test.js`) |
 | 29-12-2026 | Arriba, al lado de YouTube (lo pidió el dueño): «✓ LBANK verificado» (o BingX) si la cuenta está verificada; si no, «LBANK sin verificar» (o BingX) en ámbar, que lleva a la verificación del UID del Inicio (/socios/#tareas); en el móvil, solo el nombre del exchange (verde con ✓ o ámbar con !). Se pone solo en «verificado» al verificarse. En móviles pequeños, YouTube solo con su logo (en 320 px, sin YouTube salvo en directo) para que quepa con «Operar» y la foto (v=20261229j) |

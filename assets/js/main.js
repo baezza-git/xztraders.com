@@ -718,8 +718,20 @@ const SIDE_GROUPS = [
   // Ganar: los bonos de LBANK.
   ['Ganar', ['beneficios', 'exchanges']],
   // EMA 200 y Ballenas fuera del menú (sus páginas siguen existiendo).
-  ['Mercado', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo']],
+  // «Herramientas» (antes «Mercado»; lo pidió el dueño el 30-12-2026): plegable.
+  ['Herramientas', ['volumen', 'fibonacci', 'liquidaciones', 'noticias', 'calendario', 'ciclo'], { fold: true }],
 ];
+// Grupo plegable: cerrado de entrada (el menú cabe mejor), abierto si estás en
+// una de sus páginas; lo que elija el socio se recuerda en este navegador.
+const SIDE_FOLD_KEY = 'xz_menu_herramientas';
+function sideFoldOpen(pages, page) {
+  if (pages.includes(page)) return true;
+  try {
+    return localStorage.getItem(SIDE_FOLD_KEY) === '1';
+  } catch { // sin log: almacenamiento del navegador (privado o lleno): cerrado
+    return false;
+  }
+}
 // Hora del pago del cashback en España: LBANK paga a las 10:02 de China
 // (02:02 UTC, todo el año), que son las 3:02 en invierno y las 4:02 en
 // verano. Sin constantes de fuera: se usa también al cargar (PAGE_META).
@@ -842,13 +854,37 @@ function buildSide(page) {
   nav.append(cashbackLink(page, 'side__cb'));
   const step = nextStep();
   if (step) nav.append(stepCard(step, 'side'));
-  for (const [title, pages] of SIDE_GROUPS) {
-    nav.append(el('p', 'side__group', title));
+  for (const [title, pages, opts = {}] of SIDE_GROUPS) {
+    let box = nav;
+    if (opts.fold) {
+      // Título que pliega y despliega el grupo (con su flecha).
+      const open = sideFoldOpen(pages, page);
+      const head = el('button', 'side__group side__group--fold');
+      head.type = 'button';
+      head.dataset.sideFold = '';
+      head.setAttribute('aria-expanded', String(open));
+      head.setAttribute('aria-controls', 'side-fold-herramientas');
+      const chev = svgEl('svg', { class: 'side__chev', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+      chev.append(svgEl('path', { d: 'm9 6 6 6-6 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      head.append(el('span', '', title), chev);
+      box = el('div', 'side__fold');
+      box.id = 'side-fold-herramientas';
+      box.hidden = !open;
+      head.addEventListener('click', () => {
+        const now = head.getAttribute('aria-expanded') !== 'true';
+        head.setAttribute('aria-expanded', String(now));
+        box.hidden = !now;
+        try {
+          localStorage.setItem(SIDE_FOLD_KEY, now ? '1' : '0');
+        } catch { /* sin log: almacenamiento del navegador (privado o lleno): no se recuerda */ }
+      });
+      nav.append(head, box);
+    } else nav.append(el('p', 'side__group', title));
     for (const id of pages) {
       const tab = MEMBER_TABS.find((t) => t.page === id);
       const link = sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, soon: tab.soon, locked: pageLocked(id) });
       if (id === 'beneficios') link.append(el('span', 'side__usdt side__usdt--bonus', 'BONUS'));
-      nav.append(link);
+      box.append(link);
     }
   }
   nav.append(el('p', 'side__group', 'Comunidad'));
@@ -898,8 +934,8 @@ function buildSide(page) {
 }
 
 /* Móvil y tableta: abajo, un dock flotante con lo que más se usa (Inicio,
-   Scalping 1MIN, Mercado, Intradía 1H y Más; Scalping Japonés y la Academia,
-   en «Más»). «Mercado» abre un panel con todas
+   Scalping 1MIN, Herramientas, Intradía 1H y Más; Scalping Japonés y la Academia,
+   en «Más»). «Herramientas» (antes «Mercado») abre un panel con todas
    las herramientas de mercado, cada una con su descripción; «Más» abre el
    resto (progreso, comunidad, tu cuenta y Salir). «Operar» va arriba. */
 const MOBILE_BAR = ['panel', 'tradingview', 'mercado', 'intradia', 'menu'];
@@ -939,7 +975,7 @@ function buildMobileBar(page) {
       a.setAttribute('aria-expanded', 'false');
       const current = id === 'mercado' ? inMarket : !inBar && !inMarket;
       if (current) a.setAttribute('aria-current', 'page');
-      a.append(icon(id === 'mercado' ? 'i-analysis' : 'i-menu'), el('span', '', id === 'mercado' ? 'Mercado' : 'Más'));
+      a.append(icon(id === 'mercado' ? 'i-analysis' : 'i-menu'), el('span', '', id === 'mercado' ? 'Herramientas' : 'Más'));
       if (current) a.append(el('span', 'xz-pill'));
       // Hay un paso pendiente (arriba del menú «Más»): un punto en el botón.
       if (id === 'menu' && nextStep()) a.append(el('span', 'mbar__dot'));
@@ -997,7 +1033,7 @@ function buildMobileMenu(page) {
   const market = newSheet('mercado', 'Herramientas de mercado');
   const mhead = el('div', 'mmenu__head mmenu__head--title');
   const mtitle = el('div', 'mmenu__who');
-  mtitle.append(el('strong', '', 'Mercado'), el('small', '', 'Gráficos y datos para operar'));
+  mtitle.append(el('strong', '', 'Herramientas'), el('small', '', 'Gráficos y datos para operar'));
   mhead.append(mtitle, closeButton());
   market.append(mhead);
   if (locked) market.append(depositNote());

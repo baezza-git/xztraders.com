@@ -4402,6 +4402,49 @@ svg {
     margin-top: 0;
   }
 
+  /* «Herramientas»: el título pliega el grupo (main.js, buildSide). */
+  .side__group--fold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(100% - 20px);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .side__group--fold:hover {
+    color: var(--text);
+  }
+
+  .side__group--fold:focus-visible {
+    outline: 2px solid rgba(169, 157, 255, 0.6);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  .side__chev {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    transition: transform 0.18s ease;
+  }
+
+  .side__group--fold[aria-expanded="true"] .side__chev {
+    transform: rotate(90deg);
+  }
+
+  .side__fold {
+    display: grid;
+  }
+
+  .side__fold[hidden] {
+    display: none;
+  }
+
   .side__link {
     display: flex;
     align-items: center;
@@ -13329,7 +13372,9 @@ body[data-page="panel"] .page-head + section {
   /* Dock flotante */
   .tabbar.mbar {
     inset: auto max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* Más ancho para los nombres largos (Scalping 1MIN, Herramientas); Inicio y
+       Más, cortos, más estrechos. */
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.8fr);
     align-items: stretch;
     gap: 2px;
     padding: 6px;
@@ -14648,7 +14693,7 @@ body[data-page="panel"] .page-head + section {
   margin-top: 24px;
 }
 
-/* Barra de abajo en móviles estrechos: «Scalping 1m» e «Intradía 1H» caben
+/* Barra de abajo en móviles estrechos: «Scalping 1MIN», «Herramientas» e «Intradía 1H» caben
    con la letra un poco más pequeña. */
 @media (max-width: 370px) {
   .tabbar.mbar .tabbar__link {
