@@ -156,6 +156,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `perfil_telegram` | api | info | Un socio guardó (`accion: guardado`) o quitó (`quitado`) su usuario de Telegram (popup del alias o Mi perfil). Sin el usuario en el registro |
 | `perfil_telegram_fallo` | api | error | La base de datos no guardó el Telegram de un socio (`cuenta`): mirar Supabase (¿existe la columna `telegram`?) |
 | `calendario_fuente_fallo` | api | aviso | La lista rápida del calendario (Forex Factory) no respondió: se enseña la de antes (`con_lista_anterior`) o, si no hay, «no hemos podido cargar la lista». Si se repite mucho, mirar si cambió la dirección (`src/calendario.js`) |
+| `web_error` «bonos: …» | web | aviso | La página de Bonos no pudo pintar las promociones (dato mal escrito en `BONOS` de `main.js`, o el navegador no sabe poner la fecha). El socio ve «No se pudieron cargar los bonos». Revisa la lista `BONOS` |
 | `web_error` «calendario: Investing no carga tras 3 intentos» | web | aviso | El widget de Investing no cargó a un socio (3 intentos de 15 s): la web pasó sola a la lista rápida. Si sale a menudo, Investing está bloqueando: no hay que hacer nada más, la lista lo cubre |
 | `velas_historial_fallo` | api | aviso | OKX no dio las velas antiguas de un gráfico: sale con las recientes (`inst`, `tf`) |
 | `correos_fallo` | correos-job | error | La revisión de correos falló entera (`error`) |

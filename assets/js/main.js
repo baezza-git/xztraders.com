@@ -649,6 +649,101 @@ async function requestLogin(uid, { refresh = false, exchange = sessionExchange()
 // en el centro, el botón para operar en LBANK (en escritorio va arriba a la
 // derecha). El mismo nombre en escritorio y en móvil.
 
+/* Bonos de LBANK (/socios/beneficios/). Cada uno con su fin (`hasta`, hora de
+   LBANK en UTC, de la página de la promoción): la web lo quita sola cuando
+   termina y dice los días que quedan. Mientras haya alguno, «HOT» en el menú.
+   Cifras y premios tal cual los da LBANK (nada inventado). Revisados el
+   30-12-2026 (los pidió el dueño). Para añadir uno: otro objeto aquí. */
+const BONOS = [
+  {
+    id: 'navidad',
+    title: 'Aventura de Navidad',
+    big: '250.000\u00a0$',
+    bigNote: 'a repartir',
+    text: [['Tira los dados y gana '], ['PENGU, XRP, USDT', true], [' o bonus de futuros. Consigues tiradas cada día por tu '], ['volumen de spot y de futuros', true], ['. Si te registras ahora y pasas 100 USDT a futuros, 2 tiradas de regalo.']],
+    href: 'https://www.lbank.com/s/vFktKDn',
+    hasta: '2027-01-12T09:59:59Z',
+  },
+  {
+    id: 'anyo-nuevo',
+    title: 'Sorteo de Año Nuevo 2027',
+    big: '27.000\u00a0$',
+    bigNote: 'a repartir',
+    text: [['Gana tiradas al verificar tu cuenta, al depositar 100 USDT con tu primera operación y por tu '], ['volumen de futuros', true], ['. Puedes ganar hasta '], ['2027 USDT', true], [', un MacBook, un iPhone o bonus de futuros.']],
+    href: 'https://www.lbank.com/s/vFku4Wd',
+    hasta: '2027-01-05T15:59:59Z',
+  },
+  {
+    id: 'earn',
+    title: 'Carnaval de Earn',
+    big: '12\u00a0%\u00a0APR',
+    bigNote: 'en USDT',
+    text: [['Pon tus USDT a '], ['plazo fijo de 5 días', true], [' y gana hasta un 12 % al año (BTC y ETH, hasta un 10 %). Según LBANK, con el capital protegido.']],
+    href: 'https://www.lbank.com/s/vFkucml',
+    hasta: '2027-01-30T15:59:59Z',
+  },
+];
+const DAY_MS_WEB = 86_400_000;
+// Los que siguen en marcha (los terminados no salen), el que acaba antes primero.
+function activeBonos(now = Date.now(), list = BONOS) {
+  return list.filter((b) => Date.parse(b.hasta) > now).sort((a, b) => Date.parse(a.hasta) - Date.parse(b.hasta));
+}
+// «Último día», «Queda 1 día» o «Quedan N días» (días empezados).
+function bonoDaysLeft(hasta, now = Date.now()) {
+  const ms = Date.parse(hasta) - now;
+  if (ms <= DAY_MS_WEB) return 'Último día';
+  const days = Math.ceil(ms / DAY_MS_WEB);
+  return days === 1 ? 'Queda 1 día' : `Quedan ${days} días`;
+}
+// «Hasta el 12 de enero» (día de Madrid).
+function bonoUntil(hasta) {
+  return `Hasta el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long' }).format(new Date(hasta))}`;
+}
+
+function initBonos() {
+  const box = document.querySelector('[data-bonos]');
+  if (!box) return;
+  try {
+    paintBonos(box);
+  } catch (err) {
+    logWeb('bonos', err);
+    box.replaceChildren(el('p', 'offers__empty', 'No se pudieron cargar los bonos. Recarga la página.'));
+  }
+}
+
+function paintBonos(box) {
+  const now = Date.now();
+  const list = activeBonos(now);
+  if (!list.length) {
+    const empty = el('div', 'offers__empty');
+    empty.append(el('strong', '', 'Ahora no hay bonos.'), el('span', '', 'Cuando LBANK saque uno nuevo, lo verás aquí.'));
+    box.replaceChildren(empty);
+    return;
+  }
+  box.replaceChildren(
+    ...list.map((b, i) => {
+      const card = el('article', `offer${i === 0 ? ' offer--hot' : ''}`);
+      card.dataset.bono = b.id;
+      const top = el('div', 'offer__top');
+      const chips = el('span', 'offer__chips');
+      const left = bonoDaysLeft(b.hasta, now);
+      chips.append(el('span', `chip ${left === 'Último día' ? 'chip--hot' : 'chip--violet'}`, left), el('span', 'chip', bonoUntil(b.hasta)));
+      const big = el('span', 'offer__big', b.big);
+      big.append(el('small', '', b.bigNote));
+      top.append(chips, big);
+      const text = el('p', 'offer__text');
+      for (const [t, strong] of b.text) text.append(strong ? el('strong', '', t) : document.createTextNode(t));
+      const go = el('a', 'btn', 'Participar ');
+      go.href = b.href;
+      go.target = '_blank';
+      go.rel = 'noopener';
+      go.append(icon('i-arrow-up'));
+      card.append(top, el('h2', 'offer__title', b.title), text, go);
+      return card;
+    })
+  );
+}
+
 const MEMBER_TABS = [
   { page: 'panel', href: '/socios/', label: 'Inicio', icon: 'i-grid' },
   // Ranking semanal de volumen de futuros en LBANK (src/ranking.js): para todos los socios.
@@ -672,7 +767,8 @@ const MEMBER_TABS = [
   { page: 'ciclo', href: '/socios/ciclo/', label: 'Ciclo BTC', icon: 'i-cycle' },
   { page: 'academia', href: '/socios/academia/', label: 'Academia', icon: 'i-video' },
   { page: 'notificaciones', href: '/socios/notificaciones/', label: 'Señales', icon: 'i-bell' },
-  { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles' },
+  // Bonos: «HOT» mientras haya alguno en marcha (BONOS).
+  { page: 'beneficios', href: '/socios/beneficios/', label: 'Bonos', icon: 'i-sparkles', hot: activeBonos().length > 0 },
   // Exchanges partner: LBANK y BingX (initExchangesPage marca el del socio).
   { page: 'exchanges', href: '/socios/exchanges/', label: 'Exchanges', icon: 'i-shield' },
   // Mi perfil (alias, foto y contraseña): fuera de las pestañas; se llega desde el
@@ -883,7 +979,6 @@ function buildSide(page) {
     for (const id of pages) {
       const tab = MEMBER_TABS.find((t) => t.page === id);
       const link = sideLink(tab.href, tab.label, tab.icon, { current: id === page, hot: tab.hot, soon: tab.soon, locked: pageLocked(id) });
-      if (id === 'beneficios') link.append(el('span', 'side__usdt side__usdt--bonus', 'BONUS'));
       box.append(link);
     }
   }
@@ -1090,7 +1185,7 @@ function buildMobileMenu(page) {
   if (step) more.append(stepCard(step, 'mmenu'));
   else if (locked) more.append(depositNote());
 
-  const tile = (href, label, iconId, { current = false, external = false, soon = false, lock = false, daily = false } = {}) => {
+  const tile = (href, label, iconId, { current = false, external = false, soon = false, lock = false, daily = false, hot = false } = {}) => {
     const a = el('a', `mmenu__tile${current ? ' is-current' : ''}${lock ? ' is-locked' : ''}`);
     a.href = href;
     if (external) {
@@ -1100,6 +1195,7 @@ function buildMobileMenu(page) {
     if (current) a.setAttribute('aria-current', 'page');
     a.append(icon(iconId), el('span', '', label));
     if (soon) a.append(el('span', 'mmenu__badge mmenu__badge--hot mmenu__badge--soon', 'PRONTO'));
+    if (hot) a.append(el('span', 'mmenu__badge mmenu__badge--hot', 'HOT'));
     if (daily) a.append(el('span', 'mmenu__badge mmenu__badge--daily', 'DIARIO'));
     if (lock) {
       const l = icon('i-lock');
@@ -1121,7 +1217,8 @@ function buildMobileMenu(page) {
         title,
         pages.map((id) => {
           const tab = MEMBER_TABS.find((t) => t.page === id);
-          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id), soon: tab.soon });
+          // «HOT» solo en Bonos (con alguno en marcha).
+          return tile(tab.href, tabLabel(tab), tab.icon, { current: id === page, lock: pageLocked(id), soon: tab.soon, hot: id === 'beneficios' && tab.hot });
         })
       )
     );
@@ -8620,6 +8717,7 @@ else {
   }
   if (PAGE === 'academia' && !GATED) initAcademia();
   if (PAGE === 'ranking') initRanking();
+  if (PAGE === 'beneficios') initBonos();
   if (PAGE === 'notificaciones' && !GATED) initSignalsBot();
   if (PAGE === 'perfil') initProfile();
   if ((PAGE === 'tradingview' || PAGE === 'intradia') && !GATED) initTradingView();

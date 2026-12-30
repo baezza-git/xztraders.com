@@ -29,9 +29,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
     <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261230b" />
+    <link rel="stylesheet" href="/assets/css/styles.min.css?v=20261230c" />
     <script>document.documentElement.classList.replace('no-js','js');if(window.top!==window.self)document.documentElement.style.visibility='hidden';</script>
-    <script src="/assets/js/main.min.js?v=20261230b" defer blocking="render"></script>
+    <script src="/assets/js/main.min.js?v=20261230c" defer blocking="render"></script>
       </head>
 
   <body data-page="beneficios">
@@ -138,23 +138,10 @@
         </div>
       </section>
 
-      <!-- BONOS: para añadir uno, copia un <article class="offer"> y cambia textos y enlace -->
+      <!-- BONOS: los pinta main.js (BONOS, initBonos) con los días que quedan; los terminados no salen -->
       <section class="dash-sec">
         <div class="container">
-          <div class="offers">
-            <article class="offer offer--hot">
-              <div class="offer__top">
-                <span class="offer__chips"><span class="chip chip--hot">🔥 NUEVO</span><span class="chip chip--violet">Hasta el 31 de diciembre</span></span>
-                <span class="offer__big">100.000&nbsp;USDT</span>
-              </div>
-              <h2 class="offer__title">Carnaval de depósitos y trading</h2>
-              <p class="offer__text">Deposita, compra cripto u <strong>opera futuros</strong> y consigue tiradas: hasta <strong>100&nbsp;USDT</strong>, bonus de futuros o un <strong>iPhone</strong>. Y suma para tu nivel.</p>
-              <a class="btn" href="https://www.lbank.com/s/vCywVhB" target="_blank" rel="noopener">
-                Participar <svg aria-hidden="true"><use href="#i-arrow-up" /></svg>
-              </a>
-            </article>
-          </div>
-
+          <div class="offers" data-bonos></div>
           <p class="offers__more">Revisa las condiciones de cada promoción en LBANK antes de participar.</p>
         </div>
       </section>

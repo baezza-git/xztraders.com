@@ -2308,6 +2308,41 @@ svg {
   gap: 20px;
 }
 
+/* Sin bonos en marcha */
+.offers__empty {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 6px;
+  padding: 28px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.offers__empty strong {
+  color: var(--text);
+  font-size: 17px;
+}
+
+/* La cifra y, debajo, su nota («a repartir»), alineadas a la derecha. */
+.offer__big {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.offer__big small {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  -webkit-text-fill-color: var(--text-2);
+  color: var(--text-2);
+}
+
 /* Un solo bono: a todo el ancho */
 .offers > .offer:only-child {
   grid-column: 1 / -1;

@@ -38,7 +38,7 @@ Cada página tiene `<body data-page="…">`, y `main.js` arranca lo suyo según 
 | `/socios/cashback/` | `cashback` | Cashback 10 % (solo LBANK): solicitar, estado, hoy en directo y días |
 | `/socios/exchanges/` | `exchanges` | LBANK y BingX, con el marketing (imágenes `assets/img/ex-*.svg`) |
 | `/socios/indicadores/` | `indicadores` | Los 8 indicadores de TradingView |
-| `/socios/beneficios/` | `beneficios` | Bonos de LBANK y tarjeta VISA |
+| `/socios/beneficios/` | `beneficios` | Bonos de LBANK: la lista `BONOS` de `main.js` (enlace, texto y fin de cada uno). Salen con los días que quedan y se quitan solos al terminar; «HOT» en el menú mientras haya alguno |
 | `/socios/notificaciones/` | `notificaciones` | Grupo Señales (bot de Telegram) |
 | `/socios/academia/` | `academia` | Vídeos (la lista viene de `/api/academia`) |
 | `/socios/estrategia/` | `estrategia` | Scalping Japonés |
