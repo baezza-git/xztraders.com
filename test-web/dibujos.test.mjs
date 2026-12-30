@@ -307,3 +307,25 @@ describe('Dibujos: en el móvil', () => {
     await ctx.close();
   });
 });
+
+// El nombre del menú (lo pidió el dueño el 30-12-2026): «Scalping 1MIN», con
+// MIN en mayúsculas y junto, en el menú de abajo (móvil), en el lateral
+// (escritorio), en el título de la página y en la pestaña del navegador.
+describe('Scalping 1MIN: el nombre en el menú', () => {
+  for (const [name, device] of [['móvil', MOBILE], ['320 px', { ...MOBILE, viewport: { width: 320, height: 640 } }], ['escritorio', DESKTOP]]) {
+    it(`${name}: «Scalping 1MIN», entero (sin cortarse)`, async () => {
+      const { page, ctx, errors } = await open({ device });
+      const links = await page.$$eval('.tabbar__link, .side a', (as) => as.filter((a) => a.getBoundingClientRect().width > 0 && a.getAttribute('href') === '/socios/tradingview/').map((a) => {
+        const sp = a.querySelector('span');
+        return { text: sp.textContent, cut: sp.scrollWidth > sp.clientWidth + 1 };
+      }));
+      assert.equal(links.length, 1);
+      assert.deepEqual(links[0], { text: 'Scalping 1MIN', cut: false });
+      assert.match(await page.title(), /^Scalping 1MIN · /);
+      assert.equal(await page.$eval('.nav__title strong', (n) => n.textContent).catch(() => 'Scalping 1MIN'), 'Scalping 1MIN');
+      assert.equal(await page.evaluate(() => /Scalping 1m(?![/a-z])|Scalping 1min/.test(document.body.innerText)), false, 'ningún «1m» ni «1min» suelto');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+  }
+});

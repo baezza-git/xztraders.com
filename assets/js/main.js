@@ -660,7 +660,7 @@ const MEMBER_TABS = [
   // aprobada a mano (src/solicitudes.js). Va destacado arriba del menú (cashbackLink).
   { page: 'cashback', href: '/socios/cashback/', label: 'Cashback', icon: 'i-cashback' },
   { trade: true, label: 'Operar', icon: 'i-arrow-up' },
-  { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1min', short: 'Scalping 1m', icon: 'i-tv' },
+  { page: 'tradingview', href: '/socios/tradingview/', label: 'Scalping 1MIN', short: 'Scalping 1MIN', icon: 'i-tv' },
   { page: 'intradia', href: '/socios/intradia/', label: 'Intradía 1H', short: 'Intradía 1H', icon: 'i-rocket' },
   { page: 'volumen', href: '/socios/volumen/', label: 'Volume Profile', short: 'Vol. Profile', icon: 'i-vprofile' },
   { page: 'fibonacci', href: '/socios/fibonacci/', label: 'Fibonacci', icon: 'i-fib' },
@@ -742,7 +742,7 @@ const PAGE_META = {
   cashback: ['Cashback', `El 10 % de la comisión de cada operación, pagado cada día a las ${cbPayClock()}`],
   beneficios: ['Bonos', 'Promociones de LBANK para los socios'],
   exchanges: ['Exchanges', 'LBANK y BingX, los exchanges partner de XZ TRADERS'],
-  tradingview: ['Scalping 1min', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
+  tradingview: ['Scalping 1MIN', 'El indicador XZ Scalping en 1 minuto y el gráfico de TradingView'],
   intradia: ['Intradía 1H', 'El indicador XZ TRADERS Señales en 1 hora y el gráfico de TradingView'],
   liquidaciones: ['Liquidaciones', 'Las liquidaciones de futuros del mercado, en directo'],
   ema: ['EMA 200', 'La EMA de 200 en dorado: la tendencia de un vistazo'],
@@ -898,7 +898,7 @@ function buildSide(page) {
 }
 
 /* Móvil y tableta: abajo, un dock flotante con lo que más se usa (Inicio,
-   Scalping 1min, Mercado, Intradía 1H y Más; Scalping Japonés y la Academia,
+   Scalping 1MIN, Mercado, Intradía 1H y Más; Scalping Japonés y la Academia,
    en «Más»). «Mercado» abre un panel con todas
    las herramientas de mercado, cada una con su descripción; «Más» abre el
    resto (progreso, comunidad, tu cuenta y Salir). «Operar» va arriba. */
@@ -2120,7 +2120,7 @@ const MIN_DEPOSIT = 100;
 const DEPOSIT_COINS = 'USDT o USDC';
 const DEPOSIT_GUIDE_URL = 'https://www.lbank.com/es/support/articles/34194005185305';
 const DEPOSIT_PAGES = ['estrategia', 'indicadores', 'tradingview', 'intradia', 'volumen', 'fibonacci', 'ema', 'ballenas', 'liquidaciones', 'calendario', 'noticias', 'ciclo', 'academia', 'notificaciones'];
-const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', tradingview: 'el Scalping 1min', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
+const GATED_PAGES = { estrategia: 'el Scalping Japonés y el Indicador Japonés', tradingview: 'el Scalping 1MIN', intradia: 'el Intradía 1H', volumen: 'el Volume Profile', fibonacci: 'el Fibonacci', ema: 'la EMA 200', ballenas: 'las ballenas', liquidaciones: 'el mapa de liquidaciones', calendario: 'el calendario económico', noticias: 'las noticias', ciclo: 'el ciclo de Bitcoin', academia: 'la academia', notificaciones: 'el grupo VIP y las señales' };
 
 // ¿Bloqueada esta pestaña? Sin depósito, las de DEPOSIT_PAGES; a los socios de
 // BingX, además, las que son solo de LBANK (el cashback).
