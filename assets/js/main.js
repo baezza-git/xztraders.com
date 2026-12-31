@@ -861,7 +861,7 @@ const PAGE_META = {
   noticias: ['Noticias', 'Los titulares que mueven el mercado, al momento'],
   calendario: ['Calendario económico', 'Las noticias de EE. UU. de importancia alta de la semana'],
   academia: ['Academia', 'Aprende a operar, a tu ritmo'],
-  notificaciones: ['Grupo Señales', 'Date de alta en el bot con tu UID'],
+  notificaciones: ['Grupo Privado', 'Date de alta en el bot con tu UID'],
 };
 const TIER_NAMES = { socio: 'Hierro', bronce: 'Bronce', plata: 'Plata', oro: 'Oro', esmeralda: 'Esmeralda', platino: 'Platino', diamante: 'Diamante', elite: 'Élite', maestro: 'Maestro', leyenda: 'Leyenda' };
 // Lo que sale debajo de tu nombre en el menú: tu rango (Plata III), que el
@@ -983,8 +983,8 @@ function buildSide(page) {
     }
   }
   nav.append(el('p', 'side__group', 'Comunidad'));
-  // Grupo Señales: los mismos pasos en el bot, en una sola página.
-  nav.append(sideLink('/socios/notificaciones/', 'Grupo Señales', 'i-bell', { current: page === 'notificaciones', locked: pageLocked('notificaciones') }));
+  // Grupo Privado (antes «Grupo Señales»; lo pidió el dueño el 31-12-2026): los mismos pasos en el bot, en una sola página.
+  nav.append(sideLink('/socios/notificaciones/', 'Grupo Privado', 'i-bell', { current: page === 'notificaciones', locked: pageLocked('notificaciones') }));
   nav.append(sideLink(LINKS.contact, 'Soporte', 'i-chat', { external: true }));
 
   const trade = el('a', 'side__trade');
@@ -1226,7 +1226,7 @@ function buildMobileMenu(page) {
   more.append(
     group('Comunidad', [
       tile('/socios/perfil/', 'Mi perfil', 'i-user', { current: page === 'perfil' }),
-      tile('/socios/notificaciones/', 'Grupo Señales', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
+      tile('/socios/notificaciones/', 'Grupo Privado', 'i-bell', { current: page === 'notificaciones', lock: pageLocked('notificaciones') }),
       tile(LINKS.contact, 'Soporte', 'i-chat', { external: true }),
       installTile(),
     ])

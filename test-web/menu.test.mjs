@@ -114,3 +114,30 @@ describe('Móvil: «Herramientas» abajo', () => {
     });
   }
 });
+
+describe('Menú: «Grupo Privado» (antes «Grupo Señales»)', () => {
+  it('escritorio: el enlace del menú lateral dice «Grupo Privado»', async () => {
+    const { page, ctx, errors } = await open();
+    assert.equal(await page.$eval('.side a[href="/socios/notificaciones/"]', (a) => a.textContent.trim()), 'Grupo Privado');
+    assert.equal(await page.$$eval('.side a', (l) => l.some((a) => /Grupo Señales/.test(a.textContent))), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('móvil: la casilla de «Más» dice «Grupo Privado»', async () => {
+    const { page, ctx, errors } = await open('/socios/ranking/', MOBILE);
+    await page.click('[data-menu-open="mas"]');
+    assert.equal(await page.$eval('[data-sheet="mas"] a[href="/socios/notificaciones/"]', (a) => a.textContent.trim()), 'Grupo Privado');
+    assert.equal(await page.$$eval('[data-sheet="mas"] a', (l) => l.some((a) => /Grupo Señales/.test(a.textContent))), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('en su página, el título de arriba también dice «Grupo Privado»', async () => {
+    const { page, ctx, errors } = await open('/socios/notificaciones/');
+    assert.match(await page.textContent('body'), /Grupo Privado/);
+    assert.doesNotMatch(await page.textContent('body'), /Grupo Señales/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});

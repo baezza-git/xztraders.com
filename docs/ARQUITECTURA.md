@@ -39,7 +39,7 @@ Cada página tiene `<body data-page="…">`, y `main.js` arranca lo suyo según 
 | `/socios/exchanges/` | `exchanges` | LBANK y BingX, con el marketing (imágenes `assets/img/ex-*.svg`) |
 | `/socios/indicadores/` | `indicadores` | Los 8 indicadores de TradingView |
 | `/socios/beneficios/` | `beneficios` | Bonos de LBANK: la lista `BONOS` de `main.js` (enlace, texto y fin de cada uno). Salen con los días que quedan y se quitan solos al terminar; «HOT» en el menú mientras haya alguno |
-| `/socios/notificaciones/` | `notificaciones` | Grupo Señales (bot de Telegram) |
+| `/socios/notificaciones/` | `notificaciones` | Grupo Privado en el menú (grupo VIP y señales, bot de Telegram) |
 | `/socios/academia/` | `academia` | Vídeos (la lista viene de `/api/academia`) |
 | `/socios/estrategia/` | `estrategia` | Scalping Japonés |
 | `/socios/tradingview/`, `/socios/intradia/` | `tradingview`, `intradia` | Scalping 1 min e Intradía 1 H (indicadores calculados en la API). Herramientas de dibujo (`drawInit`, `DrawPrimitive` en main.js), guardadas en el navegador (`xz_dibujos:página:moneda:temporalidad`) |
