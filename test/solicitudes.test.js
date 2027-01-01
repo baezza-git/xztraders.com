@@ -316,6 +316,8 @@ describe('el texto del correo «Cashback aprobado»', () => {
     assert.match(winter.text, /Operar en LBANK: https:\/\/www\.lbank\.com\/futures\/btcusdt/);
     assert.match(winter.text, /https:\/\/xztraders\.com\/socios\/cashback\//);
     assert.match(winter.text, /Ranking semanal/);
+    // Sin «lo que operaste antes no cuenta» (lo quitó el dueño el 1-1-2027).
+    assert.doesNotMatch(winter.text, /operaste antes|no cuenta/);
   });
 
   it('las horas en España: invierno 17:00 y pago a las 3:02; verano 18:00 y pago a las 4:02', () => {

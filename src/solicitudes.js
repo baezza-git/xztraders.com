@@ -155,7 +155,7 @@ export function cashbackApprovedEmail(env, { desde }) {
       ],
       button: 'Operar en LBANK',
       link: CB_TRADE_LINK,
-      foot: `Tu cashback, en tu panel: ${site}/socios/cashback/. Lo que operaste antes del ${dia} a las ${hora} no cuenta.`,
+      foot: `Tu cashback, en tu panel: ${site}/socios/cashback/`,
       note: 'El cashback es el 10 % de la comisión que pagas en LBANK. No es un pago ni una ganancia asegurada. Operar con futuros tiene riesgo: puedes perder dinero. Opera solo con lo que puedas permitirte perder. No es una recomendación de inversión.',
     }),
   };
