@@ -15,6 +15,7 @@
      ve cashback de horas en las que LBANK aún no se lo pagaba.
    ========================================================================== */
 
+import { layout, siteUrl } from './cuentas.js';
 import { DAY_MS, dayStart } from './history.js';
 import { buildXlsx } from './xlsx.js';
 
@@ -111,4 +112,51 @@ export function cashbackWorkbook(list) {
     { name: 'Pendientes', head: HEAD, rows: pending.map(row), widths: WIDTHS },
     { name: 'Todas', head: HEAD, rows: all.map(row), widths: WIDTHS },
   ]);
+}
+
+// ---------- Correo al socio cuando el dueño aprueba su cashback
+
+// Botón del correo: los futuros de LBANK (el mismo que «Operar en LBANK» del panel).
+export const CB_TRADE_LINK = 'https://www.lbank.com/futures/btcusdt';
+// LBANK paga el cashback de un día suyo (desde las 00:00 de China) al día
+// siguiente a las 10:02 de China: 1 día y 10 h 2 min después de empezar.
+const PAY_AFTER_MS = DAY_MS + (10 * 60 + 2) * 60_000;
+const madrid = (ms, opts) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', ...opts }).format(ms);
+
+/**
+ * «Cashback aprobado» (lo pidió el dueño el 1-1-2027): avisa al socio y le anima
+ * a operar, ahora más barato. `desde`: cb_desde (ms), el inicio del día de LBANK
+ * desde el que cuenta. Cifras del ejemplo con la calculadora de la web
+ * (0,06 % de comisión por lado, 10 % de vuelta), con «≈» y redondeadas a la baja.
+ */
+export function cashbackApprovedEmail(env, { desde }) {
+  const site = siteUrl(env);
+  const dia = madrid(desde, { day: 'numeric', month: 'long' });
+  const hora = madrid(desde, { hour: 'numeric', minute: '2-digit' });
+  const firstPay = desde + PAY_AFTER_MS;
+  const payDia = madrid(firstPay, { day: 'numeric', month: 'long' });
+  const payHora = madrid(firstPay, { hour: 'numeric', minute: '2-digit' });
+  return {
+    subject: 'Cashback aprobado: es hora de operar más barato · XZ TRADERS',
+    ...layout(env, {
+      kicker: 'Cashback aprobado',
+      preheader: `Desde el ${dia} recuperas el 10 % de la comisión de tus futuros en LBANK, cada día y en USDT.`,
+      title: 'Tu cashback del 10 % ya está aprobado',
+      intro: [
+        `¡Enhorabuena! Hemos aprobado tu solicitud. Desde el ${dia} a las ${hora} (hora de España), cada operación de futuros que hagas en LBANK te devuelve el 10 % de la comisión.`,
+        'Es el momento de operar más barato: las mismas operaciones, pagando menos comisión. Y cuanto más operes, más recuperas.',
+        'Un ejemplo: con 100 USDT a x10 (una posición de 1.000 USDT), abrir y cerrar paga ≈ 1,20 USDT de comisión y recuperas ≈ 0,12 USDT. Con 10 operaciones al día son ≈ 1,20 USDT al día, ≈ 36 USDT al mes.',
+      ],
+      points: [
+        'El 10 % de la comisión de tus futuros en LBANK, cada día.',
+        `Pago automático en USDT: LBANK te lo manda al día siguiente a las ${payHora} (hora de España). El primero, el ${payDia}.`,
+        'Sigues lo que llevas en tu panel, en «Cashback».',
+        'Tu volumen también sube tu rango de trader y cuenta para el Ranking semanal.',
+      ],
+      button: 'Operar en LBANK',
+      link: CB_TRADE_LINK,
+      foot: `Tu cashback, en tu panel: ${site}/socios/cashback/. Lo que operaste antes del ${dia} a las ${hora} no cuenta.`,
+      note: 'El cashback es el 10 % de la comisión que pagas en LBANK. No es un pago ni una ganancia asegurada. Operar con futuros tiene riesgo: puedes perder dinero. Opera solo con lo que puedas permitirte perder. No es una recomendación de inversión.',
+    }),
+  };
 }

@@ -91,9 +91,10 @@ describe('Administración: Resumen', () => {
     await page.waitForFunction(() => document.querySelector('#resumen [data-adm-pn-name]').textContent === 'Esta semana');
     await page.click('#resumen [data-adm-pn-view="mes"]');
     await page.waitForFunction(() => document.querySelector('#resumen [data-adm-pn-name]').textContent.startsWith('Este mes'));
-    assert.ok(await page.locator('#resumen .adm-st__chart').count(), 'gráfico día a día');
     await page.click('#resumen [data-adm-pn="prev"]');
     await page.waitForFunction(() => !document.querySelector('#resumen [data-adm-pn-name]').textContent.startsWith('Este mes'));
+    // El gráfico día a día, en el mes anterior (entero): el día 1, «Este mes» solo tiene un día.
+    assert.ok(await page.locator('#resumen .adm-st__chart').count(), 'gráfico día a día');
     assert.equal(await page.isDisabled('#resumen [data-adm-pn="hoy"]'), false);
     await page.click('#resumen [data-adm-pn="hoy"]');
     await page.waitForFunction(() => document.querySelector('#resumen [data-adm-pn-name]').textContent.startsWith('Este mes'));

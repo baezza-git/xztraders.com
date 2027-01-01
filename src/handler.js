@@ -52,7 +52,7 @@ import { exchangeStats, resetAfiliados } from './afiliados.js';
 import { kickbackCheck, resetKickback } from './kickback.js';
 import { revenue, resetRevenue } from './revenue.js';
 import { PROFILE_BODY_MAX, cleanAlias, cleanTelegram, parsePhoto, passwordChangedEmail, photoKey, photoUrl, profileOf } from './perfil.js';
-import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
+import { CB_STATES, SNAPSHOT_EVERY_MS, adminRow, cashbackApprovedEmail, cashbackFrom, cashbackSnapshot, cashbackState } from './solicitudes.js';
 
 // Resultados recientes por UID: evitan repetir llamadas a LBANK. Se guardan
 // en Blobs (todas las instancias) y en memoria (por si Blobs falla).
@@ -1215,8 +1215,23 @@ async function cashbackAdmin(request, env, ctx) {
     const row = await c.accounts.update(id, patch);
     if (!row) return json({ ok: false, code: 'not_found' }, 404);
     c.count?.(`cashback:${estado}`);
-    log('info', 'cashback_revisado', { cuenta: id, estado });
-    return json({ ok: true, solicitud: adminRow(row) }, 200);
+    // Aprobado: correo al socio para que empiece a operar más barato. Si falla,
+    // la aprobación se queda hecha; el panel de administración lo dice.
+    let correo;
+    if (estado === 'aprobado') {
+      if (!row.email) correo = 'sin_email';
+      else {
+        try {
+          await mailerOf(env, c)({ to: row.email, ...cashbackApprovedEmail(env, { desde: Date.parse(row.cb_desde) }) });
+          correo = 'enviado';
+        } catch (err) {
+          correo = 'fallo';
+          log('aviso', 'email_cashback_aprobado_fallo', { cuenta: id, error: err.message });
+        }
+      }
+    }
+    log('info', 'cashback_revisado', { cuenta: id, estado, ...(correo ? { correo } : {}) });
+    return json({ ok: true, solicitud: adminRow(row), ...(correo ? { correo } : {}) }, 200);
   });
 }
 
@@ -1283,8 +1298,8 @@ async function panelAdmin(request, env, ctx) {
 }
 
 // POST /api/admin/correos-prueba { todos, exchange }: manda a REPORT_TO (el
-// email del dueño, solo en Netlify) un ejemplo de cada correo de rescate, en
-// una sola llamada a Resend. Uno cada 2 minutos como mucho (el plan gratis
+// email del dueño, solo en Netlify) un ejemplo de cada correo de rescate y el
+// de «Cashback aprobado» (con LBANK), en una sola llamada a Resend. Uno cada 2 minutos como mucho (el plan gratis
 // de Resend da 100 emails al día).
 export const SAMPLE_GAP_MS = 2 * 60_000;
 let lastSample = 0;
@@ -1294,7 +1309,13 @@ async function sampleAdmin(request, env, ctx) {
   if (!env.REPORT_TO || !env.RESEND_API_KEY) return json({ ok: false, code: 'no_destino' }, 503);
   if (ctx.now - lastSample < SAMPLE_GAP_MS) return json({ ok: false, code: 'muy_seguido' }, 429, { 'Retry-After': String(Math.ceil((lastSample + SAMPLE_GAP_MS - ctx.now) / 1000)) });
   const body = (await readBody(request)) || {};
-  const mails = sampleEmails(env, { todos: body.todos === true, exchange: body.exchange === 'bingx' ? 'bingx' : 'lbank' }).map((m) => ({ to: env.REPORT_TO, ...m }));
+  const samples = sampleEmails(env, { todos: body.todos === true, exchange: body.exchange === 'bingx' ? 'bingx' : 'lbank' });
+  // El de «Cashback aprobado» (solo LBANK), como si lo aprobaras ahora.
+  if (body.exchange !== 'bingx') {
+    const cb = cashbackApprovedEmail(env, { desde: cashbackFrom(ctx.now) });
+    samples.push({ ...cb, subject: `[Prueba] Cashback aprobado · ${cb.subject}` });
+  }
+  const mails = samples.map((m) => ({ to: env.REPORT_TO, ...m }));
   lastSample = ctx.now;
   try {
     await (ctx.batch || resendBatch(env, ctx.fetchImpl))(mails);
@@ -1425,7 +1446,7 @@ async function route(request, env, { fetchImpl = fetch, now = Date.now(), ip = '
   else if (path === '/api/ranking/foto') response = await rankingPhoto(request, env, { now, store, photoStore });
   else if (path === '/api/mercado/intradia') response = await intradia(request, env, { now, fetchImpl });
   else if (path === '/api/cashback') response = await cashbackRequest(request, env, { fetchImpl, now, accounts, count });
-  else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, count });
+  else if (path === '/api/admin/cashback') response = await cashbackAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, mailer, count });
   else if (path === '/api/admin/uid') response = await uidAdmin(request, env, { fetchImpl, now, ip, limitStore, sleep });
   else if (path === '/api/admin/estadisticas') response = await statsAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats });
   else if (path === '/api/admin/panel') response = await panelAdmin(request, env, { fetchImpl, now, ip, limitStore, accounts, stats, store });

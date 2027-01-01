@@ -211,6 +211,13 @@
     }
     cbList = cbList.map((x) => (x.id === s.id ? json.solicitud : x));
     renderCashback();
+    // Al aprobar, el servidor manda el correo «Cashback aprobado» al socio: di si salió.
+    const note = { enviado: `Aprobado. Le hemos mandado el correo a ${s.uid}.`, fallo: `Aprobado, pero el correo a ${s.uid} no ha salido (queda en el registro).`, sin_email: `Aprobado. ${s.uid} no tiene email: no se ha mandado correo.` }[json.correo];
+    if (note) {
+      const msg = $('[data-adm-cb-msg]');
+      msg.hidden = false;
+      msg.textContent = note;
+    }
   }
 
   // ---------- Consultar UID (GET /api/admin/uid, src/consulta.js) ----------

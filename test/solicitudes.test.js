@@ -5,7 +5,8 @@ import { handleApi, resetState } from '../src/handler.js';
 import { createSession } from '../src/session.js';
 import { DAY_MS, dayStart } from '../src/history.js';
 import { memoryAccounts } from '../src/cuentas.js';
-import { cashbackFrom, cashbackSnapshot, cashbackSummary, cashbackWorkbook } from '../src/solicitudes.js';
+import { CB_TRADE_LINK, cashbackApprovedEmail, cashbackFrom, cashbackSnapshot, cashbackSummary, cashbackWorkbook } from '../src/solicitudes.js';
+import { clearLogs, pendingLogs } from '../src/log.js';
 import { buildXlsx, crc32 } from '../src/xlsx.js';
 
 // Solicitudes de cashback (src/solicitudes.js): el socio lo pide y el dueño lo aprueba.
@@ -50,6 +51,9 @@ function fakeLBank(users) {
 
 let accounts;
 let now;
+// Correos que manda el servidor (sent) y cómo responde el «Resend» de prueba.
+let sent;
+let mailFails;
 const api = (path, { method = 'GET', body, token, adminKey } = {}) =>
   handleApi(
     new Request(`https://xztraders-socios.netlify.app${path}`, {
@@ -58,7 +62,15 @@ const api = (path, { method = 'GET', body, token, adminKey } = {}) =>
       ...(body ? { body: JSON.stringify(body) } : {}),
     }),
     ENV,
-    { fetchImpl: fakeLBank(USERS), now, accounts, mailer: async () => {} }
+    {
+      fetchImpl: fakeLBank(USERS),
+      now,
+      accounts,
+      mailer: async (m) => {
+        if (mailFails && /Cashback aprobado/.test(m.subject)) throw new Error('Resend: HTTP 500');
+        sent.push(m);
+      },
+    }
   ).then(async (r) => ({ status: r.status, ...(await r.json()) }));
 
 // Cuenta confirmada y sesión abierta con email y contraseña.
@@ -74,6 +86,9 @@ beforeEach(() => {
   resetState();
   accounts = memoryAccounts();
   now = NOW;
+  sent = [];
+  mailFails = false;
+  clearLogs();
 });
 
 describe('solicitudes de cashback', () => {
@@ -217,3 +232,105 @@ describe('administración: entrar con email y contraseña', () => {
     assert.equal((await login({ email: 'dueno@example.com', password: 'clave-del-dueno-1' }, '6.6.6.6')).status, 429);
   });
 });
+
+// Correo «Cashback aprobado» (lo pidió el dueño el 1-1-2027): al aprobar, el
+// socio recibe un correo para empezar a operar más barato.
+describe('correo «Cashback aprobado»', () => {
+  const cbMails = () => sent.filter((m) => /Cashback aprobado/.test(m.subject));
+  const review = (id, estado) => api('/api/admin/cashback', { method: 'POST', adminKey: ADMIN_TOKEN, body: { id, estado } });
+
+  it('al aprobar, le llega al socio (a su email) y el panel lo sabe', async () => {
+    const { id, token } = await member('LBA000SOCIO', 'socio@ejemplo.com');
+    await api('/api/cashback', { method: 'POST', token });
+    const ok = await review(id, 'aprobado');
+    assert.equal(ok.correo, 'enviado');
+    const mails = cbMails();
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, 'socio@ejemplo.com');
+    assert.match(mails[0].subject, /^Cashback aprobado: es hora de operar más barato/);
+    // Aprobado el 24 a las 11:00 de España: cuenta desde el 24 a las 17:00; el primer pago, el 26 a las 3:02.
+    assert.match(mails[0].text, /Desde el 24 de diciembre a las 17:00 \(hora de España\)/);
+    assert.match(mails[0].text, /El primero, el 26 de diciembre/);
+    assert.match(mails[0].text, /a las 3:02 \(hora de España\)/);
+    assert.ok(mails[0].html.includes(CB_TRADE_LINK), 'botón Operar en LBANK');
+  });
+
+  it('aprobar otra vez, rechazar o volver a pendiente: sin correo', async () => {
+    const { id, token } = await member('LBA000SOCIO', 'socio@ejemplo.com');
+    await api('/api/cashback', { method: 'POST', token });
+    assert.equal((await review(id, 'rechazado')).correo, undefined);
+    assert.equal((await review(id, 'pendiente')).correo, undefined);
+    assert.equal(cbMails().length, 0);
+    await review(id, 'aprobado');
+    now += 60_000;
+    const twice = await review(id, 'aprobado');
+    assert.equal(twice.correo, undefined, 'ya estaba aprobado');
+    assert.equal(cbMails().length, 1);
+  });
+
+  it('si el correo falla, la aprobación se queda hecha, se registra y el panel lo dice', async () => {
+    const { id, token } = await member('LBA000SOCIO', 'socio@ejemplo.com');
+    await api('/api/cashback', { method: 'POST', token });
+    mailFails = true;
+    const r = await review(id, 'aprobado');
+    assert.deepEqual([r.status, r.ok, r.correo, r.solicitud.estado], [200, true, 'fallo', 'aprobado']);
+    assert.equal(accounts.rows.get(id).cb_estado, 'aprobado');
+    const ev = pendingLogs().find((l) => l.evento === 'email_cashback_aprobado_fallo');
+    assert.ok(ev, 'queda en el registro');
+    assert.equal(ev.nivel, 'aviso');
+    assert.ok(!JSON.stringify(pendingLogs()).includes('socio@ejemplo.com'), 'sin el email del socio en el registro');
+  });
+
+  it('una cuenta sin email: se aprueba igual y no se intenta mandar', async () => {
+    const { id, token } = await member('LBA000SOCIO', 'socio@ejemplo.com');
+    await api('/api/cashback', { method: 'POST', token });
+    await accounts.update(id, { email: null });
+    const r = await review(id, 'aprobado');
+    assert.deepEqual([r.ok, r.correo], [true, 'sin_email']);
+    assert.equal(cbMails().length, 0);
+  });
+});
+
+describe('el texto del correo «Cashback aprobado»', () => {
+  const ENV2 = { SITE_URL: 'https://xztraders.com' };
+  const winter = cashbackApprovedEmail(ENV2, { desde: cashbackFrom(Date.UTC(2027, 0, 1, 12)) });
+
+  it('10 % de la comisión (nunca del volumen), el riesgo y las frases que pide el dueño', () => {
+    for (const t of [winter.text, winter.html]) {
+      assert.match(t, /10 % de la comisión/);
+      assert.doesNotMatch(t, /del volumen/i);
+      assert.match(t, /No es un pago/);
+      assert.match(t, /recomendación de inversión/);
+      assert.match(t, /puedes perder dinero/);
+      assert.doesNotMatch(t, /torneo|racha|premio|miedo y codicia|win rate|garantiz|seguro que ganas|copy ?trading|recomendado|BingX/i);
+    }
+  });
+
+  it('marketing para operar: más barato, el ejemplo con «≈» y a la baja, y el botón a los futuros', () => {
+    assert.match(winter.text, /operar más barato/);
+    assert.match(winter.text, /cuanto más operes, más recuperas/i);
+    assert.match(winter.text, /≈ 1,20 USDT de comisión y recuperas ≈ 0,12 USDT/);
+    assert.match(winter.text, /≈ 1,20 USDT al día, ≈ 36 USDT al mes/);
+    // 100 × 10 × 2 × 0,06 % × 10 % = 0,12 por operación; × 10 al día; × 30 al mes.
+    assert.equal(Math.round(100 * 10 * 2 * 0.0006 * 0.1 * 10 * 30 * 100) / 100, 36);
+    assert.match(winter.text, /Operar en LBANK: https:\/\/www\.lbank\.com\/futures\/btcusdt/);
+    assert.match(winter.text, /https:\/\/xztraders\.com\/socios\/cashback\//);
+    assert.match(winter.text, /Ranking semanal/);
+  });
+
+  it('las horas en España: invierno 17:00 y pago a las 3:02; verano 18:00 y pago a las 4:02', () => {
+    assert.match(winter.text, /Desde el 1 de enero a las 17:00/);
+    assert.match(winter.text, /a las 3:02 \(hora de España\)\. El primero, el 3 de enero/);
+    const summer = cashbackApprovedEmail(ENV2, { desde: cashbackFrom(Date.UTC(2027, 6, 10, 9)) });
+    assert.match(summer.text, /Desde el 10 de julio a las 18:00/);
+    assert.match(summer.text, /a las 4:02 \(hora de España\)\. El primero, el 12 de julio/);
+  });
+
+  it('el HTML no deja pasar nada raro y lleva la web de SITE_URL', () => {
+    const other = cashbackApprovedEmail({ SITE_URL: 'https://prueba.example.com/' }, { desde: cashbackFrom(NOW) });
+    assert.ok(other.html.includes('https://prueba.example.com/socios/cashback/'));
+    assert.ok(!other.html.includes('<script'));
+    assert.ok(other.html.includes('el 10 % de la comisión de tus futuros en LBANK, cada día.'.replace(/^e/, 'E')));
+  });
+});
+

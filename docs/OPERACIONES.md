@@ -133,7 +133,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `mercado_fallo` | api | aviso | Una fuente de mercado no respondió (`fuente`: mapa, scalping, velas —con `moneda` y `tf`—, noticias…) |
 | `config_falta_secreto` | api | error | Falta una variable de entorno (`secreto`) |
 | `admin_login`, `admin_login_fallido` | api | info / aviso | Entradas a la administración |
-| `cashback_solicitado`, `cashback_revisado` | api | info | Solicitudes de cashback (`cuenta`, `estado`) |
+| `cashback_solicitado`, `cashback_revisado` | api | info | Solicitudes de cashback (`cuenta`, `estado`; al aprobar, también `correo`: `enviado`, `fallo` o `sin_email`) |
 | `api_inesperado` | api | error | Excepción no prevista (`error`) |
 | `baja`, `alta` | api | info | Un socio se dio de baja o volvió a apuntarse (`cuenta`) |
 | `estadisticas_fallo` | todas | aviso | No se pudo sumar un contador (Supabase). No rompe nada (`donde`: vigilancia, informe…) |
@@ -151,6 +151,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `consulta_depositos_fallo` | api | aviso | «Consultar UID»: LBANK no dio los depósitos |
 | `cashback_datos_sin_guardar` | api | aviso | No se guardaron las cifras de una solicitud de cashback (Supabase) |
 | `email_aviso_contrasena_fallo` | api | aviso | No salió el email de aviso «cambiaste tu contraseña» |
+| `email_cashback_aprobado_fallo` | api | aviso | Aprobaste un cashback pero no salió el correo «Cashback aprobado» al socio (`cuenta`, `error`). La aprobación queda hecha y el panel lo dice. Si se repite, mira Resend (límite de 100 al día) |
 | `logros_fallo` | api | error | No se pudieron leer o guardar los logros de un socio |
 | `ciclo_fuente_fallo`, `noticias_fuente_fallo` | api | aviso | Una fuente del ciclo de mercado o de las noticias no respondió: sale con las demás |
 | `perfil_telegram` | api | info | Un socio guardó (`accion: guardado`) o quitó (`quitado`) su usuario de Telegram (popup del alias o Mi perfil). Sin el usuario en el registro |

@@ -40,14 +40,15 @@ describe('correos de prueba: qué se manda', () => {
 describe('correos de prueba: POST /api/admin/correos-prueba', () => {
   beforeEach(() => resetState());
 
-  it('manda los 12 a REPORT_TO en una sola llamada a Resend', async () => {
+  it('manda los 12 y el de «Cashback aprobado» a REPORT_TO en una sola llamada a Resend', async () => {
     const calls = [];
     const r = await post({}, { fetchImpl: fakeResend(calls) });
-    assert.deepEqual([r.status, r.ok, r.enviados], [200, true, 12]);
+    assert.deepEqual([r.status, r.ok, r.enviados], [200, true, 13]);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, 'https://api.resend.com/emails/batch');
     assert.equal(calls[0].init.headers.Authorization, 'Bearer re_test');
-    assert.equal(calls[0].body.length, 12);
+    assert.equal(calls[0].body.length, 13);
+    assert.match(calls[0].body.at(-1).subject, /^\[Prueba\] Cashback aprobado · Cashback aprobado: es hora de operar más barato/);
     assert.ok(calls[0].body.every((m) => m.to.length === 1 && m.to[0] === 'dueno@example.com' && m.subject.startsWith('[Prueba]') && m.html && m.from));
     assert.ok(!JSON.stringify(r).includes('dueno@'), 'el email del dueño no sale en la respuesta');
   });
@@ -55,7 +56,7 @@ describe('correos de prueba: POST /api/admin/correos-prueba', () => {
   it('«todos» y BingX', async () => {
     const calls = [];
     const r = await post({ todos: true, exchange: 'bingx' }, { fetchImpl: fakeResend(calls) });
-    assert.equal(r.enviados, 24);
+    assert.equal(r.enviados, 24, 'con BingX, sin el de cashback (es solo de LBANK)');
     assert.ok(calls[0].body.every((m) => !/LBANK/.test(m.text)));
   });
 
