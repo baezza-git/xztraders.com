@@ -88,6 +88,9 @@ let logWeb = () => {};
     const r = e.reason;
     // Fallos de red (sin conexión, API caída): ya los ve el servidor o el socio.
     if (r && (r.name === 'AbortError' || r.name === 'TypeError' && /fetch|network|load/i.test(r.message))) return;
+    // La animación al cambiar de página, que el navegador se salta (p. ej. si
+    // cambia el tamaño de la pantalla en el móvil): la página carga igual.
+    if (/^Transition was (aborted|skipped)/.test(r?.message)) return;
     report(r?.message || String(r), r?.stack?.match(/https?:\/\/[^\s)]+/)?.[0]?.replace(/:\d+:\d+$/, '') || location.href, null, 'promesa');
   });
 })();

@@ -126,6 +126,7 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
   const saldos = [];
   const nowSaldos = {};
   let fallos = 0;
+  let fuera = 0;
   let sinTiempo = 0;
   for (const a of list) {
     if ((a.exchange === 'lbank' && !lbOk) || (a.exchange === 'bingx' && !bx)) continue;
@@ -146,6 +147,11 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
           .map((d) => ({ amount: Number(d?.assetNum) || 0, asset: String(d?.assetCode || 'USDT').toUpperCase().slice(0, 12), time: Number(d?.createTime) || Number(d?.updateTime) || null }));
       } else {
         const rel = await bingx(BX_RELATION_PATH, { uid: a.key });
+        if (rel?.inviteResult === false) {
+          fuera += 1;
+          log('info', 'dinero_socio_fuera', { exchange: a.exchange });
+          continue;
+        }
         ahora = Number(rel?.balanceVolume) || 0;
         const data = await bingx(BX_DEPOSIT_PATH, { uid: a.key, bizType: 1, startTime: from, endTime: now, pageIndex: 1, pageSize: 100 });
         deps = (data?.list || []).map((d) => ({ amount: Number(d?.currencyAmountVolume) || 0, asset: String(d?.currencyName || 'USDT').toUpperCase().slice(0, 12), time: Number(d?.bizTime) || null }));
@@ -162,6 +168,12 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
       const antes = Object.hasOwn(before, a.id) ? round2(before[a.id]) : null;
       saldos.push({ ...who, antes, ahora, cambio: antes == null ? null : round2(ahora - antes), depositado: round2(depositado) });
     } catch (err) {
+      // No es referido tuyo: no es un fallo, no hay nada suyo que leer.
+      if (a.exchange === 'bingx' && /neither your direct nor indirect referee/i.test(err?.message)) {
+        fuera += 1;
+        log('info', 'dinero_socio_fuera', { exchange: a.exchange });
+        continue;
+      }
       fallos += 1;
       log('aviso', 'dinero_socio_fallo', { exchange: a.exchange, error: String(err?.message || err).slice(0, 200) });
     }
@@ -176,7 +188,7 @@ export async function memberMoney({ env, accounts, store, day, now = Date.now(),
   }
   const compared = saldos.filter((s) => s.antes != null);
   depositos.sort((x, y) => Number(y.grande) - Number(x.grande) || y.amount - x.amount);
-  log(fallos || sinTiempo ? 'aviso' : 'info', 'dinero_socios', { socios: list.length, leidos: saldos.length, depositos: depositos.length, grandes: depositos.filter((d) => d.grande).length, fallos, sin_tiempo: sinTiempo });
+  log(fallos || sinTiempo ? 'aviso' : 'info', 'dinero_socios', { socios: list.length, leidos: saldos.length, depositos: depositos.length, grandes: depositos.filter((d) => d.grande).length, fuera_del_equipo: fuera, fallos, sin_tiempo: sinTiempo });
   return {
     ok: saldos.length > 0 || list.length === 0,
     socios: list.length,

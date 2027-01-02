@@ -107,7 +107,7 @@ from public.registros where evento like 'email_%' and ts > current_date order by
 | `correos_sin_clave`, `correos_sin_config` | correos-job | aviso / error | Llamada sin la clave interna, o faltan Supabase o Resend |
 | `informe_cron` | informe-cron | info / error | El cron lanzó el informe (`estado` 202 = bien) |
 | `informe_enviado` | informe-job | info / aviso | Informe mandado (`dia`, `socios`, `alertas`) |
-| `dinero_socios` | informe-job | info / aviso | Dinero de los socios para el informe (`socios`, `leidos`, `depositos`, `grandes`, `bajadas`, `fallos`, `sin_tiempo`). `dinero_socio_fallo`: un socio que el exchange no dio (sale en «Revisar»). Si dice «Invalid or expired timestamp» en BingX: la firma lleva una hora vieja (arreglado el 30-12-2026: cada consulta firma con la hora de ese momento) |
+| `dinero_socios` | informe-job | info / aviso | Dinero de los socios para el informe (`socios`, `leidos`, `depositos`, `grandes`, `bajadas`, `fuera_del_equipo`, `fallos`, `sin_tiempo`). `dinero_socio_fuera` (info): un UID de BingX que no es referido tuyo; se salta y no cuenta como fallo. `dinero_socio_fallo`: un socio que el exchange no dio (sale en «Revisar»). Si dice «Invalid or expired timestamp» en BingX: la firma lleva una hora vieja (arreglado el 30-12-2026: cada consulta firma con la hora de ese momento) |
 | `mercado_dia_precio_fallo` | informe-job | aviso | OKX no dio el precio de una moneda: el informe sale sin él |
 | `informe_mes_fallo` | informe-job | aviso | No se pudieron guardar o sumar las liquidaciones del mes: el informe sale sin ellas |
 | `informe_fallo`, `informe_sin_destino`, `informe_sin_config` | informe-job | error | No se pudo mandar, falta `REPORT_TO`, o faltan Supabase o Resend |

@@ -141,6 +141,21 @@ describe('dinero de los socios: memberMoney', () => {
     assert.equal(m.saldos.find((x) => x.id === 'bx')?.ahora, 1500, 'el de BingX se lee');
   });
 
+  it('BingX: un UID que no es tu referido no cuenta como fallo (da error o lo dice)', async () => {
+    const answers = [
+      { code: 100004, msg: 'The user is neither your direct nor indirect referee.' },
+      { code: 0, data: { inviteResult: false } },
+    ];
+    for (const answer of answers) {
+      const base = fakeExchanges({ lb, bx });
+      const fetchImpl = async (url) => (new URL(url).host.includes('bingx') ? Response.json(answer) : base(url));
+      const m = await memberMoney({ env: ENV, accounts, store: mapStore(), day: DAY, now: NOW, fetchImpl, sleep: noSleep });
+      assert.equal(m.fallos, 0);
+      assert.ok(!m.saldos.some((x) => x.id === 'bx'));
+      assert.equal(m.leidos, accounts.length - 1, 'los demás se leen');
+    }
+  });
+
   it('sin claves de LBANK o BingX, se saltan esos socios; sin almacén, sin comparar', async () => {
     const m = await memberMoney({ env: { ...ENV, LBANK_API_KEY: '' }, accounts, store: null, day: DAY, now: NOW, fetchImpl: fakeExchanges({ lb, bx }), sleep: noSleep });
     assert.deepEqual(m.saldos.map((x) => x.id), ['bx']);

@@ -44,6 +44,20 @@ describe('logWeb (main.js)', () => {
     await ctx.close();
   });
 
+  it('la animación de cambio de página que el navegador se salta no es un fallo', async () => {
+    const c = catcher();
+    const { page, ctx } = await s.newPage({ device: MOBILE, webdriver: false, routes: [c.route] });
+    await page.goto(`${s.web}/`, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      Promise.reject(new DOMException('Transition was aborted because of invalid state. Viewport size changed', 'InvalidStateError'));
+      Promise.reject(new DOMException('Transition was skipped', 'InvalidStateError'));
+      Promise.reject(new Error('otro fallo'));
+    });
+    await page.waitForTimeout(400);
+    assert.deepEqual(c.sent.map((x) => x.m), ['otro fallo']);
+    await ctx.close();
+  });
+
   it('como mucho 5 por página', async () => {
     const c = catcher();
     const { page, ctx } = await s.newPage({ device: DESKTOP, webdriver: false, routes: [c.route] });
